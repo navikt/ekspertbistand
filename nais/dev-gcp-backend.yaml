@@ -8,6 +8,13 @@ metadata:
 spec:
   image: {{ image }}
 
+  # Flyway venter opptil ca. 127 s på databasen. Uten startup-probe dreper liveness poden før porten er åpen.
+  startup:
+    path: /internal/isalive
+    initialDelay: 20
+    periodSeconds: 5
+    failureThreshold: 36
+
   liveness:
     path: /internal/isalive
     initialDelay: 30
