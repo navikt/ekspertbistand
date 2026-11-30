@@ -8,6 +8,7 @@ import no.nav.ekspertbistand.event.domain.ArbeidsgiverVarselDomain
 import no.nav.ekspertbistand.event.domain.OebsBestillingStatusDomain
 import no.nav.ekspertbistand.event.domain.OebsFakturaStatusDomain
 import no.nav.ekspertbistand.event.domain.OebsKvitteringDomain
+import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.SoknadDomainV2
 import no.nav.ekspertbistand.event.domain.VedleggDomain
@@ -54,6 +55,20 @@ object TestEventData {
             innvilgetBelopKroner = 12000,
             vedlegg = listOf(VedleggDomain(UUID.randomUUID().toString(), "refusjonskrav.pdf", 1024)),
             tidspunkt = Instant.parse("2026-04-02T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravNyInnsendingKrevd by lazy {
+        EventData.RefusjonskravNyInnsendingKrevd(
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            arsaker = listOf(RefusjonskravArsakDomain.DOKUMENT_IKKE_LESELIG),
+            begrunnelse = "Vedleggene må være leselige.",
+            vurdertAvIdent = "Z123456",
+            vurdertAvNavn = "Sara Saksbehandler",
+            tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
         )
     }
 
@@ -698,6 +713,7 @@ object TestEventData {
         ),
         sakOppdatert,
         refusjonskravMottatt,
+        refusjonskravNyInnsendingKrevd,
         sluttrapportMottatt,
         sluttrapportBekreftet,
         sluttrapportNyInnsendingKrevd,

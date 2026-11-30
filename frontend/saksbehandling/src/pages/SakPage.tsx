@@ -454,7 +454,7 @@ export default function SakPage() {
   const [valgtFane, setValgtFane] = useState<{ sakId: string; fane: Fane } | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const visSluttrapportFane = !erArenaSak && !!sak?.harSluttrapport;
-  const visRefusjonFane = !erArenaSak && !!sak?.innsendinger.refusjonskrav;
+  const visRefusjonFane = !erArenaSak && !!sak?.harRefusjonskrav;
   const ønsketSaksFane = tilSaksFane(searchParams.get("fane"));
   // Fanen fra URL-en brukes bare når saken har noe å vise i den.
   const saksFane: SaksFane =
@@ -904,10 +904,13 @@ export default function SakPage() {
                     kontroll={
                       refusjon && !refusjonError ? (
                         <Refusjonskontroll
-                          key={`${sak.sakId}:${refusjon.opprettet}`}
+                          key={`${sak.sakId}:${refusjon.refusjonskravId}`}
+                          sakId={sak.sakId}
                           refusjon={refusjon}
-                          deltaker={soknad.ansatt.navn}
-                          arbeidsgiver={soknad.virksomhet.virksomhetsnavn}
+                          erTildeltSaksbehandler={
+                            !!innloggetAnsatt && sak.saksbehandlerIdent === innloggetAnsatt.id
+                          }
+                          erInnvilget={sak.status === "INNVILGET"}
                         />
                       ) : undefined
                     }
@@ -916,6 +919,12 @@ export default function SakPage() {
                       key={`${sak.sakId}:${refusjon?.opprettet ?? "ingen"}`}
                       sakId={sak.sakId}
                       refusjon={refusjon}
+                      innvilgetBelop={sak.forelopigVedtak?.innvilgetBelop ?? null}
+                      tiltaksperiode={formatPeriode(
+                        sak.forelopigVedtak?.tiltaksperiodeFra ?? null,
+                        sak.forelopigVedtak?.tiltaksperiodeTil ?? null
+                      )}
+                      orgnr={soknad.virksomhet.virksomhetsnummer}
                       error={refusjonError}
                       isLoading={refusjonLaster}
                     />
