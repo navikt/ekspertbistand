@@ -175,7 +175,7 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 1 | 🟢 🪪 Oppgir deltaker, sjekkes mot Aa-reg | Trello [601](https://trello.com/c/3Oq7KiFc) \| PR [#230](https://github.com/navikt/ekspertbistand/pull/230) |
 | 2 | 🟢 📨 Informerer om at deltaker får kopi | Trello [675](https://trello.com/c/2QCwaAJX), [695](https://trello.com/c/lPVEHuKB) |
 | 3 | 🟢 Sender inn søknaden | i prod |
-| 4 | 🟢 Journalfører søknaden og oppretter sak | Journalføringen er i prod. Saken opprettes i prod ved go-live 🚦 (mangler kort). |
+| 4 | 🟢 Journalfører søknaden og oppretter sak | Journalføringen er i prod. Saken opprettes i prod ved go-live 🚦 ([754](https://trello.com/c/IpHIBOAK)). |
 | 5 | 🟢 Varsel om mottatt søknad | Trello [475](https://trello.com/c/GC5c2wJi) |
 | 6 | 🟢 📨 Kopi av søknaden (dokdist) | Trello [676](https://trello.com/c/khxsoU0N), [692](https://trello.com/c/LU0D56cu) \| PR [#251](https://github.com/navikt/ekspertbistand/pull/251) |
 | 7 | 🟢 Tildeler seg saken | Trello [457](https://trello.com/c/wu5GnoXw) |
@@ -214,21 +214,21 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 40 | 🟢 📤 Sender refusjonskrav med vedlegg | Trello [685](https://trello.com/c/ZY79MovZ), [684](https://trello.com/c/hxzNc8Z4) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#270](https://github.com/navikt/ekspertbistand/pull/270) |
 | 41 | 🟢 📤 Avviser krav over innvilget beløp | Trello [620](https://trello.com/c/NoJhv4wi) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247) |
 | 42 | 🟢 🧾 Publiserer event og lager oppgave til saksbehandler | Trello [702](https://trello.com/c/TK7W0dt3) \| PR [#248](https://github.com/navikt/ekspertbistand/pull/248), [#249](https://github.com/navikt/ekspertbistand/pull/249) |
-| 43 | 🔴 📣 To påminnelser før refusjonsfristen | mangler kort, se [Avklart](lanseringsplan_2027-04-01.md#avklart) i planen |
-| 44 | 🔴 💸 Avslutter saken og frigjør beløpet (annullerer bestillingen) | mangler kort, se [Avklart](lanseringsplan_2027-04-01.md#avklart) i planen |
+| 43 | 🔴 📣 To påminnelser før refusjonsfristen | Trello [751](https://trello.com/c/s2tmFDwg) |
+| 44 | 🔴 💸 Avslutter saken og frigjør beløpet (annullerer bestillingen) | Trello [751](https://trello.com/c/s2tmFDwg) |
 | 45 | 🟢 🧾 Tildeler seg refusjonsoppgaven | PR [#248](https://github.com/navikt/ekspertbistand/pull/248) |
 | 46 | 🟢 📤 Ser refusjonskravet og sluttrapporten | Trello [477](https://trello.com/c/YJI9Yf9G) |
 | 47 | 🟢 📤 Bekrefter sluttrapporten eller ber om ny innsending | Trello [715](https://trello.com/c/KBHePFbQ), [717](https://trello.com/c/icSAEClC) \| PR [#297](https://github.com/navikt/ekspertbistand/pull/297) |
 | 48 | 🟡 📤 Ber om nytt refusjonskrav, arbeidsgiver sender på nytt | Trello [729](https://trello.com/c/7KPgxb8o) \| PR [#299](https://github.com/navikt/ekspertbistand/pull/299) (åpen) |
 | 49 | 🔴 🧾 Innstiller godkjenning, helt eller med redusert beløp (krever sluttrapport) | Trello [748](https://trello.com/c/ufG0S89x), [749](https://trello.com/c/foyxxMsh) |
 | 50 | 🔴 🧾 Godkjenner | Trello [748](https://trello.com/c/ufG0S89x), [749](https://trello.com/c/foyxxMsh), [716](https://trello.com/c/BvM7Dir9) |
-| 51 | 🔴 📣 Varsel om godkjent refusjon | mangler kort |
-| 52 | 🔴 💸 Sender faktura til OeBS | Trello [679](https://trello.com/c/Cue4nB5k) |
+| 51 | 🔴 📣 Varsel om godkjent refusjon | Trello [752](https://trello.com/c/yPKPEVcv) |
+| 52 | 🔴 💸 Sender faktura til OeBS | Trello [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
 | 53 | 🔴 💸 OeBS melder FULLT_BETALT | Trello [679](https://trello.com/c/Cue4nB5k) |
-| 54 | 🔴 💸 Avslutter saken | mangler kort |
+| 54 | 🔴 💸 Avslutter saken | Trello [753](https://trello.com/c/QaGL2k56) |
 | 55 | 🔴 🧾 Innstiller avslag | Trello [750](https://trello.com/c/B0m15puw) |
 | 56 | 🔴 🧾 Avslår eller returnerer | Trello [750](https://trello.com/c/B0m15puw), [716](https://trello.com/c/BvM7Dir9) |
-| 57 | 🔴 📣 Varsel om avslag (brev avklares) | mangler kort, se funn 5 |
+| 57 | 🔴 📣 Varsel om avslag (brev avklares) | Trello [752](https://trello.com/c/yPKPEVcv), se funn 5 |
 
 ## Tilstander for saken
 

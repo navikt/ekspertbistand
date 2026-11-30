@@ -186,10 +186,10 @@ Gjenstår: cirka 4 dager. Kortet «Send ut vedtaksbrev og tilsagnsbrev»
 | 🟡 | M1 | `XS ▪` | 🏦 Avslutt den manuelle testen: trekk tilbake skrivetilgangen i dev og gi Valp og OeBS beskjed. Testdataene blir liggende, og videre testing skjer via saksgangen i dev (Ken, 20.11.). | – (sjekkliste i specen `test_oebs_integrasjon_dev.md`) |
 | 🟢 | – | – | 🏦 Saksbehandler velger kostnadssted ved foreløpig vedtak. Kostnadssted er ikke behandlende enhet, slik vi antok. Velgeren starter på behandlende enhet og kan overstyres. Ligger saken hos Vikafossen, starter den på enheten saken ville fått uten adressebeskyttelse. Listen er foreløpig til 727 er klar ([#291](https://github.com/navikt/ekspertbistand/pull/291)). | [728](https://trello.com/c/gVCEUEry) |
 | 🟡 | M3 | `XS ▪` | 🏦 Liste over alle kostnadssteder i ekspertbistand, og bekreftelse på at de finnes i OeBS både i T1 og prod (1891 i T1, 1991 og 11 enheter i prod). OeBS bestemmer hvilke kostnadssteder som finnes. Ida har funnet regnearket «NAV-regioner og kostnadssteder». 8 av 12 fylker bruker arbeidslivssenteret. Oslo, Innlandet, Trøndelag og Troms og Finnmark har ikke svart (i DOING). | [727](https://trello.com/c/6K5Czv2I) |
-| 🔴 | M2 | `XL ■■■■` | 💸 Fakturere i OeBS når refusjonskravet er godkjent, og gjøre opp bestillingen i samme melding. Avslag gir ingen faktura. Kontrakten har byttet `kid` med `referanse` (Valp [#8527](https://github.com/navikt/mulighetsrommet/pull/8527)), så speilingen vår må oppdateres. Testes mot T1 i runde 2 når OeBS er klare. | [679](https://trello.com/c/Cue4nB5k) |
+| 🔴 | M2 | `XL ■■■■` | 💸 Fakturere i OeBS når refusjonskravet er godkjent, og gjøre opp bestillingen i samme melding. Avslag gir ingen faktura. Kontrakten har byttet `kid` med `referanse` (Valp [#8527](https://github.com/navikt/mulighetsrommet/pull/8527)), så speilingen vår må oppdateres. Testes mot T1 i runde 2 når OeBS er klare. | [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
 | 🔴 | Etter | `M  ■■` | 🏦 Feilhåndtering mot OeBS: flagge saken ved `FEILET` (kan vente). OeBS retter feilen og sender ny kvittering, og tiltaksøkonomi holder igjen faktura, annullering og oppgjør til bestillingen er aktiv. | [724](https://trello.com/c/jgHBBvu3) |
 | 🔴 | M3 | `S  ■` | 🏦 Registrere ekspertbistand som økonomisystem (blant annet i Ardoq) | [690](https://trello.com/c/c6qNIdJK) |
-| 🔴 | M3 | `S  ■` | 🏦 Skru på OeBS i prod: start prosesseringen i prod og få lesetilgang i prod (Valp [#8573](https://github.com/navikt/mulighetsrommet/pull/8573)) | Mangler kort |
+| 🔴 | M3 | `S  ■` | 🏦 Skru på OeBS i prod: start prosesseringen i prod og få lesetilgang i prod (Valp [#8573](https://github.com/navikt/mulighetsrommet/pull/8573)) | [757](https://trello.com/c/08gGKpzb) |
 
 Gjenstår: cirka 12 dager.
 
@@ -214,10 +214,10 @@ Gjenstår: cirka 12 dager.
 | 🔴 | M2 | `XS ▪` | 📤 UU: «Send inn» for sluttrapport er aktiv uten fil og viser valideringsfeil, som for refusjonskravet | [745](https://trello.com/c/TAuOtd4F) | [716](https://trello.com/c/BvM7Dir9) |
 | 🔴 | M2 | `L  ■■■` | 🧾 Behandle refusjonskrav i to trinn: saksbehandler innstiller godkjenning (helt eller med redusert beløp) eller avslag, og beslutter med budsjettdisponeringsmyndighet godkjenner, avslår eller returnerer. Statuser og GUI etter Figma. Sluttrapporten må være mottatt. | [748](https://trello.com/c/ufG0S89x), [749](https://trello.com/c/foyxxMsh), [750](https://trello.com/c/B0m15puw) |
 | 🔴 | M2 | `M  ■■` | 🗄️ Journalføre sluttrapporten på personmappa når den er mottatt | [701](https://trello.com/c/fHjZ4Yue) |
-| 🔴 | M3 | `S  ■` | 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått. Deltaker varsles ikke. | Mangler kort |
-| 🔴 | M3 | `M  ■■` | 📣 To påminnelser til arbeidsgiver før refusjonsfristen, når kravet ikke er sendt inn | Mangler kort |
-| 🔴 | M3 | `M  ■■` | 💸 Fristen går ut uten refusjonskrav: avslutt saken og frigjør beløpet ved å annullere bestillingen i OeBS | Mangler kort |
-| 🔴 | M2 | `M  ■■` | 💸 Avslutte saken etter utbetaling og sluttrapport. Statusen `AVSLUTTET` finnes, men ingen hendelse setter den ennå. Tiltakshistorikken (743) trenger den også. | Mangler kort |
+| 🔴 | M3 | `S  ■` | 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått. Deltaker varsles ikke. | [752](https://trello.com/c/yPKPEVcv) |
+| 🔴 | M3 | `M  ■■` | 📣 To påminnelser til arbeidsgiver før refusjonsfristen, når kravet ikke er sendt inn | [751](https://trello.com/c/s2tmFDwg) |
+| 🔴 | M3 | `M  ■■` | 💸 Fristen går ut uten refusjonskrav: avslutt saken og frigjør beløpet ved å annullere bestillingen i OeBS | [751](https://trello.com/c/s2tmFDwg) |
+| 🔴 | M2 | `M  ■■` | 💸 Avslutte saken etter utbetaling og sluttrapport. Statusen `AVSLUTTET` finnes, men ingen hendelse setter den ennå. Tiltakshistorikken (743) trenger den også. | [753](https://trello.com/c/QaGL2k56) |
 | 🔴 | M3 | `S  ■` | 📤 Åpne innsending av refusjon og sluttrapport for arbeidsgiver i prod (i dag bare utenfor prod) | – |
 
 Gjenstår: cirka 22 dager.
@@ -239,10 +239,10 @@ avvisning venter på godkjenning, og teksten til avbrudd må komme fra fag.
 | Status | Milepæl | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
 | 🟢 | – | – | Automatisk deploy av saksbehandling til dev | [481](https://trello.com/c/4VdvOjsW) |
-| 🔴 | M3, M4 | `L  ■■■` | 🚦 Prod-manifest for saksbehandling og overgang fra Arena-flyten | Mangler kort |
+| 🔴 | M3, M4 | `L  ■■■` | 🚦 Prod-manifest for saksbehandling og overgang fra Arena-flyten | [754](https://trello.com/c/IpHIBOAK) |
 | 🔴 | M3 | `L  ■■■` | 📡 Salesforce får arbeidsgiveraktivitet for nye saker fra go-live (i dag Kafka fra Arena) | [552](https://trello.com/c/6mVfQgod) |
 | 🟡 | M3 | `L  ■■■` | 📡 Modia viser tiltaket for nye saker fra go-live (i dag fra Arena). Forslag (Ken, 27.11.): vi publiserer sakene på et compacted topic, og Team Valp viser dem i tiltakshistorikken. Spørsmålene til Valp er ikke besvart. Aktivitetsplanen får ikke aktivitetskort (744). | [596](https://trello.com/c/bgtBcIzk), [743](https://trello.com/c/eBs2DNWQ) |
-| 🔴 | M3 | `L  ■■■` | 🧪 Akseptansetest og opplæring med saksbehandlere | Mangler kort |
+| 🔴 | M3 | `L  ■■■` | 🧪 Akseptansetest og opplæring med saksbehandlere | [755](https://trello.com/c/FnxpyBFS) |
 | 🔴 | M4 | `XS ▪` | 🚦 Gjøre Entra-gruppene synlige i prod og bestille visning i Mine tilganger | [687](https://trello.com/c/zAfM9svq) |
 | 🔴 | M3 | `XS ▪` | 📡 Avklare hvor saksbehandlingsløsningen åpnes fra, for eksempel Modia | [711](https://trello.com/c/MfEIrQO6) |
 
@@ -362,10 +362,10 @@ gjenbruker det samme:
 | 🏦 Teste annullering mot OeBS i T1 | 🟢 Testet teknisk 13.11. (706). Ingen flyt annullerer ennå, se spørsmål 3 og 4. |
 | 🏦 Status fra OeBS til saksgangen, med sakslogg for `SENDT`, `AKTIV` og `FEILET` | 🟢 Ferdig ([#259](https://github.com/navikt/ekspertbistand/pull/259), 726) |
 | 🏦 **Saksbehandler velger kostnadssted** ved foreløpig vedtak. Kostnadssted er ikke behandlende enhet. Alle kostnadsstedene må finnes i OeBS, både i T1 og prod. | 🟡 Velgeren er ferdig ([#291](https://github.com/navikt/ekspertbistand/pull/291), 728), med foreløpig liste. Listen kommer i 727 (i DOING). |
-| 🏦 Skru på OeBS i prod | 🔴 Ikke på Trello |
+| 🏦 Skru på OeBS i prod | 🔴 Kort finnes (757) |
 | 🔢 Sak-ID som løpenummer som matcher OeBS | 🟢 Ferdig |
 | 🏦 Sette av penger (bestilling) når vedtaket er innvilget | 🟢 Ferdig |
-| 💸 Utbetale (faktura) når refusjonskravet er godkjent, og gjøre opp bestillingen i samme melding | 🔴 Kort finnes (679). Runde 2 mot T1 venter på OeBS. `kid` er byttet med `referanse` i kontrakten. |
+| 💸 Utbetale (faktura) når refusjonskravet er godkjent, og gjøre opp bestillingen i samme melding | 🔴 Kort finnes (679). Runde 2 mot T1 (756) venter på OeBS. `kid` er byttet med `referanse` i kontrakten. |
 | 🏦 Feil fra OeBS: teamet får alert og ser feilkoden i saksloggen. OeBS retter og sender ny kvittering. Tiltaksøkonomi sender ikke faktura før bestillingen er aktiv. | 🟢 Ferdig (726). Å flagge saken (724) venter til etter lansering. |
 | 🏦 Registrere ekspertbistand som økonomisystem (blant annet i Ardoq) | 🔴 Kort finnes (690) |
 | Tiltakskode og konto registrert hos Team VALP | 🟡 Virker i T1 (runde 1). Bekreft at det er på plass i prod. |
@@ -412,10 +412,10 @@ fra OeBS på nye feil. Ifølge Sondre skjer flere av feilene trolig bare i dev.
 | 🧾 Hendelser for refusjonskrav og sluttrapport | 🟡 Mottatt er ferdig ([#249](https://github.com/navikt/ekspertbistand/pull/249), 702). Bekreftet sluttrapport er ferdig (715). Krav sendt til utbetaling eller avslått (716) er i DOING. |
 | 🧾 **Behandle refusjonskrav** i to trinn: saksbehandler innstiller godkjenning (helt eller med redusert beløp) eller avslag. Beslutter med budsjettdisponeringsmyndighet godkjenner og sender til utbetaling, avslår eller returnerer. Én sak har ett refusjonskrav, som kan ha flere vedlegg. Sluttrapporten må være mottatt før kravet kan godkjennes (dobbeltsjekkes). | 🔴 Figma finnes. Avklart 18.11., endret til to trinn 20.11. Kort finnes (748, 749, 750), uten beskrivelse. |
 | 🗄️ Journalføre sluttrapporten på personmappa | 🔴 Kort finnes (701) |
-| 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått. Deltaker varsles ikke. | 🔴 Ikke på Trello. Om arbeidsgiver også skal få brev ved avslag, er et åpent spørsmål (4). |
-| 📣 To påminnelser til arbeidsgiver før refusjonsfristen, når kravet ikke er sendt inn | 🔴 Ikke på Trello |
-| 💸 Fristen går ut uten krav: avslutte saken og frigjøre beløpet (annullere bestillingen i OeBS) | 🔴 Ikke på Trello. Om det skjer automatisk, er et åpent spørsmål (3). |
-| 💸 Avslutte saken når utbetalingen er gjort (`AVSLUTTET`) | 🔴 Ikke på Trello. Statusen finnes, men ingen hendelse setter den. |
+| 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått. Deltaker varsles ikke. | 🔴 Kort finnes (752). Om arbeidsgiver også skal få brev ved avslag, er et åpent spørsmål (4). |
+| 📣 To påminnelser til arbeidsgiver før refusjonsfristen, når kravet ikke er sendt inn | 🔴 Kort finnes (751), uten beskrivelse |
+| 💸 Fristen går ut uten krav: avslutte saken og frigjøre beløpet (annullere bestillingen i OeBS) | 🔴 Kort finnes (751). Om det skjer automatisk, er et åpent spørsmål (3). |
+| 💸 Avslutte saken når utbetalingen er gjort (`AVSLUTTET`) | 🔴 Kort finnes (753). Statusen finnes, men ingen hendelse setter den. |
 | 📤 Åpne innsending av refusjon og sluttrapport i prod | 🔴 Rutene er stengt i prod i dag |
 
 Refusjon har naturlig slakk. Første refusjonskrav på en ny sak kommer først
@@ -428,11 +428,11 @@ refusjonsbehandling noen uker etter. Det er en nødplan, ikke målet.
 | Hva | Status |
 |-----|--------|
 | 🚦 Saksbehandlingsappen i prod | 🔴 Ingen `prod-gcp-saksbehandling.yaml` ennå |
-| 🚦 Bytte prod fra Arena-flyten til `OpprettSak` (`basedOnEnvSuspending` i `configureEventHandlers`). Søknader sendt inn etter go-live går til oss, eldre saker blir i Arena. Ingen synk. | 🔴 Ikke på Trello |
+| 🚦 Bytte prod fra Arena-flyten til `OpprettSak` (`basedOnEnvSuspending` i `configureEventHandlers`). Søknader sendt inn etter go-live går til oss, eldre saker blir i Arena. Ingen synk. | 🔴 Kort finnes (754) |
 | Entra-grupper i prod og rutine for å be om tilgang (STS-56018, Mine tilganger) | 🟢 Ferdig |
 | 📡 **Salesforce og Modia får data om nye saker fra go-live.** Salesforce leser i dag arbeidsgiveraktivitet fra et Kafka-topic i Arena, og Modia viser tiltaket fra Arena. | 🟡 Krav for overgangen. Modia: forslag om compacted topic til tiltakshistorikken hos Team Valp (743), venter på svar fra Valp. Ingen aktivitetskort (744). Salesforce: mottaket er ikke avklart (552). |
 | 🚦 Gjøre Entra-gruppene synlige i prod og bestille visning i Mine tilganger | 🔴 Kort finnes (687). Gjøres rett før go-live. |
-| 🧪 Akseptansetest og opplæring med saksbehandlere | 🔴 Ikke på Trello |
+| 🧪 Akseptansetest og opplæring med saksbehandlere | 🔴 Kort finnes (755) |
 | 📡 Hvor saksbehandlingsløsningen åpnes fra, for eksempel Modia | 🔴 Kort finnes (711), uten beskrivelse |
 
 ### 7. Etterlevelse, sikkerhet og drift (krav før prod)
@@ -671,19 +671,17 @@ Dette kan skje samtidig:
 
 ## Mangler på Trello
 
-Disse bør bli kort:
+Alle oppgavene i planen har kort fra 30.11.:
 
-1. 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått
-2. 💸 Avslutte saken etter utbetaling og sluttrapport, med hendelse som setter `AVSLUTTET`
-3. 🚦 Prod-manifest for saksbehandling og overgang fra Arena-flyten i prod
-4. 🧪 Akseptansetest og opplæring med saksbehandlere
-5. 🏦 Teste utbetaling mot OeBS i T1, runde 2 (kan bli del av 679)
-6. 🏦 Skru på OeBS i prod: start prosesseringen og lesetilgang i prod (Valp [#8573](https://github.com/navikt/mulighetsrommet/pull/8573))
-7. 📣 To påminnelser til arbeidsgiver før refusjonsfristen
-8. 💸 Frigjøre beløpet og avslutte saken når fristen går ut uten krav
+1. 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått: [752](https://trello.com/c/yPKPEVcv)
+2. 💸 Avslutte saken etter utbetaling eller avslag: [753](https://trello.com/c/QaGL2k56)
+3. 🚦 Saksbehandlingsløsningen i prod og overgang fra Arena: [754](https://trello.com/c/IpHIBOAK)
+4. 🧪 Akseptansetest og opplæring med saksbehandlere: [755](https://trello.com/c/FnxpyBFS)
+5. 🏦 Teste faktura og oppgjør mot OeBS i T1, runde 2: [756](https://trello.com/c/yTcjjKf4)
+6. 🏦 Skru på OeBS-integrasjonen i prod: [757](https://trello.com/c/08gGKpzb)
+7. 📣 💸 Påminnelser før fristen, og frigjøre beløpet når kravet ikke kommer: [751](https://trello.com/c/s2tmFDwg)
 
-Kortene for to trinn i refusjonsbehandlingen (748, 749, 750) mangler
-beskrivelse. Trekk, avvisning og avbrudd har fått kort (739, 740, 741).
+Kortene 748, 749, 750 og 751 mangler beskrivelse.
 
 ## Avklart
 
