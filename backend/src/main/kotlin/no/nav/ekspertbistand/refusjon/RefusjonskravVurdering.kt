@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
 
 @Serializable
-enum class RefusjonskravStatuskode { MOTTATT, NY_INNSENDING_KREVES, TIL_BESLUTNING, GODKJENT }
+enum class RefusjonskravStatuskode { MOTTATT, KONTROLLERT, NY_INNSENDING_KREVES, TIL_BESLUTNING, GODKJENT }
 
 /** Saksbehandlers foreløpige vurdering av et refusjonskrav. Lagres i `forelopig_refusjonsvurdering.utfall` med [name]. */
 @Serializable

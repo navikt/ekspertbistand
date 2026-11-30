@@ -300,7 +300,7 @@ fun hentNyesteSluttrapportStatus(sakId: UUID): SluttrapportStatus? =
 
 /**
  * Lagrer neste versjon av vurderingen og setter kravet til `TIL_BESLUTNING`. Gjør ingenting hvis kravet
- * ikke lenger er nyeste med `MOTTATT`. Beslutteren på kravet beholdes etter retur, som for søknaden.
+ * ikke lenger er nyeste med `KONTROLLERT`. Beslutteren på kravet beholdes etter retur, som for søknaden.
  * Brukes bare av [no.nav.ekspertbistand.event.handlers.LagreForelopigRefusjonsvurdering]. Saken må
  * være låst. Returnerer true når kravet ble oppdatert.
  */
@@ -312,7 +312,7 @@ fun lagreForelopigRefusjonsvurdering(
 ): Boolean {
     val kravId = UUID.fromString(data.refusjonskravId)
     val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return false
-    if (!krav.erNyeste || krav.status != RefusjonskravStatuskode.MOTTATT) return false
+    if (!krav.erNyeste || krav.status != RefusjonskravStatuskode.KONTROLLERT) return false
 
     val lagret = ForelopigRefusjonsvurderingTable.insertIgnore {
         it[refusjonskravId] = kravId
@@ -409,7 +409,7 @@ fun godkjennRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravGodkjent, ev
 }
 
 /**
- * Lagrer returen og setter kravet tilbake til `MOTTATT`. Beslutteren beholdes. Sjekker status, versjon og
+ * Lagrer returen og setter kravet tilbake til `KONTROLLERT`. Beslutteren beholdes. Sjekker status, versjon og
  * beslutter på nytt, men ikke habilitet. Brukes bare av
  * [no.nav.ekspertbistand.event.handlers.ReturnerRefusjonsvurdering]. Saken må være låst.
  * Returnerer true når returen ble lagret.
@@ -436,7 +436,7 @@ fun returnerRefusjonsvurdering(sakId: UUID, data: EventData.RefusjonskravReturne
     if (!lagret) return false
 
     RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
-        it[status] = RefusjonskravStatuskode.MOTTATT.name
+        it[status] = RefusjonskravStatuskode.KONTROLLERT.name
     }
     return true
 }

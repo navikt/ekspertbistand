@@ -1227,19 +1227,19 @@ class SaksbehandlingSakApiTest {
     }
 
     @Test
-    fun `liste gir én rad per innsending og tilgangsmaskinen får unike fnr`() = testApplicationWithDatabase { db ->
+    fun `liste gir én rad for innsendingen som kom først og tilgangsmaskinen får unike fnr`() = testApplicationWithDatabase { db ->
         val sakId = lagreSak(
             db, lagreSoknad(db), status = Saksstatus.INNVILGET, kilde = KildeTilBehandling.EKSPERTBISTAND,
         )
-        lagreRefusjonskrav(db, sakId, opprettet = Instant.parse("2026-11-08T10:00:00Z"))
-        lagreSluttrapport(db, sakId, opprettet = Instant.parse("2026-11-09T10:00:00Z"))
+        lagreRefusjonskrav(db, sakId, opprettet = Instant.parse("2026-11-09T10:00:00Z"))
+        lagreSluttrapport(db, sakId, opprettet = Instant.parse("2026-11-08T10:00:00Z"))
         val oppsett = oppsett(db)
 
-        val rader = oppsett.hentListe()
+        val rad = oppsett.hentListe().single()
 
-        assertEquals(2, rader.size)
-        assertEquals(setOf(sakId.toString()), rader.map { it.sakId }.toSet())
-        assertEquals(setOf(Oppgavetype.REFUSJON, Oppgavetype.SLUTTRAPPORT), rader.map { it.oppgavetype }.toSet())
+        assertEquals(sakId.toString(), rad.sakId)
+        assertEquals(Oppgavetype.SLUTTRAPPORT, rad.oppgavetype)
+        assertEquals("2026-11-08T10:00:00Z", rad.mottatt)
         val fnrKall = oppsett.bulkKall.single().map { it.brukerId }
         assertEquals(listOf(fnr), fnrKall)
         assertEquals(fnrKall.distinct(), fnrKall)
@@ -1261,13 +1261,30 @@ class SaksbehandlingSakApiTest {
 
         val rader = oppsett.hentListe()
 
-        val innsendingsrader = rader.filter { it.sakId == medInnsending.toString() }
-        assertEquals(2, innsendingsrader.size)
-        innsendingsrader.forEach {
-            assertNull(it.beslutterIdent)
-            assertNull(it.beslutterNavn)
-        }
+        val innsendingsrad = rader.single { it.sakId == medInnsending.toString() }
+        assertNull(innsendingsrad.beslutterIdent)
+        assertNull(innsendingsrad.beslutterNavn)
         assertEquals("Z888888", rader.single { it.sakId == utenInnsending.toString() }.beslutterIdent)
+    }
+
+    @Test
+    fun `kontrollert refusjonskrav gir oppgave først når sluttrapporten er bekreftet`() = testApplicationWithDatabase { db ->
+        val sakId = lagreSak(
+            db, lagreSoknad(db), status = Saksstatus.INNVILGET, kilde = KildeTilBehandling.EKSPERTBISTAND,
+        )
+        val kravMottatt = Instant.parse("2026-11-08T10:00:00Z")
+        lagreRefusjonskrav(db, sakId, status = "KONTROLLERT", opprettet = kravMottatt)
+        val oppsett = oppsett(db)
+
+        assertNull(oppsett.hentListe().single().oppgavetype)
+
+        lagreSluttrapport(db, sakId, opprettet = Instant.parse("2026-11-09T10:00:00Z"))
+        assertEquals(Oppgavetype.SLUTTRAPPORT, oppsett.hentListe().single().oppgavetype)
+
+        lagreSluttrapport(db, sakId, status = "BEKREFTET", opprettet = Instant.parse("2026-11-10T10:00:00Z"))
+        val rad = oppsett.hentListe().single()
+        assertEquals(Oppgavetype.REFUSJON, rad.oppgavetype)
+        assertEquals(kravMottatt.toString(), rad.mottatt)
     }
 
     @Test
@@ -1313,7 +1330,7 @@ class SaksbehandlingSakApiTest {
     }
 
     @Test
-    fun `detalj viser refusjon først og kan tildele innvilget ny sak`() = testApplicationWithDatabase { db ->
+    fun `detalj gir oppgaven for innsendingen som kom først og kan tildele innvilget ny sak`() = testApplicationWithDatabase { db ->
         val sakId = lagreSak(
             db, lagreSoknad(db), status = Saksstatus.INNVILGET, kilde = KildeTilBehandling.EKSPERTBISTAND,
         )

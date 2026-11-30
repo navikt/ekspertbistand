@@ -543,6 +543,14 @@ private fun refusjonsbeslutningseventer(
     fun neste() = tidspunkt.also { tidspunkt += 1.seconds }
 
     val eventer = mutableListOf<EventData>(
+        EventData.RefusjonskravKontrollert(
+            refusjonskravId = refusjonskravId,
+            sakId = sakId,
+            soknadId = soknadId,
+            kontrollertAvIdent = saksbehandler.navIdent,
+            kontrollertAvNavn = saksbehandler.navn,
+            tidspunkt = neste(),
+        ),
         EventData.SluttrapportBekreftet(
             sluttrapportId = sluttrapportId,
             sakId = sakId,

@@ -254,7 +254,7 @@ private fun laasInnvilgetSak(sakId: UUID): Pair<ResultRow?, RefusjonBeslutterRes
 }
 
 /**
- * Låser saken og sjekker på nytt at kravet kan sendes til beslutter: nyeste krav med `MOTTATT`,
+ * Låser saken og sjekker på nytt at kravet kan sendes til beslutter: nyeste krav med `KONTROLLERT`,
  * bekreftet sluttrapport og beløp innenfor innvilget tilskudd. Publiserer
  * [EventData.RefusjonskravSendtTilBeslutter] i kallerens transaksjon.
  */
@@ -273,7 +273,7 @@ internal fun JdbcTransaction.publiserForelopigRefusjonsvurdering(
         return resultat(HttpStatusCode.Forbidden, IKKE_TILDELT_SAK, "Du er ikke tildelt saken")
     }
     val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return kravIkkeFunnet
-    if (!krav.erNyeste || krav.status != RefusjonskravStatuskode.MOTTATT) return kravEndret
+    if (!krav.erNyeste || krav.status != RefusjonskravStatuskode.KONTROLLERT) return kravEndret
     if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) {
         return resultat(
             HttpStatusCode.Conflict, SLUTTRAPPORT_IKKE_BEKREFTET,

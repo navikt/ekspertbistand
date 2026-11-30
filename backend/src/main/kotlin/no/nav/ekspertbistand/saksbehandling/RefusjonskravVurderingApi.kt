@@ -78,11 +78,66 @@ suspend fun Application.configureRefusjonskravVurderingApiV1() {
                 log.info("Dokumentkontroll av refusjonskrav på sakId={} ga {}", sakId, resultat.kode)
                 call.respond(resultat.status, mapOf("kode" to resultat.kode, "message" to resultat.melding))
             }
+            post("/api/saksbehandling/v1/saker/{sakId}/refusjon/{refusjonskravId}/kontrollert") {
+                val principal = call.principalMedRolle(Role.SAKSBEHANDLER) ?: return@post
+                val sakId = call.sakIdParameter() ?: return@post
+                val kravId = call.parameters["refusjonskravId"]
+                    ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("message" to "ugyldig refusjonskravId"))
+                val sak = transaction(database) { hentSakTilgangsgrunnlag(sakId) }
+                    ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke sak"))
+                if (!call.sjekkTilgangTilEnhet(principal, sak)) return@post
+                if (!call.sjekkTilgangsmaskin(principal, sak, tilgangsmaskinClient)) return@post
+                if (!call.sjekkErSaksbehandlerPåSak(principal, sak)) return@post
+                val resultat = transaction(database) {
+                    publiserRefusjonskravKontroll(sakId, kravId, principal.navIdent, principal.navn, Clock.System.now())
+                }
+                log.info("Kontroll av refusjonskrav på sakId={} ga {}", sakId, resultat.kode)
+                call.respond(resultat.status, mapOf("kode" to resultat.kode, "message" to resultat.melding))
+            }
         }
     }
 }
 
 data class RefusjonskravVurderingResultat(val status: HttpStatusCode, val kode: String, val melding: String)
+
+/** Saken og kravet slik kontrollen og ny innsending trenger dem, eller et avslag. */
+private sealed interface KravForKontroll {
+    data class Funnet(val soknadId: UUID, val status: String) : KravForKontroll
+    data class Avslag(val resultat: RefusjonskravVurderingResultat) : KravForKontroll
+}
+
+/** Låser saken og sjekker kilde, tildeling, sakstatus og at [kravId] er nyeste krav på saken. */
+private fun JdbcTransaction.laasKravForKontroll(sakId: UUID, kravId: UUID, navIdent: String): KravForKontroll {
+    fun avslag(status: HttpStatusCode, kode: String, melding: String) =
+        KravForKontroll.Avslag(RefusjonskravVurderingResultat(status, kode, melding))
+    val sak = SakTable.select(
+        SakTable.soknadId, SakTable.status, SakTable.kildeTilBehandling, SakTable.saksbehandlerIdent,
+    ).where { SakTable.sakId eq sakId }.forUpdate(ForUpdateOption.ForUpdate).singleOrNull()
+        ?: return avslag(HttpStatusCode.NotFound, "SAK_IKKE_FUNNET", "Fant ikke sak")
+    if (sak[SakTable.kildeTilBehandling] != KildeTilBehandling.EKSPERTBISTAND.name) {
+        return avslag(HttpStatusCode.Conflict, SAK_UGYLDIG_KILDE, "Saken behandles i Arena")
+    }
+    if (sak[SakTable.saksbehandlerIdent] != navIdent) {
+        return avslag(HttpStatusCode.Forbidden, IKKE_TILDELT_SAK, "Du er ikke tildelt saken")
+    }
+    if (sak[SakTable.status] != Saksstatus.INNVILGET.name) {
+        return avslag(HttpStatusCode.Conflict, SAK_UGYLDIG_STATUS, "Saken er ikke innvilget")
+    }
+    val krav = RefusjonskravTable.select(RefusjonskravTable.sakId, RefusjonskravTable.status)
+        .where { RefusjonskravTable.id eq kravId }.singleOrNull()
+    if (krav == null || krav[RefusjonskravTable.sakId] != sakId) {
+        return avslag(HttpStatusCode.NotFound, "REFUSJONSKRAV_IKKE_FUNNET", "Fant ikke refusjonskrav")
+    }
+    if (hentNyesteRefusjonskrav(sakId)?.get(RefusjonskravTable.id)?.value != kravId) {
+        return avslag(HttpStatusCode.Conflict, REFUSJONSKRAV_IKKE_NYESTE, "Det finnes et nyere refusjonskrav")
+    }
+    return KravForKontroll.Funnet(sak[SakTable.soknadId], krav[RefusjonskravTable.status])
+}
+
+private val alleredeVurdert = RefusjonskravVurderingResultat(
+    HttpStatusCode.Conflict, REFUSJONSKRAV_ALLEREDE_VURDERT, "Refusjonskravet er allerede vurdert",
+)
 
 @OptIn(ExperimentalTime::class)
 internal fun JdbcTransaction.publiserRefusjonskravVurdering(
@@ -93,34 +148,17 @@ internal fun JdbcTransaction.publiserRefusjonskravVurdering(
     navn: String,
     tidspunkt: Instant,
 ): RefusjonskravVurderingResultat {
-    val sak = SakTable.select(
-        SakTable.soknadId, SakTable.status, SakTable.kildeTilBehandling, SakTable.saksbehandlerIdent,
-    ).where { SakTable.sakId eq sakId }.forUpdate(ForUpdateOption.ForUpdate).singleOrNull()
-        ?: return RefusjonskravVurderingResultat(HttpStatusCode.NotFound, "SAK_IKKE_FUNNET", "Fant ikke sak")
-    if (sak[SakTable.kildeTilBehandling] != KildeTilBehandling.EKSPERTBISTAND.name) {
-        return RefusjonskravVurderingResultat(HttpStatusCode.Conflict, SAK_UGYLDIG_KILDE, "Saken behandles i Arena")
+    val krav = when (val funnet = laasKravForKontroll(sakId, kravId, navIdent)) {
+        is KravForKontroll.Avslag -> return funnet.resultat
+        is KravForKontroll.Funnet -> funnet
     }
-    if (sak[SakTable.saksbehandlerIdent] != navIdent) {
-        return RefusjonskravVurderingResultat(HttpStatusCode.Forbidden, IKKE_TILDELT_SAK, "Du er ikke tildelt saken")
-    }
-    if (sak[SakTable.status] != Saksstatus.INNVILGET.name) {
-        return RefusjonskravVurderingResultat(HttpStatusCode.Conflict, SAK_UGYLDIG_STATUS, "Saken er ikke innvilget")
-    }
-    val krav = RefusjonskravTable.select(RefusjonskravTable.sakId, RefusjonskravTable.status)
-        .where { RefusjonskravTable.id eq kravId }.singleOrNull()
-    if (krav == null || krav[RefusjonskravTable.sakId] != sakId) {
-        return RefusjonskravVurderingResultat(HttpStatusCode.NotFound, "REFUSJONSKRAV_IKKE_FUNNET", "Fant ikke refusjonskrav")
-    }
-    if (hentNyesteRefusjonskrav(sakId)?.get(RefusjonskravTable.id)?.value != kravId) {
-        return RefusjonskravVurderingResultat(HttpStatusCode.Conflict, REFUSJONSKRAV_IKKE_NYESTE, "Det finnes et nyere refusjonskrav")
-    }
-    if (krav[RefusjonskravTable.status] != RefusjonskravStatuskode.MOTTATT.name) {
-        return RefusjonskravVurderingResultat(HttpStatusCode.Conflict, REFUSJONSKRAV_ALLEREDE_VURDERT, "Refusjonskravet er allerede vurdert")
+    if (krav.status != RefusjonskravStatuskode.MOTTATT.name && krav.status != RefusjonskravStatuskode.KONTROLLERT.name) {
+        return alleredeVurdert
     }
     publishEventQueue(EventData.RefusjonskravNyInnsendingKrevd(
         refusjonskravId = kravId.toString(),
         sakId = sakId.toString(),
-        soknadId = sak[SakTable.soknadId].toString(),
+        soknadId = krav.soknadId.toString(),
         arsaker = arsaker.map { it.tilDomain() },
         begrunnelse = refusjonskravBeskjed(arsaker),
         vurdertAvIdent = navIdent,
@@ -128,6 +166,31 @@ internal fun JdbcTransaction.publiserRefusjonskravVurdering(
         tidspunkt = tidspunkt,
     ))
     return RefusjonskravVurderingResultat(HttpStatusCode.Accepted, "VURDERING_MOTTATT", "Vurderingen er mottatt")
+}
+
+/** Saksbehandler har kontrollert vedleggene. Krever et `MOTTATT` krav, men ikke sluttrapport. */
+@OptIn(ExperimentalTime::class)
+internal fun JdbcTransaction.publiserRefusjonskravKontroll(
+    sakId: UUID,
+    kravId: UUID,
+    navIdent: String,
+    navn: String,
+    tidspunkt: Instant,
+): RefusjonskravVurderingResultat {
+    val krav = when (val funnet = laasKravForKontroll(sakId, kravId, navIdent)) {
+        is KravForKontroll.Avslag -> return funnet.resultat
+        is KravForKontroll.Funnet -> funnet
+    }
+    if (krav.status != RefusjonskravStatuskode.MOTTATT.name) return alleredeVurdert
+    publishEventQueue(EventData.RefusjonskravKontrollert(
+        refusjonskravId = kravId.toString(),
+        sakId = sakId.toString(),
+        soknadId = krav.soknadId.toString(),
+        kontrollertAvIdent = navIdent,
+        kontrollertAvNavn = navn,
+        tidspunkt = tidspunkt,
+    ))
+    return RefusjonskravVurderingResultat(HttpStatusCode.Accepted, "KONTROLL_MOTTATT", "Kontrollen er mottatt")
 }
 
 @Serializable

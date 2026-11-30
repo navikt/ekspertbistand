@@ -15,6 +15,18 @@ class TildelingHindringTest {
     private val ny = KildeTilBehandling.EKSPERTBISTAND
     private val ingen = MottatteInnsendinger.INGEN
     private val mottatt = Instant.parse("2026-11-01T10:00:00Z")
+    private val krav = Refusjonsinnsending(mottatt = mottatt, kontrollert = false, harRetur = false)
+
+    private fun innsendinger(
+        refusjonskrav: Refusjonsinnsending?,
+        sluttrapport: Instant?,
+        sluttrapportBekreftet: Boolean,
+    ) = MottatteInnsendinger(
+        refusjonskrav = refusjonskrav,
+        sluttrapport = sluttrapport,
+        sluttrapportBekreftet = sluttrapportBekreftet,
+        refusjonTilBeslutning = null,
+    )
 
     @Test
     fun `sak som venter på saksbehandler kan tildeles, ledig eller hos en kollega`() {
@@ -42,9 +54,10 @@ class TildelingHindringTest {
     @Test
     fun `innvilget sak fra ny løsning med mottatt refusjonskrav eller sluttrapport kan tildeles`() {
         listOf(
-            MottatteInnsendinger(refusjonskrav = mottatt, refusjonskravHarRetur = false, sluttrapport = null, refusjonTilBeslutning = null),
-            MottatteInnsendinger(refusjonskrav = null, refusjonskravHarRetur = false, sluttrapport = mottatt, refusjonTilBeslutning = null),
-            MottatteInnsendinger(refusjonskrav = mottatt, refusjonskravHarRetur = false, sluttrapport = mottatt, refusjonTilBeslutning = null),
+            innsendinger(refusjonskrav = krav, sluttrapport = null, sluttrapportBekreftet = false),
+            innsendinger(refusjonskrav = null, sluttrapport = mottatt, sluttrapportBekreftet = false),
+            innsendinger(refusjonskrav = krav, sluttrapport = mottatt, sluttrapportBekreftet = false),
+            innsendinger(refusjonskrav = krav.copy(kontrollert = true), sluttrapport = null, sluttrapportBekreftet = true),
         ).forEach { innsendinger ->
             listOf(null, kollega).forEach { ident ->
                 assertNull(tildelingHindring(Saksstatus.INNVILGET, ny, innsendinger, ident, saksbehandler), "$innsendinger ident=$ident")
@@ -54,7 +67,7 @@ class TildelingHindringTest {
 
     @Test
     fun `innsending gjør ikke Arena-saker eller saker som ikke er innvilget tildelbare`() {
-        val begge = MottatteInnsendinger(refusjonskrav = mottatt, refusjonskravHarRetur = false, sluttrapport = mottatt, refusjonTilBeslutning = null)
+        val begge = innsendinger(refusjonskrav = krav, sluttrapport = mottatt, sluttrapportBekreftet = false)
         assertEquals(
             TildelingHindring.UGYLDIG_STATUS,
             tildelingHindring(Saksstatus.INNVILGET, KildeTilBehandling.ARENA, begge, kollega, saksbehandler),
@@ -65,11 +78,22 @@ class TildelingHindringTest {
     }
 
     @Test
+    fun `kontrollert krav uten bekreftet sluttrapport gjør ikke saken tildelbar`() {
+        assertEquals(
+            TildelingHindring.UGYLDIG_STATUS,
+            tildelingHindring(
+                Saksstatus.INNVILGET, ny, innsendinger(refusjonskrav = krav.copy(kontrollert = true), sluttrapport = null, sluttrapportBekreftet = false),
+                null, saksbehandler,
+            ),
+        )
+    }
+
+    @Test
     fun `refusjonskrav til beslutning gjør ikke saken tildelbar for saksbehandler`() {
         val tilBeslutning = MottatteInnsendinger(
             refusjonskrav = null,
-            refusjonskravHarRetur = false,
             sluttrapport = null,
+            sluttrapportBekreftet = false,
             refusjonTilBeslutning = RefusjonTilBeslutning(
                 mottatt = mottatt,
                 beslutterIdent = null,
@@ -99,7 +123,7 @@ class TildelingHindringTest {
         )
         assertEquals(
             TildelingHindring.HAR_SAKEN_ALLEREDE,
-            tildelingHindring(Saksstatus.INNVILGET, ny, MottatteInnsendinger(mottatt, refusjonskravHarRetur = false, null, refusjonTilBeslutning = null), meg, saksbehandler),
+            tildelingHindring(Saksstatus.INNVILGET, ny, innsendinger(refusjonskrav = krav, sluttrapport = null, sluttrapportBekreftet = false), meg, saksbehandler),
         )
     }
 }

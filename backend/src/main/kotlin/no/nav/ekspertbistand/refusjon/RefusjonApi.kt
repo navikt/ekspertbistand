@@ -271,7 +271,10 @@ class RefusjonApi(
         call.respond(
             RefusjonStatusDto(
                 status = status.status.tilArbeidsgiverstatus(),
-                vurdertTidspunkt = status.vurdertTidspunkt,
+                // Kontroll og beslutning er interne. Arbeidsgiver ser bare datoen for krav om ny innsending.
+                vurdertTidspunkt = status.vurdertTidspunkt.takeIf {
+                    status.status == RefusjonskravStatuskode.NY_INNSENDING_KREVES
+                },
                 begrunnelse = status.begrunnelse.takeIf {
                     status.status == RefusjonskravStatuskode.NY_INNSENDING_KREVES
                 },
@@ -326,7 +329,9 @@ class RefusjonApi(
  * Se `specifications/godkjenn_refusjonskrav.md`.
  */
 fun RefusjonskravStatuskode.tilArbeidsgiverstatus(): RefusjonskravStatuskode = when (this) {
-    RefusjonskravStatuskode.MOTTATT, RefusjonskravStatuskode.TIL_BESLUTNING -> RefusjonskravStatuskode.MOTTATT
+    RefusjonskravStatuskode.MOTTATT,
+    RefusjonskravStatuskode.KONTROLLERT,
+    RefusjonskravStatuskode.TIL_BESLUTNING -> RefusjonskravStatuskode.MOTTATT
     RefusjonskravStatuskode.NY_INNSENDING_KREVES -> RefusjonskravStatuskode.NY_INNSENDING_KREVES
     RefusjonskravStatuskode.GODKJENT -> RefusjonskravStatuskode.GODKJENT
 }

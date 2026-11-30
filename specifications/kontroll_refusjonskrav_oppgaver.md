@@ -149,8 +149,9 @@ Bytter `chk_refusjonskrav_status` til en CHECK som også tar med
   Hooken venter til kravet er `KONTROLLERT`, som andre handlinger.
 - Er kravet `KONTROLLERT` og sluttrapporten `BEKREFTET`, åpnes steg 2.
 - Er kravet `KONTROLLERT` uten bekreftet sluttrapport, vises `LocalAlert`
-  med status `info`: «Refusjonskravet er kontrollert. Det kan godkjennes
-  når sluttrapporten er bekreftet.» «Neste» vises ikke.
+  med status `warning` (komponenten har ingen `info`-variant): «Refusjonskravet
+  er kontrollert. Det kan godkjennes når sluttrapporten er bekreftet.» «Neste»
+  vises ikke.
 - Et `KONTROLLERT` krav åpner på steg 2 når sluttrapporten er bekreftet.
   «Forrige» går til steg 1, der «Ja» er valgt. Velger saksbehandler «Nei»,
   sendes ny innsending som før.

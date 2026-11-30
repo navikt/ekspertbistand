@@ -458,6 +458,28 @@ sealed interface EventData {
     }
 
     /**
+     * Saksbehandler har kontrollert vedleggene, og refusjonskravet kan behandles. Ikke et vedtak.
+     * Se `specifications/kontroll_refusjonskrav_oppgaver.md`. Konsument: [LagreRefusjonskravKontrollert].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravKontrollert")
+    data class RefusjonskravKontrollert(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val kontrollertAvIdent: String,
+        val kontrollertAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(kontrollertAvIdent.isNotBlank() && kontrollertAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
      * Saksbehandler har godkjent refusjonskravet foreløpig og sendt det til beslutter.
      *
      * Beløpene er i øre: [kravBelop] er kravets beløp, [godkjentBelop] er det saksbehandler godkjenner
@@ -1263,6 +1285,7 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(LagreSluttrapportBekreftet::class))
         register(dependencies.create(LagreSluttrapportNyInnsendingKrevd::class))
         register(dependencies.create(LagreRefusjonskravNyInnsendingKrevd::class))
+        register(dependencies.create(LagreRefusjonskravKontrollert::class))
         register(dependencies.create(LagreForelopigRefusjonsvurdering::class))
         register(dependencies.create(TildelRefusjonBeslutter::class))
         register(dependencies.create(GodkjennRefusjonskrav::class))

@@ -59,26 +59,38 @@ fun oppgavetype(status: Saksstatus, harRetur: Boolean): Oppgavetype? = when (sta
 }
 
 /**
- * Når arbeidsgiver sendte inn det som venter. Null betyr ingen innsending med status `MOTTATT`.
- * [refusjonskravHarRetur] er om det mottatte refusjonskravet har vært sendt i retur av beslutter.
+ * Innsendingene saken venter på. [refusjonskrav] er nyeste krav når det har status `MOTTATT` eller
+ * `KONTROLLERT`. [sluttrapport] er når nyeste sluttrapport kom, hvis den har status `MOTTATT`.
+ * [sluttrapportBekreftet] er om nyeste sluttrapport har status `BEKREFTET`.
  * [refusjonTilBeslutning] er nyeste refusjonskrav når det har status `TIL_BESLUTNING`.
  */
 @OptIn(ExperimentalTime::class)
 data class MottatteInnsendinger(
-    val refusjonskrav: Instant?,
-    val refusjonskravHarRetur: Boolean,
+    val refusjonskrav: Refusjonsinnsending?,
     val sluttrapport: Instant?,
+    val sluttrapportBekreftet: Boolean,
     val refusjonTilBeslutning: RefusjonTilBeslutning?,
 ) {
     companion object {
         val INGEN = MottatteInnsendinger(
             refusjonskrav = null,
-            refusjonskravHarRetur = false,
             sluttrapport = null,
+            sluttrapportBekreftet = false,
             refusjonTilBeslutning = null,
         )
     }
 }
+
+/**
+ * Nyeste refusjonskrav som saksbehandler skal kontrollere eller vurdere. [mottatt] er når arbeidsgiver
+ * sendte kravet. [kontrollert] er om status er `KONTROLLERT`. [harRetur] er om kravet har vært i retur.
+ */
+@OptIn(ExperimentalTime::class)
+data class Refusjonsinnsending(
+    val mottatt: Instant,
+    val kontrollert: Boolean,
+    val harRetur: Boolean,
+)
 
 /**
  * Nyeste refusjonskrav som venter på beslutter. [mottatt] er når arbeidsgiver sendte kravet.
@@ -98,9 +110,10 @@ data class RefusjonTilBeslutning(
 data class Oppgave(val type: Oppgavetype, val mottatt: Instant?)
 
 /**
- * Oppgavene saken venter på, med refusjon først. En innvilget sak fra ny løsning får én oppgave per
- * mottatt innsending, og [Oppgavetype.REFUSJON_BESLUTTER] når nyeste refusjonskrav er til beslutning. Arena-saker behandles i Arena og får ikke disse oppgavene. Ellers er det
- * søknadsoppgaven fra [oppgavetype], eller ingen.
+ * Oppgavene saken venter på. En innvilget sak fra ny løsning får høyst én saksbehandleroppgave for
+ * innsendingene, og [Oppgavetype.REFUSJON_BESLUTTER] når nyeste refusjonskrav er til beslutning.
+ * Arena-saker behandles i Arena og får ikke disse oppgavene. Ellers er det søknadsoppgaven fra
+ * [oppgavetype], eller ingen. Se `specifications/kontroll_refusjonskrav_oppgaver.md`.
  */
 @OptIn(ExperimentalTime::class)
 fun oppgaver(
@@ -114,16 +127,32 @@ fun oppgaver(
         KildeTilBehandling.EKSPERTBISTAND ->
             if (status != Saksstatus.INNVILGET) emptyList()
             else listOfNotNull(
-                innsendinger.refusjonskrav?.let {
-                    val type = if (innsendinger.refusjonskravHarRetur) Oppgavetype.REFUSJON_RETUR else Oppgavetype.REFUSJON
-                    Oppgave(type, it)
-                },
+                saksbehandleroppgaveForInnsendinger(innsendinger),
                 innsendinger.refusjonTilBeslutning?.let { Oppgave(Oppgavetype.REFUSJON_BESLUTTER, it.mottatt) },
-                innsendinger.sluttrapport?.let { Oppgave(Oppgavetype.SLUTTRAPPORT, it) },
             )
     }
     if (fraInnsendinger.isNotEmpty()) return fraInnsendinger
     return listOfNotNull(oppgavetype(status, harRetur)?.let { Oppgave(it, mottatt = null) })
+}
+
+/**
+ * Den ene innsendingen saksbehandler kan behandle nå. Et kontrollert krav venter på bekreftet
+ * sluttrapport. Er både sluttrapport og krav mottatt, er den som kom først oppgaven. Ved likt
+ * tidspunkt vinner sluttrapporten.
+ */
+@OptIn(ExperimentalTime::class)
+private fun saksbehandleroppgaveForInnsendinger(innsendinger: MottatteInnsendinger): Oppgave? {
+    val sluttrapport = innsendinger.sluttrapport
+    val krav = innsendinger.refusjonskrav
+        ?.takeIf { !it.kontrollert || innsendinger.sluttrapportBekreftet }
+    val refusjon = krav?.let {
+        Oppgave(if (it.harRetur) Oppgavetype.REFUSJON_RETUR else Oppgavetype.REFUSJON, it.mottatt)
+    }
+    return when {
+        sluttrapport == null -> refusjon
+        krav != null && krav.mottatt < sluttrapport -> refusjon
+        else -> Oppgave(Oppgavetype.SLUTTRAPPORT, sluttrapport)
+    }
 }
 
 /**

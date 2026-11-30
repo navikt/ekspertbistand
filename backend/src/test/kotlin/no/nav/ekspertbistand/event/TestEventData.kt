@@ -75,6 +75,18 @@ object TestEventData {
     }
 
     @OptIn(ExperimentalTime::class)
+    val refusjonskravKontrollert by lazy {
+        EventData.RefusjonskravKontrollert(
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            kontrollertAvIdent = "Z123456",
+            kontrollertAvNavn = "Sara Saksbehandler",
+            tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
     val refusjonskravSendtTilBeslutter by lazy {
         EventData.RefusjonskravSendtTilBeslutter(
             refusjonskravId = refusjonskravMottatt.refusjonskravId,
@@ -773,6 +785,7 @@ object TestEventData {
         sakOppdatert,
         refusjonskravMottatt,
         refusjonskravNyInnsendingKrevd,
+        refusjonskravKontrollert,
         refusjonskravSendtTilBeslutter,
         refusjonskravTildeltBeslutter,
         refusjonskravGodkjent,

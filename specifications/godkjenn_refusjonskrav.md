@@ -1,5 +1,8 @@
 # Godkjenn refusjonskrav
 
+> **Endret i kort 747:** Se [`kontroll_refusjonskrav_oppgaver.md`](kontroll_refusjonskrav_oppgaver.md).
+> Kontrollen gir status `KONTROLLERT`. Godkjenning krever `KONTROLLERT`, og retur fra beslutter setter kravet tilbake til `KONTROLLERT`, ikke `MOTTATT`.
+
 Trello: https://trello.com/c/VpYG6n6E/758
 Kort-ID: `6b0d694a213c59181ccade47`
 
@@ -94,9 +97,11 @@ brukt til å lese API-ene for `Radio`, `RadioGroup` og `InfoCard`.
 - Steg 2 bruker `RadioGroup` med legend «Vurdering» og tre `Radio`:
   «Godkjenn refusjonskrav», «Godkjenn med redusert beløp» og «Avslå
   refusjonskrav». De to siste har `disabled`. Aksel fraråder deaktiverte
-  radioknapper fordi de er vanskelige å oppdage. Hver av dem får derfor
-  `description` «Kommer senere», slik at skjermlesere og seende brukere
-  får vite hvorfor valget ikke kan velges.
+  radioknapper fordi de er vanskelige å oppdage. Ledeteksten til hver av
+  dem slutter derfor med «(kommer senere)», slik at skjermlesere og seende
+  brukere får vite hvorfor valget ikke kan velges. Teksten står i
+  ledeteksten og ikke i `description`: axe unntar ledeteksten til et
+  deaktivert felt fra kontrastkravet, men ikke beskrivelsen.
 - Kortet er `InfoCard` med `data-color="success"` og `size="small"`, som
   `VurderingKort` for søknaden. `VurderingKort` er i samme app og
   gjenbrukes eller utvides.

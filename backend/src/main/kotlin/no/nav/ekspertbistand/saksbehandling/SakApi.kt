@@ -499,10 +499,10 @@ fun hentSakForSaksbehandling(sakId: UUID, principal: AzureAdPrincipal): SakDetal
                 beslutterIdent = beslutterIdent,
                 beslutterNavn = row[SakTable.beslutterNavn],
                 arenaSakId = row[SakTable.arenaSakId],
-                // Første oppgave: refusjon foran sluttrapport foran søknadsoppgaven.
+                // Saksbehandleroppgaven for innsendingene, ellers beslutteroppgaven eller søknadsoppgaven.
                 oppgavetype = oppgaver(status, kilde, harRetur = sisteRetur != null, innsendinger).firstOrNull()?.type,
                 innsendinger = SakDetaljer.Innsendinger(
-                    refusjonskrav = innsendinger.refusjonskrav?.toString(),
+                    refusjonskrav = innsendinger.refusjonskrav?.takeUnless { it.kontrollert }?.mottatt?.toString(),
                     sluttrapport = innsendinger.sluttrapport?.toString(),
                 ),
                 harSluttrapport = harSluttrapport(sakId),

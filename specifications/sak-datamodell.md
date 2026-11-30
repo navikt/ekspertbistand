@@ -306,9 +306,21 @@ Oppgavetypen lagres ikke. Backend utleder den av `sak.status` og om saken har en
 | `UNDER_BEHANDLING` med retur | `SOKNAD_RETUR` | `SAKSBEHANDLER` |
 | `TIL_BESLUTNING` | `SOKNAD_BESLUTTER` | `BESLUTTER` |
 | `INNVILGET`, `AVSLATT`, `AVSLUTTET` | Ingen | Ingen |
-| `INNVILGET` med nyeste refusjonskrav `MOTTATT` uten retur | `REFUSJON` | `SAKSBEHANDLER` |
-| `INNVILGET` med nyeste refusjonskrav `MOTTATT` og rad i `refusjon_retur` | `REFUSJON_RETUR` | `SAKSBEHANDLER` |
+| `INNVILGET` med ventende sluttrapport eller refusjonskrav | `SLUTTRAPPORT`, `REFUSJON` eller `REFUSJON_RETUR` (se under) | `SAKSBEHANDLER` |
 | `INNVILGET` med nyeste refusjonskrav `TIL_BESLUTNING` | `REFUSJON_BESLUTTER` | `BESLUTTER` |
+
+En innvilget sak har høyst én saksbehandleroppgave
+(`saksbehandleroppgaveForInnsendinger`). Nyeste sluttrapport og nyeste krav avgjør:
+
+| Sluttrapport | Refusjonskrav | Oppgave |
+|---|---|---|
+| `MOTTATT` | ingen, `NY_INNSENDING_KREVES` eller `KONTROLLERT` | `SLUTTRAPPORT` |
+| `MOTTATT` | `MOTTATT` | den som kom først, sluttrapporten ved likt tidspunkt |
+| ingen, `NY_INNSENDING_KREVES` eller `BEKREFTET` | `MOTTATT` | `REFUSJON` |
+| `BEKREFTET` | `KONTROLLERT` | `REFUSJON`, eller `REFUSJON_RETUR` med rad i `refusjon_retur` |
+| ingen eller `NY_INNSENDING_KREVES` | `KONTROLLERT` | ingen |
+
+Se [`kontroll_refusjonskrav_oppgaver.md`](kontroll_refusjonskrav_oppgaver.md).
 
 Saksbehandler kan bare tildeles saker med oppgavetype som har rollen
 `SAKSBEHANDLER`. Andre statuser gir 409 `SAK_UGYLDIG_STATUS`.
@@ -366,14 +378,16 @@ Rollen aktøren hadde ved handlingen. Alltid satt.
 
 ### `Refusjonsstatus` (`refusjonskrav.status`)
 
-`RefusjonskravStatuskode` har `MOTTATT`, `NY_INNSENDING_KREVES`, `TIL_BESLUTNING` og `GODKJENT`.
+`RefusjonskravStatuskode` har `MOTTATT`, `KONTROLLERT`, `NY_INNSENDING_KREVES`, `TIL_BESLUTNING`
+og `GODKJENT`.
 Ingen rad betyr at kravet ikke er mottatt. Dokumentkontroll og godkjenning endrer ikke sakens
 status, som blir stående `INNVILGET`.
 
-Flyt: `MOTTATT` → (saksbehandler godkjenner, krever bekreftet sluttrapport) `TIL_BESLUTNING` →
-beslutter godkjenner → `GODKJENT`, **eller** beslutter returnerer → `MOTTATT` (+ rad i
-`refusjon_retur`). `MOTTATT` → `NY_INNSENDING_KREVES` ved dokumentkontroll. Arbeidsgiver ser
-`TIL_BESLUTNING` som `MOTTATT`.
+Flyt: `MOTTATT` → (dokumentkontroll, «Ja») `KONTROLLERT` → (saksbehandler godkjenner, krever
+bekreftet sluttrapport) `TIL_BESLUTNING` → beslutter godkjenner → `GODKJENT`, **eller** beslutter
+returnerer → `KONTROLLERT` (+ rad i `refusjon_retur`). `MOTTATT` eller `KONTROLLERT` →
+`NY_INNSENDING_KREVES` ved dokumentkontroll. Arbeidsgiver ser `KONTROLLERT` og `TIL_BESLUTNING`
+som `MOTTATT`.
 
 ### `Sluttrapportstatus` (`sluttrapport.status`)
 

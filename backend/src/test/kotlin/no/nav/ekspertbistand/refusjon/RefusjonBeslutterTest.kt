@@ -51,6 +51,7 @@ class RefusjonBeslutterTest {
         database: Database,
         sluttrapport: SluttrapportStatus?,
         belopOre: Long,
+        kravStatus: RefusjonskravStatuskode,
     ): Pair<LagretSak, UUID> {
         val sak = lagreSoknadOgSak(database, behandlendeEnhet = "1234")
         transaction(database) {
@@ -69,6 +70,9 @@ class RefusjonBeslutterTest {
         val kravId = RefusjonDb(database).lagreRefusjonskrav(
             sak.soknadId, "987654321", "42", belopOre, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
         )
+        transaction(database) {
+            RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[status] = kravStatus.name }
+        }
         return sak to kravId
     }
 
@@ -129,7 +133,7 @@ class RefusjonBeslutterTest {
     @Test
     fun `godkjenning går via beslutter til GODKJENT`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000)
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
         sendOgTildel(database, sak, kravId, 100L)
         assertEquals(RefusjonskravStatuskode.TIL_BESLUTNING, status(database, kravId))
 
@@ -153,18 +157,18 @@ class RefusjonBeslutterTest {
     }
 
     @Test
-    fun `retur setter kravet tilbake til MOTTATT og gir ny versjon`() = testApplicationWithDatabase { db ->
+    fun `retur setter kravet tilbake til KONTROLLERT og gir ny versjon`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000)
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
         sendOgTildel(database, sak, kravId, 100L)
 
         assertEquals(HttpStatusCode.Accepted, returner(database, sak, kravId, 1, beslutter).status)
         assertIs<EventHandledResult.Success>(
             ReturnerRefusjonsvurdering(database).handle(Event(300L, sisteEvent<EventData.RefusjonskravReturnert>(database)))
         )
-        assertEquals(RefusjonskravStatuskode.MOTTATT, status(database, kravId))
+        assertEquals(RefusjonskravStatuskode.KONTROLLERT, status(database, kravId))
         transaction(database) {
-            assertEquals(true, hentMottatteInnsendinger(listOf(sak.sakId))[sak.sakId]?.refusjonskravHarRetur)
+            assertEquals(true, hentMottatteInnsendinger(listOf(sak.sakId))[sak.sakId]?.refusjonskrav?.harRetur)
             val retur = assertNotNull(hentSisteRefusjonRetur(kravId))
             assertEquals(listOf(ReturArsak.FEIL_FAKTA), retur.aarsaker)
             assertEquals(1, retur.forelopigVurderingVersjon)
@@ -186,16 +190,23 @@ class RefusjonBeslutterTest {
         (listOf(null) + SluttrapportStatus.entries.filter { it != SluttrapportStatus.BEKREFTET }).forEach { status ->
             testApplicationWithDatabase { db ->
                 val database = db.config.jdbcDatabase
-                val (sak, kravId) = opprett(database, status, 50_000)
+                val (sak, kravId) = opprett(database, status, 50_000, RefusjonskravStatuskode.KONTROLLERT)
                 assertEquals(SLUTTRAPPORT_IKKE_BEKREFTET, sendTilBeslutter(database, sak, kravId, saksbehandler).kode)
             }
         }
     }
 
     @Test
+    fun `sending til beslutter krever kontrollert krav`() = testApplicationWithDatabase { db ->
+        val database = db.config.jdbcDatabase
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.MOTTATT)
+        assertEquals(REFUSJONSKRAV_ENDRET, sendTilBeslutter(database, sak, kravId, saksbehandler).kode)
+    }
+
+    @Test
     fun `sending til beslutter avvises ved for høyt beløp, feil saksbehandler og Arena-sak`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000)
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
         // Innsendingen stopper for høye beløp, så vakten testes ved at kravet endres etterpå.
         transaction(database) {
             RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[belopOre] = 100_001 }

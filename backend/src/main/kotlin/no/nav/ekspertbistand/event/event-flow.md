@@ -45,6 +45,7 @@ flowchart TD
     e_OebsBestillingStatusMottatt(["OebsBestillingStatusMottatt"]):::event
     e_OebsFakturaStatusMottatt(["OebsFakturaStatusMottatt"]):::event
     e_RefusjonskravGodkjent(["RefusjonskravGodkjent"]):::event
+    e_RefusjonskravKontrollert(["RefusjonskravKontrollert"]):::event
     e_RefusjonskravMottatt(["RefusjonskravMottatt"]):::event
     e_RefusjonskravNyInnsendingKrevd(["RefusjonskravNyInnsendingKrevd"]):::event
     e_RefusjonskravReturnert(["RefusjonskravReturnert"]):::event
@@ -95,6 +96,7 @@ flowchart TD
     h_JournalfoerVedtaksbrevArbeidsgiver["JournalfoerVedtaksbrevArbeidsgiver"]:::handler
     h_LagreForelopigRefusjonsvurdering["LagreForelopigRefusjonsvurdering"]:::handler
     h_LagreForelopigVedtak["LagreForelopigVedtak"]:::handler
+    h_LagreRefusjonskravKontrollert["LagreRefusjonskravKontrollert"]:::handler
     h_LagreRefusjonskravNyInnsendingKrevd["LagreRefusjonskravNyInnsendingKrevd"]:::handler
     h_LagreSluttrapportBekreftet["LagreSluttrapportBekreftet"]:::handler
     h_LagreSluttrapportNyInnsendingKrevd["LagreSluttrapportNyInnsendingKrevd"]:::handler
@@ -152,6 +154,7 @@ flowchart TD
     h_JournalfoerVedtaksbrevArbeidsgiver --> e_SakOppdatert
     h_JournalfoerVedtaksbrevArbeidsgiver --> e_VedtaksbrevArbeidsgiverJournalfoert
     h_LagreForelopigVedtak --> e_SakOppdatert
+    h_LagreRefusjonskravKontrollert --> e_SakOppdatert
     h_LagreRefusjonskravNyInnsendingKrevd --> e_SakOppdatert
     h_LagreSluttrapportNyInnsendingKrevd --> e_SakOppdatert
     h_LagreTilsagnsData --> e_TilsagnsdataLagret
@@ -164,6 +167,7 @@ flowchart TD
     s_RefusjonBeslutterApi --> e_RefusjonskravSendtTilBeslutter
     s_RefusjonBeslutterApi --> e_RefusjonskravTildeltBeslutter
     s_RefusjonDb --> e_RefusjonskravMottatt
+    s_RefusjonskravVurderingApi --> e_RefusjonskravKontrollert
     s_RefusjonskravVurderingApi --> e_RefusjonskravNyInnsendingKrevd
     h_ReturnerForelopigVedtak --> e_SakOppdatert
     s_SakApi --> e_SakFrigjort
@@ -211,6 +215,7 @@ flowchart TD
     e_VedtakFattet --> h_JournalfoerVedtaksbrevArbeidsgiver
     e_RefusjonskravSendtTilBeslutter --> h_LagreForelopigRefusjonsvurdering
     e_ForelopigVedtakSendtTilBeslutter --> h_LagreForelopigVedtak
+    e_RefusjonskravKontrollert --> h_LagreRefusjonskravKontrollert
     e_RefusjonskravNyInnsendingKrevd --> h_LagreRefusjonskravNyInnsendingKrevd
     e_SluttrapportBekreftet --> h_LagreSluttrapportBekreftet
     e_SluttrapportNyInnsendingKrevd --> h_LagreSluttrapportNyInnsendingKrevd
