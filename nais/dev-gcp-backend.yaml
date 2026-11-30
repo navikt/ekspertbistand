@@ -8,7 +8,7 @@ metadata:
 spec:
   image: {{ image }}
 
-  # Flyway venter opptil ca. 127 s på databasen. Uten startup-probe dreper liveness poden før porten er åpen.
+  # Porten åpnes først når hele modulen er lastet. Under CPU-press tar det over 60 s, og da dreper liveness poden.
   startup:
     path: /internal/isalive
     initialDelay: 20
