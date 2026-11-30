@@ -1,5 +1,5 @@
-import { FilePdfIcon, FileTextIcon, FileXMarkIcon } from "@navikt/aksel-icons";
-import { BodyShort, ExpansionCard, HStack, Link } from "@navikt/ds-react";
+import { CheckmarkIcon, FilePdfIcon, FileTextIcon, FileXMarkIcon } from "@navikt/aksel-icons";
+import { BodyShort, ExpansionCard, HStack, Link, Tag } from "@navikt/ds-react";
 import type { RefusjonStatus } from "../hooks/useRefusjonStatus";
 import { EKSPERTBISTAND_REFUSJON_VEDLEGG_PATH } from "../utils/constants";
 import { formatBytes } from "../utils/format";
@@ -39,6 +39,16 @@ export function RefusjonskravSendtInnKort({
               {avvist ? vurdertDato : innsendtDato}
             </ExpansionCard.Description>
           </div>
+          {refusjon.status === "GODKJENT" && (
+            <Tag
+              size="small"
+              variant="moderate"
+              data-color="success"
+              icon={<CheckmarkIcon aria-hidden />}
+            >
+              Godkjent
+            </Tag>
+          )}
         </HStack>
       </ExpansionCard.Header>
       <ExpansionCard.Content>

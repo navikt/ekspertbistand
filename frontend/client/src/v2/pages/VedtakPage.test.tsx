@@ -284,6 +284,30 @@ describe("VedtakPage", () => {
     }
   );
 
+  it("viser grønn tag Godkjent på kortet når refusjonskravet er godkjent", async () => {
+    const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+    server.use(
+      http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
+        HttpResponse.json({ ...refusjon, status: "GODKJENT" })
+      )
+    );
+    renderSkjema(vedtakssiden(id));
+
+    const kort = await screen.findByRole("region", { name: "Refusjonskrav sendt inn" });
+    expect(within(kort).getByText("Godkjent", { exact: true })).toBeVisible();
+    expect(within(kort).getByRole("button", { expanded: false })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Søk refusjon" })).not.toBeInTheDocument();
+  });
+
+  it("viser ikke tag Godkjent før refusjonskravet er godkjent", async () => {
+    const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+    server.use(http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () => HttpResponse.json(refusjon)));
+    renderSkjema(vedtakssiden(id));
+
+    const kort = await screen.findByRole("region", { name: "Refusjonskrav sendt inn" });
+    expect(within(kort).queryByText("Godkjent", { exact: true })).not.toBeInTheDocument();
+  });
+
   it("viser plassholdere når refusjonen mangler dato og vedlegg", async () => {
     const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
     server.use(

@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
+import { useInnloggetAnsatt } from "../tilgang/useTilgang";
 import { fetchJson } from "../utils/api";
 import {
+  SAKSBEHANDLING_REFUSJON_BESLUTTER_TILDELING_URL,
+  SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL,
+  SAKSBEHANDLING_REFUSJON_RETUR_URL,
   SAKSBEHANDLING_REFUSJON_URL,
+  SAKSBEHANDLING_REFUSJON_VEDTAK_URL,
   SAKSBEHANDLING_REFUSJON_VURDERING_URL,
+  SAKSBEHANDLING_SAKER_URL,
   SAKSBEHANDLING_SAK_URL,
   SAKSBEHANDLING_SAKSLOGG_URL,
 } from "../utils/constants";
 import { HttpError } from "../utils/http";
+import { medFeilId, tilgangAvvistTekst } from "../utils/tilgangsfeil";
+import type { ReturInput } from "./useBeslutning";
+import type { ReturArsak } from "./useSak";
+import type { SakerResponse } from "./useSaker";
 
 export const REFUSJON_ÅRSAKER = {
   BELOP_MAA_JUSTERES: {
@@ -48,9 +58,39 @@ export function refusjonBeskjed(arsaker: RefusjonskravArsak[]): string {
   );
 }
 
+export type RefusjonskravStatus =
+  "MOTTATT" | "NY_INNSENDING_KREVES" | "TIL_BESLUTNING" | "GODKJENT";
+
+/** Bare godkjenning er bygd. Redusert beløp og avslag kommer senere. */
+export type Refusjonsutfall = "GODKJENN";
+
+export type ForelopigRefusjonsvurdering = {
+  versjon: number;
+  utfall: Refusjonsutfall;
+  godkjentBelopKroner: number;
+  innstiltAvIdent: string;
+  innstiltAvNavn: string;
+  sendtTidspunkt: string;
+};
+
+export type RefusjonRetur = {
+  forelopigVurderingVersjon: number;
+  aarsaker: ReturArsak[];
+  forklaring: string;
+  returnertAvNavn: string;
+  tidspunkt: string;
+};
+
+export type Refusjonsvedtak = {
+  forelopigVurderingVersjon: number;
+  godkjentBelopKroner: number;
+  fattetAvNavn: string;
+  fattetTidspunkt: string;
+};
+
 export type RefusjonStatusDto = {
   refusjonskravId: string;
-  status: "MOTTATT" | "NY_INNSENDING_KREVES";
+  status: RefusjonskravStatus;
   arsaker: RefusjonskravArsak[];
   begrunnelse: string | null;
   vurdertAvIdent: string | null;
@@ -58,6 +98,16 @@ export type RefusjonStatusDto = {
   vurdertTidspunkt: string | null;
   belopKroner: number;
   opprettet: string;
+  kontonummer: string | null;
+  /** Innvilget beløp fra vedtaket på søknaden. */
+  innvilgetBelopKroner: number | null;
+  /** Beslutter på kravet. Søknadens beslutter står på saken. */
+  beslutterIdent: string | null;
+  beslutterNavn: string | null;
+  kanTildeleMegSomBeslutter: boolean;
+  forelopigVurdering: ForelopigRefusjonsvurdering | null;
+  sisteRetur: RefusjonRetur | null;
+  vedtak: Refusjonsvedtak | null;
   vedlegg: {
     id: string;
     filnavn: string;
@@ -85,75 +135,290 @@ function vurderingsfeil(error: unknown): string {
   return "Kunne ikke lagre vurderingen av refusjonskravet. Prøv igjen senere.";
 }
 
-export function useRefusjonVurdering(sakId: string) {
+export const SLUTTRAPPORT_IKKE_BEKREFTET_TEKST =
+  "Sluttrapporten må være bekreftet før refusjonskravet kan godkjennes.";
+
+function feilmelding409(kode: string | undefined): string {
+  switch (kode) {
+    case "SAK_UGYLDIG_STATUS":
+      return "Saken har endret status. Last siden på nytt før du prøver igjen.";
+    case "SAK_UGYLDIG_KILDE":
+      return "Saken behandles i Arena, og refusjonskravet kan ikke behandles her.";
+    case "REFUSJONSKRAV_ENDRET":
+      return "Refusjonskravet er endret. Last siden på nytt for å se status.";
+    case "SLUTTRAPPORT_IKKE_BEKREFTET":
+      return SLUTTRAPPORT_IKKE_BEKREFTET_TEKST;
+    case "BELOP_OVER_TILSKUDD":
+      return "Beløpet i refusjonskravet er høyere enn tilskuddet, og refusjonskravet kan ikke godkjennes.";
+    case "REFUSJONSVURDERING_ENDRET":
+      return "Den foreløpige vurderingen er endret. Les gjennom den nye før du tar stilling.";
+    default:
+      return "Refusjonskravet kan ikke behandles nå. Last siden på nytt og prøv igjen.";
+  }
+}
+
+function behandlingsfeil(e: unknown, standard: string, standard403: string): string {
+  if (e instanceof HttpError) {
+    switch (e.status) {
+      case 400:
+        return "Kontroller opplysningene og prøv igjen.";
+      case 403:
+        if (e.kode === "BESLUTTER_INHABIL") {
+          return "Du sendte den foreløpige vurderingen og kan ikke være beslutter på refusjonskravet.";
+        }
+        return medFeilId(tilgangAvvistTekst(e, standard403), e);
+      case 404:
+        return "Vi fant ikke refusjonskravet. Last siden på nytt.";
+      case 409:
+        return feilmelding409(e.kode);
+      case 503:
+        return "Vi kunne ikke sjekke tilgangen din akkurat nå. Prøv igjen om litt.";
+    }
+  }
+  return standard;
+}
+
+const vent = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    const avbryt = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Avbrutt", "AbortError"));
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", avbryt);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", avbryt, { once: true });
+  });
+
+type Innsending = {
+  url: string;
+  body?: object;
+  /** Kravet er lagret slik handlingen skulle gi. */
+  erLagret: (lagret: RefusjonStatusDto) => boolean;
+  feilmelding: (e: unknown) => string;
+};
+
+/**
+ * Sender en handling på refusjonskravet. API-et svarer 202 før handleren har lagret, så hooken
+ * henter kravet til det har fått ny status, og oppdaterer så sak, krav, liste og sakslogg.
+ */
+function useRefusjonshandling(sakId: string) {
   const { mutate } = useSWRConfig();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [erMottatt, setErMottatt] = useState(false);
+  // URL-en til handlingen som fikk 202, men ikke er bekreftet lagret. Da hentes bare status på nytt.
+  const [mottattUrl, setMottattUrl] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const vurder = async (krav: RefusjonStatusDto, arsaker: RefusjonskravArsak[]) => {
-    if (controller.current) return;
+  const utfoer = async (krav: RefusjonStatusDto, innsending: Innsending) => {
+    if (controller.current) return false;
     const abort = new AbortController();
     controller.current = abort;
     setIsSaving(true);
     setError(null);
-    let mottatt = erMottatt;
+    let mottatt = mottattUrl === innsending.url;
     const url = SAKSBEHANDLING_REFUSJON_URL(sakId);
     try {
       if (!mottatt) {
-        await fetchJson(SAKSBEHANDLING_REFUSJON_VURDERING_URL(sakId, krav.refusjonskravId), {
+        await fetchJson(innsending.url, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ arsaker }),
+          ...(innsending.body
+            ? {
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(innsending.body),
+              }
+            : {}),
           signal: abort.signal,
         });
         mottatt = true;
-        setErMottatt(true);
+        setMottattUrl(innsending.url);
       }
       for (let forsøk = 0; forsøk < 20; forsøk++) {
         const lagret = await fetchJson<RefusjonStatusDto>(url, { signal: abort.signal });
-        if (
-          lagret?.refusjonskravId === krav.refusjonskravId &&
-          lagret.status === "NY_INNSENDING_KREVES"
-        ) {
+        if (lagret?.refusjonskravId === krav.refusjonskravId && innsending.erLagret(lagret)) {
           await Promise.all([
             mutate(url, lagret, { revalidate: false }),
             mutate(SAKSBEHANDLING_SAK_URL(sakId)),
             mutate(SAKSBEHANDLING_SAKSLOGG_URL(sakId)),
+            mutate(SAKSBEHANDLING_SAKER_URL),
           ]);
-          return;
+          setMottattUrl(null);
+          return true;
         }
         if (lagret?.refusjonskravId !== krav.refusjonskravId)
           throw new Error("Refusjonskravet er endret");
-        await new Promise<void>((resolve, reject) => {
-          const avbryt = () => {
-            clearTimeout(timer);
-            reject(new DOMException("Avbrutt", "AbortError"));
-          };
-          const timer = setTimeout(() => {
-            abort.signal.removeEventListener("abort", avbryt);
-            resolve();
-          }, 500);
-          abort.signal.addEventListener("abort", avbryt, { once: true });
-        });
+        await vent(500, abort.signal);
       }
-      setError(
-        "Nav har mottatt vurderingen, men lagringen er ikke bekreftet. Hent status på nytt."
-      );
+      setError("Nav har mottatt handlingen, men lagringen er ikke bekreftet. Hent status på nytt.");
     } catch (e) {
       if (!abort.signal.aborted) {
+        if (!mottatt && e instanceof HttpError && (e.status === 403 || e.status === 409)) {
+          void mutate(url);
+          void mutate(SAKSBEHANDLING_SAK_URL(sakId));
+        }
         setError(
           mottatt
-            ? "Nav har mottatt vurderingen, men status kunne ikke bekreftes. Hent status på nytt."
-            : vurderingsfeil(e)
+            ? "Nav har mottatt handlingen, men status kunne ikke bekreftes. Hent status på nytt."
+            : innsending.feilmelding(e)
         );
       }
     } finally {
       if (!abort.signal.aborted) setIsSaving(false);
       controller.current = null;
     }
+    return false;
   };
+
+  const nullstillFeil = () => setError(null);
+
+  return { utfoer, isSaving, error, erMottatt: mottattUrl !== null, nullstillFeil };
+}
+
+export function useRefusjonVurdering(sakId: string) {
+  const { utfoer, isSaving, error, erMottatt } = useRefusjonshandling(sakId);
+  const vurder = (krav: RefusjonStatusDto, arsaker: RefusjonskravArsak[]) =>
+    utfoer(krav, {
+      url: SAKSBEHANDLING_REFUSJON_VURDERING_URL(sakId, krav.refusjonskravId),
+      body: { arsaker },
+      erLagret: (lagret) => lagret.status === "NY_INNSENDING_KREVES",
+      feilmelding: vurderingsfeil,
+    });
   return { vurder, isSaving, error, erMottatt };
+}
+
+/** Saksbehandler sender foreløpig vurdering av refusjonskravet til beslutter. */
+export function useForelopigRefusjonsvurdering(sakId: string) {
+  const { utfoer, isSaving, error, erMottatt } = useRefusjonshandling(sakId);
+  const sendTilBeslutter = (krav: RefusjonStatusDto, utfall: Refusjonsutfall) =>
+    utfoer(krav, {
+      url: SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL(sakId, krav.refusjonskravId),
+      body: { utfall },
+      erLagret: (lagret) => lagret.status === "TIL_BESLUTNING",
+      feilmelding: (e) =>
+        behandlingsfeil(
+          e,
+          "Kunne ikke sende refusjonskravet til beslutter. Prøv igjen senere.",
+          "Du har ikke tilgang til å vurdere refusjonskravet."
+        ),
+    });
+  return { sendTilBeslutter, isSaving, error, erMottatt };
+}
+
+/** Beslutter godkjenner eller returnerer den foreløpige vurderingen av refusjonskravet. */
+export function useRefusjonBeslutning(sakId: string) {
+  const { utfoer, isSaving, error, nullstillFeil } = useRefusjonshandling(sakId);
+  const standard403 = "Du har ikke tilgang til å beslutte refusjonskravet.";
+
+  const godkjenn = (krav: RefusjonStatusDto, forelopigVurderingVersjon: number) =>
+    utfoer(krav, {
+      url: SAKSBEHANDLING_REFUSJON_VEDTAK_URL(sakId, krav.refusjonskravId),
+      body: { forelopigVurderingVersjon },
+      erLagret: (lagret) => lagret.status === "GODKJENT",
+      feilmelding: (e) => behandlingsfeil(e, "Kunne ikke godkjenne refusjonskravet.", standard403),
+    });
+
+  const returner = (krav: RefusjonStatusDto, input: ReturInput) =>
+    utfoer(krav, {
+      url: SAKSBEHANDLING_REFUSJON_RETUR_URL(sakId, krav.refusjonskravId),
+      body: {
+        forelopigVurderingVersjon: input.forelopigVedtakVersjon,
+        aarsaker: input.aarsaker,
+        forklaring: input.forklaring,
+      },
+      erLagret: (lagret) => lagret.status === "MOTTATT",
+      feilmelding: (e) =>
+        behandlingsfeil(e, "Kunne ikke sende refusjonskravet i retur.", standard403),
+    });
+
+  return {
+    godkjenn,
+    returner,
+    isSaving,
+    error: error ? new Error(error) : null,
+    nullstillFeil,
+  };
+}
+
+// API-et svarer 202 før handleren har lagret beslutteren (EventManager poller hvert 100. ms).
+const REVALIDER_ETTER_MS = 500;
+
+/**
+ * Tildeler innlogget beslutter refusjonskravet. Uten krav-ID (fra lista) hentes nyeste krav først.
+ * Oppdaterer lista og kravet lokalt, og henter dem på nytt etter litt.
+ */
+export function useRefusjonBeslutterTildeling(
+  sakId: string,
+  { onError }: { onError?: (error: Error) => void } = {}
+) {
+  const { mutate } = useSWRConfig();
+  const innloggetAnsatt = useInnloggetAnsatt();
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  const refusjonUrl = SAKSBEHANDLING_REFUSJON_URL(sakId);
+
+  const revalider = () =>
+    Promise.all([
+      mutate(SAKSBEHANDLING_SAKER_URL),
+      mutate(refusjonUrl),
+      mutate(SAKSBEHANDLING_SAK_URL(sakId)),
+      mutate(SAKSBEHANDLING_SAKSLOGG_URL(sakId)),
+    ]);
+
+  const tildelMeg = async (refusjonskravId?: string) => {
+    setIsSaving(true);
+    setError(null);
+    try {
+      const kravId =
+        refusjonskravId ?? (await fetchJson<RefusjonStatusDto>(refusjonUrl))?.refusjonskravId;
+      if (!kravId) throw new Error("Fant ikke refusjonskravet");
+      await fetchJson(SAKSBEHANDLING_REFUSJON_BESLUTTER_TILDELING_URL(sakId, kravId), {
+        method: "POST",
+      });
+      if (innloggetAnsatt) {
+        const beslutter = {
+          beslutterIdent: innloggetAnsatt.id,
+          beslutterNavn: innloggetAnsatt.navn,
+          kanTildeleMegSomBeslutter: false,
+        };
+        await mutate<SakerResponse>(
+          SAKSBEHANDLING_SAKER_URL,
+          (liste) =>
+            liste && {
+              ...liste,
+              saker: liste.saker.map((s) =>
+                s.sakId === sakId && s.oppgavetype === "REFUSJON_BESLUTTER"
+                  ? { ...s, ...beslutter }
+                  : s
+              ),
+            },
+          { revalidate: false }
+        );
+        await mutate<RefusjonStatusDto>(
+          refusjonUrl,
+          (krav) => (krav && krav.refusjonskravId === kravId ? { ...krav, ...beslutter } : krav),
+          { revalidate: false }
+        );
+      }
+      setTimeout(() => void revalider(), REVALIDER_ETTER_MS);
+      return true;
+    } catch (e) {
+      void revalider();
+      const feil = new Error(
+        behandlingsfeil(
+          e,
+          "Kunne ikke tildele deg refusjonskravet.",
+          "Du har ikke tilgang til å beslutte refusjonskravet."
+        )
+      );
+      setError(feil);
+      onError?.(feil);
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return { tildelMeg, isSaving, error };
 }

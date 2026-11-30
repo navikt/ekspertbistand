@@ -11,6 +11,8 @@ import {
   HStack,
   Label,
   LocalAlert,
+  Radio,
+  RadioGroup,
   Select,
   Tag,
   VStack,
@@ -20,28 +22,126 @@ import {
   REFUSJON_ÅRSAKER,
   REFUSJON_ÅRSAKSREKKEFØLGE,
   type RefusjonStatusDto,
+  type Refusjonsutfall,
   type RefusjonskravArsak,
+  SLUTTRAPPORT_IKKE_BEKREFTET_TEKST,
+  useForelopigRefusjonsvurdering,
   useRefusjonVurdering,
 } from "../hooks/useRefusjon";
+import type { SakDetaljer } from "../hooks/useSak";
+import { useSluttrapport } from "../hooks/useSluttrapport";
+import ReturInfoKort from "./beslutning/ReturInfoKort";
+import { RefusjonGodkjent, RefusjonTilBeslutning } from "./refusjon/RefusjonBeslutning";
+import RefusjonVurderingKort from "./refusjon/RefusjonVurderingKort";
 
 type Props = {
-  sakId: string;
+  sak: SakDetaljer;
   refusjon: RefusjonStatusDto;
   erTildeltSaksbehandler: boolean;
   erInnvilget: boolean;
 };
 
+type Steg2Props = {
+  sak: SakDetaljer;
+  refusjon: RefusjonStatusDto;
+  utfall: Refusjonsutfall | null;
+  setUtfall: (utfall: Refusjonsutfall) => void;
+  onForrige: () => void;
+};
+
+function VurderingSteg({ sak, refusjon, utfall, setUtfall, onForrige }: Steg2Props) {
+  const [utfallsfeil, setUtfallsfeil] = useState(false);
+  const { sendTilBeslutter, isSaving, error, erMottatt } = useForelopigRefusjonsvurdering(
+    sak.sakId
+  );
+
+  return (
+    <VStack gap="space-24" align="start">
+      {error && (
+        <LocalAlert status="error" role="alert">
+          <LocalAlert.Header>
+            <LocalAlert.Title>Kunne ikke sende til beslutter</LocalAlert.Title>
+          </LocalAlert.Header>
+          <LocalAlert.Content>{error}</LocalAlert.Content>
+        </LocalAlert>
+      )}
+      {erMottatt && (
+        <BodyShort role="status">
+          Vurderingen er mottatt. Venter på at lagringen bekreftes.
+        </BodyShort>
+      )}
+      <RadioGroup
+        legend="Vurdering"
+        value={utfall ?? ""}
+        onChange={(verdi: Refusjonsutfall) => {
+          setUtfall(verdi);
+          setUtfallsfeil(false);
+        }}
+        error={utfallsfeil ? "Velg vurdering." : undefined}
+        disabled={isSaving || erMottatt}
+      >
+        <Radio value="GODKJENN">Godkjenn refusjonskrav</Radio>
+        <Radio value="GODKJENN_REDUSERT" disabled description="Kommer senere">
+          Godkjenn med redusert beløp
+        </Radio>
+        <Radio value="AVSLAA" disabled description="Kommer senere">
+          Avslå refusjonskrav
+        </Radio>
+      </RadioGroup>
+      {utfall === "GODKJENN" && (
+        <RefusjonVurderingKort sak={sak} refusjon={refusjon} tittelNivå="h3" />
+      )}
+      <HStack gap="space-16">
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={onForrige}
+          disabled={isSaving || erMottatt}
+        >
+          Forrige
+        </Button>
+        <Button
+          type="button"
+          loading={isSaving}
+          onClick={() => {
+            if (!utfall) {
+              setUtfallsfeil(true);
+              return;
+            }
+            void sendTilBeslutter(refusjon, utfall);
+          }}
+        >
+          {erMottatt ? "Hent status på nytt" : "Send til beslutter"}
+        </Button>
+      </HStack>
+    </VStack>
+  );
+}
+
 export default function Refusjonskontroll({
-  sakId,
+  sak,
   refusjon,
   erTildeltSaksbehandler,
   erInnvilget,
 }: Props) {
+  const sakId = sak.sakId;
   const [valg, setValg] = useState("");
+  const [steg, setSteg] = useState<1 | 2>(1);
+  const [utfall, setUtfall] = useState<Refusjonsutfall | null>(null);
+  const [visSluttrapportvarsel, setVisSluttrapportvarsel] = useState(false);
   const [arsaker, setArsaker] = useState<RefusjonskravArsak[]>([]);
   const [arsaksfeil, setArsaksfeil] = useState(false);
   const { vurder, isSaving, error, erMottatt } = useRefusjonVurdering(sakId);
-  const kanVurdere = erTildeltSaksbehandler && erInnvilget;
+  const kanVurdere = erTildeltSaksbehandler && erInnvilget && refusjon.status === "MOTTATT";
+  const sluttrapport = useSluttrapport(sakId, kanVurdere && sak.harSluttrapport);
+
+  if (refusjon.status === "TIL_BESLUTNING") {
+    return <RefusjonTilBeslutning sak={sak} refusjon={refusjon} />;
+  }
+
+  if (refusjon.status === "GODKJENT") {
+    return <RefusjonGodkjent sak={sak} refusjon={refusjon} />;
+  }
 
   if (refusjon.status === "NY_INNSENDING_KREVES") {
     const tidspunkt = refusjon.vurdertTidspunkt
@@ -89,8 +189,18 @@ export default function Refusjonskontroll({
     );
   }
 
+  const neste = () => {
+    if (sluttrapport.sluttrapport?.status !== "BEKREFTET") {
+      setVisSluttrapportvarsel(true);
+      return;
+    }
+    setVisSluttrapportvarsel(false);
+    setSteg(2);
+  };
+
   return (
     <VStack gap="space-24" align="start" padding="space-16" paddingBlock="space-32">
+      {refusjon.sisteRetur && <ReturInfoKort retur={refusjon.sisteRetur} />}
       {!kanVurdere ? (
         <>
           <Heading level="2" size="xsmall">
@@ -102,6 +212,14 @@ export default function Refusjonskontroll({
               : "Saken må være innvilget før refusjonskravet kan vurderes."}
           </BodyShort>
         </>
+      ) : steg === 2 ? (
+        <VurderingSteg
+          sak={sak}
+          refusjon={refusjon}
+          utfall={utfall}
+          setUtfall={setUtfall}
+          onForrige={() => setSteg(1)}
+        />
       ) : (
         <>
           {error && (
@@ -125,6 +243,7 @@ export default function Refusjonskontroll({
                   setValg(event.target.value);
                   setArsaker([]);
                   setArsaksfeil(false);
+                  setVisSluttrapportvarsel(false);
                 }}
                 disabled={isSaving}
               >
@@ -132,10 +251,24 @@ export default function Refusjonskontroll({
                 <option value="ja">Ja</option>
                 <option value="nei">Nei, arbeidsgiver må sende inn refusjonskravet på nytt</option>
               </Select>
+              {valg === "ja" && visSluttrapportvarsel && (
+                <LocalAlert status="warning" role="alert">
+                  <LocalAlert.Header>
+                    <LocalAlert.Title>
+                      {sluttrapport.error
+                        ? "Kunne ikke sjekke sluttrapporten"
+                        : SLUTTRAPPORT_IKKE_BEKREFTET_TEKST}
+                    </LocalAlert.Title>
+                  </LocalAlert.Header>
+                  {sluttrapport.error && (
+                    <LocalAlert.Content>Last siden på nytt og prøv igjen.</LocalAlert.Content>
+                  )}
+                </LocalAlert>
+              )}
               {valg === "ja" && (
-                <BodyShort>
-                  Videre behandling av refusjonskravet er ikke tilgjengelig ennå.
-                </BodyShort>
+                <Button type="button" loading={sluttrapport.isLoading} onClick={neste}>
+                  Neste
+                </Button>
               )}
               {valg === "nei" && (
                 <>

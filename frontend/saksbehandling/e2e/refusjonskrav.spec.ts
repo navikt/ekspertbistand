@@ -68,3 +68,78 @@ test("refusjonskrav beholdes når vurderingen fjerner oppgaven på sak 2006", as
   ).toBeVisible();
   await expect(page.getByRole("tab", { name: "Sluttrapport", exact: true })).toBeVisible();
 });
+
+const kontrollvalg = (page: import("@playwright/test").Page) =>
+  page.getByRole("combobox", {
+    name: "Kan refusjonskravet behandles med dokumentasjonen som er mottatt?",
+  });
+
+test("kan ikke gå videre til vurdering uten bekreftet sluttrapport", async ({ page }) => {
+  await openMockedPage(page, `/oversikt/${sakId}?fane=refusjon`);
+  await kontrollvalg(page).selectOption("ja");
+  await page.getByRole("button", { name: "Neste" }).click();
+  await expect(
+    page.getByText("Sluttrapporten må være bekreftet før refusjonskravet kan godkjennes.")
+  ).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Vurdering" })).toHaveCount(0);
+});
+
+test("kan godkjenne refusjonskrav og sende til beslutter", async ({ page }) => {
+  await openMockedPage(page, "/oversikt/9c2f7a10-0000-4000-8000-000000002033?fane=refusjon");
+  await kontrollvalg(page).selectOption("ja");
+  await page.getByRole("button", { name: "Neste" }).click();
+  await expect(page.getByRole("radio", { name: /Godkjenn med redusert beløp/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /Avslå refusjonskrav/ })).toBeDisabled();
+  await page.getByRole("radio", { name: "Godkjenn refusjonskrav" }).check();
+  await expect(page.getByText("Vurdering - godkjenn refusjonskrav")).toBeVisible();
+  const uu = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(uu.violations).toEqual([]);
+  await page.getByRole("button", { name: "Forrige" }).click();
+  await expect(kontrollvalg(page)).toHaveValue("ja");
+  await page.getByRole("button", { name: "Neste" }).click();
+  await page.getByRole("button", { name: "Send til beslutter" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Foreløpig vurdering sendt til beslutter" })
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tildel meg som beslutter" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Refusjon", exact: true })).toBeVisible();
+});
+
+const tilBeslutningSakId = "9c2f7a10-0000-4000-8000-000000002031";
+
+test("beslutter kan godkjenne refusjonskrav", async ({ page }) => {
+  await openMockedPage(page, `/oversikt/${tilBeslutningSakId}?fane=refusjon`);
+  await expect(
+    page.getByRole("heading", { name: "Foreløpig vurdering sendt til beslutter" })
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Tildel meg som beslutter" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Foreløpig vurdering til godkjenning" })
+  ).toBeVisible();
+  const uu = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(uu.violations).toEqual([]);
+  await page.getByRole("button", { name: "Godkjenn", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Refusjonskrav godkjent" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Refusjon", exact: true })).toBeVisible();
+});
+
+test("beslutter kan sende refusjonskrav i retur", async ({ page }) => {
+  await openMockedPage(page, `/oversikt/${tilBeslutningSakId}?fane=refusjon`);
+  await page.getByRole("button", { name: "Tildel meg som beslutter" }).click();
+  await page.getByRole("button", { name: "Send i retur til saksbehandler" }).click();
+  const modal = page.getByRole("dialog", { name: "Send i retur til saksbehandler" });
+  await modal.getByRole("checkbox", { name: "Feil i fakta" }).check();
+  await modal.getByRole("textbox", { name: "Forklaring" }).fill("Beløpet må sjekkes.");
+  await modal.getByRole("button", { name: "Send i retur" }).click();
+  await expect(page.getByRole("heading", { name: "I retur av beslutter" })).toBeVisible();
+  await expect(page.getByText("Beløpet må sjekkes.")).toBeVisible();
+  await expect(kontrollvalg(page)).toHaveCount(0);
+});
+
+test("viser godkjent refusjonskrav uten skjema", async ({ page }) => {
+  await openMockedPage(page, "/oversikt/9c2f7a10-0000-4000-8000-000000002032?fane=refusjon");
+  await expect(page.getByRole("heading", { name: "Refusjonskrav godkjent" })).toBeVisible();
+  await expect(page.getByText("Bea Beslutter").first()).toBeVisible();
+  await expect(kontrollvalg(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send til beslutter" })).toHaveCount(0);
+});

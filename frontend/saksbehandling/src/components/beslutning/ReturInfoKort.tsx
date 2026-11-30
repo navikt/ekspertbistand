@@ -4,7 +4,11 @@ import type { Retur } from "../../hooks/useSak";
 import { DataRad } from "../InfoKort";
 import { RETUR_ARSAK_TEKST } from "./beslutning";
 
-export default function ReturInfoKort({ retur }: { retur: Retur }) {
+export default function ReturInfoKort({
+  retur,
+}: {
+  retur: Pick<Retur, "aarsaker" | "forklaring" | "returnertAvNavn">;
+}) {
   return (
     <InfoCard data-color="info" size="small">
       <InfoCard.Header icon={<ArrowUndoIcon aria-hidden />}>

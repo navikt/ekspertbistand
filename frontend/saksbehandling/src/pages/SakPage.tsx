@@ -904,8 +904,8 @@ export default function SakPage() {
                     kontroll={
                       refusjon && !refusjonError ? (
                         <Refusjonskontroll
-                          key={`${sak.sakId}:${refusjon.refusjonskravId}`}
-                          sakId={sak.sakId}
+                          key={`${sak.sakId}:${refusjon.refusjonskravId}:${refusjon.status}`}
+                          sak={sak}
                           refusjon={refusjon}
                           erTildeltSaksbehandler={
                             !!innloggetAnsatt && sak.saksbehandlerIdent === innloggetAnsatt.id
