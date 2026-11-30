@@ -60,9 +60,10 @@ Disse forslagene skal gjennomgås før implementasjon:
   `UNDER_BEHANDLING` som kortet sier. Søknaden bruker
   `OPPRETTET → UNDER_BEHANDLING` når saksbehandler tildeles. Refusjonen
   bruker sakens tildeling og har ingen slik overgang, så
-  `UNDER_BEHANDLING` ville betydd det samme som `MOTTATT`. `MOTTATT` gir
-  også oppgavetypen `REFUSJON` på nytt uten ny regel. Returen vises fra
-  `refusjon_retur`.
+  `UNDER_BEHANDLING` ville betydd det samme som `MOTTATT`. Et mottatt krav
+  med rad i `refusjon_retur` gir oppgavetypen `REFUSJON_RETUR`, slik
+  søknaden har `SOKNAD_RETUR`. Typen lagres ikke, men utledes. Returen vises
+  fra `refusjon_retur`.
 - Beslutter tildeles kravet, ikke saken. `sak.beslutter_ident` er fortsatt
   søknadens beslutter.
 - Godkjent beløp er alltid kravets beløp i dette kortet. Saksbehandler
@@ -120,7 +121,8 @@ Oppgavetype for en innvilget sak fra ny løsning:
 
 | Nyeste krav | Oppgavetype | Rolle |
 |-------------|-------------|-------|
-| `MOTTATT` | `REFUSJON` | `SAKSBEHANDLER` |
+| `MOTTATT` uten retur | `REFUSJON` | `SAKSBEHANDLER` |
+| `MOTTATT` med retur | `REFUSJON_RETUR` | `SAKSBEHANDLER` |
 | `TIL_BESLUTNING` | `REFUSJON_BESLUTTER` | `BESLUTTER` |
 | `NY_INNSENDING_KREVES`, `GODKJENT` | Ingen | Ingen |
 
@@ -237,7 +239,9 @@ Handlere:
 
 - `RefusjonStatusDto` får `forelopigVurdering`, `retur` og `vedtak` for
   saksbehandling. Identer og navn går ikke til arbeidsgiver.
-- `Oppgavetype` får `REFUSJON_BESLUTTER` med rollen `BESLUTTER`.
+- `Oppgavetype` får `REFUSJON_BESLUTTER` med rollen `BESLUTTER` og
+  `REFUSJON_RETUR` med rollen `SAKSBEHANDLER`. Listen viser
+  «Refusjon - retur» for krav som er sendt i retur.
   `hentMottatteInnsendinger` og `oppgaver` tar med krav med
   `TIL_BESLUTNING`. Listen viser «Refusjon - beslutter» og beslutteren på
   kravet.
