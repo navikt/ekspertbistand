@@ -15,6 +15,8 @@ enum class Oppgavetype {
     SOKNAD_RETUR,
     SOKNAD_BESLUTTER,
     REFUSJON,
+    REFUSJON_RETUR,
+    REFUSJON_BESLUTTER,
     SLUTTRAPPORT,
 }
 
@@ -24,18 +26,25 @@ enum class Oppgavetype {
  */
 val Oppgavetype.rolle: Role
     get() = when (this) {
-        Oppgavetype.SOKNAD, Oppgavetype.SOKNAD_RETUR, Oppgavetype.REFUSJON, Oppgavetype.SLUTTRAPPORT -> Role.SAKSBEHANDLER
-        Oppgavetype.SOKNAD_BESLUTTER -> Role.BESLUTTER
+        Oppgavetype.SOKNAD,
+        Oppgavetype.SOKNAD_RETUR,
+        Oppgavetype.REFUSJON,
+        Oppgavetype.REFUSJON_RETUR,
+        Oppgavetype.SLUTTRAPPORT -> Role.SAKSBEHANDLER
+        Oppgavetype.SOKNAD_BESLUTTER, Oppgavetype.REFUSJON_BESLUTTER -> Role.BESLUTTER
     }
 
 /**
- * Om oppgaven gjelder søknaden. Bare søknaden har beslutter så langt, så listen viser beslutteren
- * bare på disse radene. Refusjon og sluttrapport får beslutter med «Refusjon - beslutter».
+ * Om oppgaven gjelder søknaden. Da viser listen beslutteren på saken. Refusjonskravet har sin egen
+ * beslutter, som listen viser på [Oppgavetype.REFUSJON_BESLUTTER]-rader. Sluttrapport har ingen beslutter.
  */
 val Oppgavetype.gjelderSoknad: Boolean
     get() = when (this) {
         Oppgavetype.SOKNAD, Oppgavetype.SOKNAD_RETUR, Oppgavetype.SOKNAD_BESLUTTER -> true
-        Oppgavetype.REFUSJON, Oppgavetype.SLUTTRAPPORT -> false
+        Oppgavetype.REFUSJON,
+        Oppgavetype.REFUSJON_RETUR,
+        Oppgavetype.REFUSJON_BESLUTTER,
+        Oppgavetype.SLUTTRAPPORT -> false
     }
 
 /**
@@ -49,13 +58,40 @@ fun oppgavetype(status: Saksstatus, harRetur: Boolean): Oppgavetype? = when (sta
     Saksstatus.INNVILGET, Saksstatus.AVSLATT, Saksstatus.AVSLUTTET -> null
 }
 
-/** Når arbeidsgiver sendte inn det som venter. Null betyr ingen innsending med status `MOTTATT`. */
+/**
+ * Når arbeidsgiver sendte inn det som venter. Null betyr ingen innsending med status `MOTTATT`.
+ * [refusjonskravHarRetur] er om det mottatte refusjonskravet har vært sendt i retur av beslutter.
+ * [refusjonTilBeslutning] er nyeste refusjonskrav når det har status `TIL_BESLUTNING`.
+ */
 @OptIn(ExperimentalTime::class)
-data class MottatteInnsendinger(val refusjonskrav: Instant?, val sluttrapport: Instant?) {
+data class MottatteInnsendinger(
+    val refusjonskrav: Instant?,
+    val refusjonskravHarRetur: Boolean,
+    val sluttrapport: Instant?,
+    val refusjonTilBeslutning: RefusjonTilBeslutning?,
+) {
     companion object {
-        val INGEN = MottatteInnsendinger(refusjonskrav = null, sluttrapport = null)
+        val INGEN = MottatteInnsendinger(
+            refusjonskrav = null,
+            refusjonskravHarRetur = false,
+            sluttrapport = null,
+            refusjonTilBeslutning = null,
+        )
     }
 }
+
+/**
+ * Nyeste refusjonskrav som venter på beslutter. [mottatt] er når arbeidsgiver sendte kravet.
+ * [innstiltAvIdent] er fra siste foreløpige vurdering, og null hvis den mangler.
+ * Se `specifications/godkjenn_refusjonskrav.md`.
+ */
+@OptIn(ExperimentalTime::class)
+data class RefusjonTilBeslutning(
+    val mottatt: Instant,
+    val beslutterIdent: String?,
+    val beslutterNavn: String?,
+    val innstiltAvIdent: String?,
+)
 
 /** [mottatt] er når innsendingen kom. Null for søknadsoppgaver, der søknaden gir datoen. */
 @OptIn(ExperimentalTime::class)
@@ -63,7 +99,7 @@ data class Oppgave(val type: Oppgavetype, val mottatt: Instant?)
 
 /**
  * Oppgavene saken venter på, med refusjon først. En innvilget sak fra ny løsning får én oppgave per
- * mottatt innsending. Arena-saker behandles i Arena og får ikke disse oppgavene. Ellers er det
+ * mottatt innsending, og [Oppgavetype.REFUSJON_BESLUTTER] når nyeste refusjonskrav er til beslutning. Arena-saker behandles i Arena og får ikke disse oppgavene. Ellers er det
  * søknadsoppgaven fra [oppgavetype], eller ingen.
  */
 @OptIn(ExperimentalTime::class)
@@ -78,7 +114,11 @@ fun oppgaver(
         KildeTilBehandling.EKSPERTBISTAND ->
             if (status != Saksstatus.INNVILGET) emptyList()
             else listOfNotNull(
-                innsendinger.refusjonskrav?.let { Oppgave(Oppgavetype.REFUSJON, it) },
+                innsendinger.refusjonskrav?.let {
+                    val type = if (innsendinger.refusjonskravHarRetur) Oppgavetype.REFUSJON_RETUR else Oppgavetype.REFUSJON
+                    Oppgave(type, it)
+                },
+                innsendinger.refusjonTilBeslutning?.let { Oppgave(Oppgavetype.REFUSJON_BESLUTTER, it.mottatt) },
                 innsendinger.sluttrapport?.let { Oppgave(Oppgavetype.SLUTTRAPPORT, it) },
             )
     }

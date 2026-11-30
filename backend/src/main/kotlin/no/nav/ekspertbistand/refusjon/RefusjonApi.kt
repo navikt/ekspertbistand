@@ -270,7 +270,7 @@ class RefusjonApi(
         refusjonStatusHentetCounter.increment()
         call.respond(
             RefusjonStatusDto(
-                status = status.status,
+                status = status.status.tilArbeidsgiverstatus(),
                 vurdertTidspunkt = status.vurdertTidspunkt,
                 begrunnelse = status.begrunnelse.takeIf {
                     status.status == RefusjonskravStatuskode.NY_INNSENDING_KREVES
@@ -319,6 +319,16 @@ class RefusjonApi(
         )
         call.respondBytes(vedlegg.innhold, ContentType.Application.Pdf)
     }
+}
+
+/**
+ * Statusen arbeidsgiver ser. Beslutning er intern hos Nav, så et krav til beslutning vises som mottatt.
+ * Se `specifications/godkjenn_refusjonskrav.md`.
+ */
+fun RefusjonskravStatuskode.tilArbeidsgiverstatus(): RefusjonskravStatuskode = when (this) {
+    RefusjonskravStatuskode.MOTTATT, RefusjonskravStatuskode.TIL_BESLUTNING -> RefusjonskravStatuskode.MOTTATT
+    RefusjonskravStatuskode.NY_INNSENDING_KREVES -> RefusjonskravStatuskode.NY_INNSENDING_KREVES
+    RefusjonskravStatuskode.GODKJENT -> RefusjonskravStatuskode.GODKJENT
 }
 
 @Serializable

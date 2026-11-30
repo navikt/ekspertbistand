@@ -251,7 +251,19 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
   `vurdert_av_ident TEXT`, `vurdert_av_navn TEXT` og
   `vurdert_tidspunkt TIMESTAMPTZ`. Beskjeden er forhåndsdefinert, ikke fritekst.
   Se [`ny_innsending_refusjonskrav.md`](ny_innsending_refusjonskrav.md).
+- V45 legger til `beslutter_ident`, `beslutter_navn` og `beslutter_tildeling_event_id`. Beslutteren
+  lagres på kravet, ikke på saken. Se [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md).
 - Tabellnavnet beholdes (`refusjonskrav`) for å unngå kodeendringer i `RefusjonskravTable`.
+
+### `forelopig_refusjonsvurdering`, `refusjonsvedtak` og `refusjon_retur` (V45)
+
+- `forelopig_refusjonsvurdering`: én rad per innsending til beslutter, med `versjon` per krav,
+  `utfall`, `godkjent_belop` (øre) og hvem som sendte.
+- `refusjonsvedtak`: beslutters godkjenning, én rad per krav. Peker på vurderingsversjonen som ble
+  godkjent.
+- `refusjon_retur`: én rad per retur, med `aarsaker` (`ReturArsak`) og `forklaring`.
+- Alle tre peker på `refusjonskrav` og skrives av eventhandlere. Se
+  [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md).
 
 ### `vedlegg`
 
@@ -294,6 +306,9 @@ Oppgavetypen lagres ikke. Backend utleder den av `sak.status` og om saken har en
 | `UNDER_BEHANDLING` med retur | `SOKNAD_RETUR` | `SAKSBEHANDLER` |
 | `TIL_BESLUTNING` | `SOKNAD_BESLUTTER` | `BESLUTTER` |
 | `INNVILGET`, `AVSLATT`, `AVSLUTTET` | Ingen | Ingen |
+| `INNVILGET` med nyeste refusjonskrav `MOTTATT` uten retur | `REFUSJON` | `SAKSBEHANDLER` |
+| `INNVILGET` med nyeste refusjonskrav `MOTTATT` og rad i `refusjon_retur` | `REFUSJON_RETUR` | `SAKSBEHANDLER` |
+| `INNVILGET` med nyeste refusjonskrav `TIL_BESLUTNING` | `REFUSJON_BESLUTTER` | `BESLUTTER` |
 
 Saksbehandler kan bare tildeles saker med oppgavetype som har rollen
 `SAKSBEHANDLER`. Andre statuser gir 409 `SAK_UGYLDIG_STATUS`.
@@ -351,9 +366,14 @@ Rollen aktøren hadde ved handlingen. Alltid satt.
 
 ### `Refusjonsstatus` (`refusjonskrav.status`)
 
-`RefusjonskravStatuskode` har `MOTTATT` og `NY_INNSENDING_KREVES`.
-Ingen rad betyr at kravet ikke er mottatt. Dokumentkontroll krever
-bekreftet sluttrapport og endrer ikke sakens status.
+`RefusjonskravStatuskode` har `MOTTATT`, `NY_INNSENDING_KREVES`, `TIL_BESLUTNING` og `GODKJENT`.
+Ingen rad betyr at kravet ikke er mottatt. Dokumentkontroll og godkjenning endrer ikke sakens
+status, som blir stående `INNVILGET`.
+
+Flyt: `MOTTATT` → (saksbehandler godkjenner, krever bekreftet sluttrapport) `TIL_BESLUTNING` →
+beslutter godkjenner → `GODKJENT`, **eller** beslutter returnerer → `MOTTATT` (+ rad i
+`refusjon_retur`). `MOTTATT` → `NY_INNSENDING_KREVES` ved dokumentkontroll. Arbeidsgiver ser
+`TIL_BESLUTNING` som `MOTTATT`.
 
 ### `Sluttrapportstatus` (`sluttrapport.status`)
 

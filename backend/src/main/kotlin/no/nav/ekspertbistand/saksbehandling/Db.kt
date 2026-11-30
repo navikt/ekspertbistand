@@ -3,7 +3,10 @@ package no.nav.ekspertbistand.saksbehandling
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.refusjon.RefusjonskravStatuskode
 import no.nav.ekspertbistand.refusjon.RefusjonskravTable
+import no.nav.ekspertbistand.refusjon.hentRefusjonskravMedRetur
+import no.nav.ekspertbistand.refusjon.hentSisteForelopigRefusjonsvurderinger
 import no.nav.ekspertbistand.soknad.SoknadStatus
 import no.nav.ekspertbistand.soknad.SoknadTable
 import no.nav.ekspertbistand.vedlegg.SluttrapportTable
@@ -594,20 +597,40 @@ fun hentSakerMedRetur(sakIder: Collection<UUID>): Set<UUID> {
 }
 
 /**
- * Refusjonskrav og nyeste sluttrapport med status `MOTTATT` for [sakIder], med én spørring per tabell.
- * Saker uten slike innsendinger mangler i svaret. Må kalles i en pågående transaksjon.
+ * Nyeste refusjonskrav med status `MOTTATT` eller `TIL_BESLUTNING`, og nyeste sluttrapport med status
+ * `MOTTATT`, for [sakIder]. Bruker én spørring per tabell. Saker uten slike innsendinger mangler i svaret.
+ * Må kalles i en pågående transaksjon.
  */
 @OptIn(ExperimentalTime::class)
 fun hentMottatteInnsendinger(sakIder: Collection<UUID>): Map<UUID, MottatteInnsendinger> {
     if (sakIder.isEmpty()) return emptyMap()
-    val refusjonskrav = RefusjonskravTable
-        .select(RefusjonskravTable.sakId, RefusjonskravTable.status, RefusjonskravTable.opprettet)
+    val nyesteKrav = RefusjonskravTable
+        .select(
+            RefusjonskravTable.id,
+            RefusjonskravTable.sakId,
+            RefusjonskravTable.status,
+            RefusjonskravTable.opprettet,
+            RefusjonskravTable.beslutterIdent,
+            RefusjonskravTable.beslutterNavn,
+        )
         .where { RefusjonskravTable.sakId inList sakIder }
         .orderBy(RefusjonskravTable.opprettet to SortOrder.DESC, RefusjonskravTable.id to SortOrder.DESC)
         .groupBy { it[RefusjonskravTable.sakId] }
         .mapValues { (_, rader) -> rader.first() }
-        .filterValues { it[RefusjonskravTable.status] == INNSENDING_MOTTATT }
-        .mapValues { (_, rad) -> rad[RefusjonskravTable.opprettet] }
+    val mottatteKrav = nyesteKrav.filterValues { it[RefusjonskravTable.status] == INNSENDING_MOTTATT }
+    val refusjonskrav = mottatteKrav.mapValues { (_, rad) -> rad[RefusjonskravTable.opprettet] }
+    val kravMedRetur = hentRefusjonskravMedRetur(mottatteKrav.values.map { it[RefusjonskravTable.id].value })
+    val kravTilBeslutning = nyesteKrav
+        .filterValues { it[RefusjonskravTable.status] == RefusjonskravStatuskode.TIL_BESLUTNING.name }
+    val vurderinger = hentSisteForelopigRefusjonsvurderinger(kravTilBeslutning.values.map { it[RefusjonskravTable.id].value })
+    val refusjonTilBeslutning = kravTilBeslutning.mapValues { (_, rad) ->
+        RefusjonTilBeslutning(
+            mottatt = rad[RefusjonskravTable.opprettet],
+            beslutterIdent = rad[RefusjonskravTable.beslutterIdent],
+            beslutterNavn = rad[RefusjonskravTable.beslutterNavn],
+            innstiltAvIdent = vurderinger[rad[RefusjonskravTable.id].value]?.innstiltAvIdent,
+        )
+    }
     // Bare nyeste sluttrapport per sak teller. En eldre rad som ble erstattet før vurdering, står igjen som MOTTATT.
     val sluttrapport = SluttrapportTable
         .select(SluttrapportTable.sakId, SluttrapportTable.status, SluttrapportTable.opprettet)
@@ -617,8 +640,13 @@ fun hentMottatteInnsendinger(sakIder: Collection<UUID>): Map<UUID, MottatteInnse
         .mapValues { (_, rader) -> rader.first() }
         .filterValues { it[SluttrapportTable.status] == INNSENDING_MOTTATT }
         .mapValues { (_, rad) -> rad[SluttrapportTable.opprettet] }
-    return (refusjonskrav.keys + sluttrapport.keys).associateWith {
-        MottatteInnsendinger(refusjonskrav = refusjonskrav[it], sluttrapport = sluttrapport[it])
+    return (refusjonskrav.keys + refusjonTilBeslutning.keys + sluttrapport.keys).associateWith {
+        MottatteInnsendinger(
+            refusjonskrav = refusjonskrav[it],
+            refusjonskravHarRetur = mottatteKrav[it]?.get(RefusjonskravTable.id)?.value in kravMedRetur,
+            sluttrapport = sluttrapport[it],
+            refusjonTilBeslutning = refusjonTilBeslutning[it],
+        )
     }
 }
 

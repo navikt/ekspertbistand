@@ -42,9 +42,9 @@ class TildelingHindringTest {
     @Test
     fun `innvilget sak fra ny løsning med mottatt refusjonskrav eller sluttrapport kan tildeles`() {
         listOf(
-            MottatteInnsendinger(refusjonskrav = mottatt, sluttrapport = null),
-            MottatteInnsendinger(refusjonskrav = null, sluttrapport = mottatt),
-            MottatteInnsendinger(refusjonskrav = mottatt, sluttrapport = mottatt),
+            MottatteInnsendinger(refusjonskrav = mottatt, refusjonskravHarRetur = false, sluttrapport = null, refusjonTilBeslutning = null),
+            MottatteInnsendinger(refusjonskrav = null, refusjonskravHarRetur = false, sluttrapport = mottatt, refusjonTilBeslutning = null),
+            MottatteInnsendinger(refusjonskrav = mottatt, refusjonskravHarRetur = false, sluttrapport = mottatt, refusjonTilBeslutning = null),
         ).forEach { innsendinger ->
             listOf(null, kollega).forEach { ident ->
                 assertNull(tildelingHindring(Saksstatus.INNVILGET, ny, innsendinger, ident, saksbehandler), "$innsendinger ident=$ident")
@@ -54,7 +54,7 @@ class TildelingHindringTest {
 
     @Test
     fun `innsending gjør ikke Arena-saker eller saker som ikke er innvilget tildelbare`() {
-        val begge = MottatteInnsendinger(refusjonskrav = mottatt, sluttrapport = mottatt)
+        val begge = MottatteInnsendinger(refusjonskrav = mottatt, refusjonskravHarRetur = false, sluttrapport = mottatt, refusjonTilBeslutning = null)
         assertEquals(
             TildelingHindring.UGYLDIG_STATUS,
             tildelingHindring(Saksstatus.INNVILGET, KildeTilBehandling.ARENA, begge, kollega, saksbehandler),
@@ -62,6 +62,25 @@ class TildelingHindringTest {
         listOf(Saksstatus.TIL_BESLUTNING, Saksstatus.AVSLATT, Saksstatus.AVSLUTTET).forEach {
             assertEquals(TildelingHindring.UGYLDIG_STATUS, tildelingHindring(it, ny, begge, kollega, saksbehandler), "status=$it")
         }
+    }
+
+    @Test
+    fun `refusjonskrav til beslutning gjør ikke saken tildelbar for saksbehandler`() {
+        val tilBeslutning = MottatteInnsendinger(
+            refusjonskrav = null,
+            refusjonskravHarRetur = false,
+            sluttrapport = null,
+            refusjonTilBeslutning = RefusjonTilBeslutning(
+                mottatt = mottatt,
+                beslutterIdent = null,
+                beslutterNavn = null,
+                innstiltAvIdent = kollega,
+            ),
+        )
+        assertEquals(
+            TildelingHindring.UGYLDIG_STATUS,
+            tildelingHindring(Saksstatus.INNVILGET, ny, tilBeslutning, null, saksbehandler),
+        )
     }
 
     @Test
@@ -80,7 +99,7 @@ class TildelingHindringTest {
         )
         assertEquals(
             TildelingHindring.HAR_SAKEN_ALLEREDE,
-            tildelingHindring(Saksstatus.INNVILGET, ny, MottatteInnsendinger(mottatt, null), meg, saksbehandler),
+            tildelingHindring(Saksstatus.INNVILGET, ny, MottatteInnsendinger(mottatt, refusjonskravHarRetur = false, null, refusjonTilBeslutning = null), meg, saksbehandler),
         )
     }
 }

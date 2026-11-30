@@ -18,7 +18,14 @@ import no.nav.ekspertbistand.infrastruktur.Metrics
 import no.nav.ekspertbistand.infrastruktur.rethrowIfCancellation
 import no.nav.ekspertbistand.infrastruktur.valider
 import no.nav.ekspertbistand.refusjon.RefusjonDb
+import no.nav.ekspertbistand.refusjon.RefusjonRetur
 import no.nav.ekspertbistand.refusjon.RefusjonVedleggDto
+import no.nav.ekspertbistand.refusjon.RefusjonskravBeslutning
+import no.nav.ekspertbistand.refusjon.Refusjonsvedtak
+import no.nav.ekspertbistand.refusjon.hentRefusjonskravBeslutning
+import no.nav.ekspertbistand.refusjon.hentRefusjonsvedtak
+import no.nav.ekspertbistand.refusjon.hentSisteRefusjonRetur
+import no.nav.ekspertbistand.refusjon.refusjonBeslutterTildelingHindring
 import no.nav.ekspertbistand.soknad.findSoknadById
 import no.nav.ekspertbistand.tilgangsmaskin.TilgangsmaskinClient
 import no.nav.ekspertbistand.vedlegg.VedleggDb
@@ -93,8 +100,17 @@ suspend fun Application.configureSakDokumentApiV1() {
 
                 get("/refusjon") {
                     val sak = call.hentTilgjengeligSak(database, tilgangsmaskinClient) ?: return@get
+                    val principal = call.principal<AzureAdPrincipal>() ?: return@get
                     val status = refusjonDb.finnRefusjonskravStatusForSak(sak.sakId)
                         ?: return@get call.respond(HttpStatusCode.NoContent)
+                    val (krav, sisteRetur, vedtak, innvilgetBelopKroner) = transaction(database) {
+                        RefusjonsbeslutningVisning(
+                            krav = hentRefusjonskravBeslutning(sak.sakId, status.refusjonskravId),
+                            sisteRetur = hentSisteRefusjonRetur(status.refusjonskravId),
+                            vedtak = hentRefusjonsvedtak(status.refusjonskravId),
+                            innvilgetBelopKroner = hentInnvilgetBelopKroner(sak.sakId),
+                        )
+                    }
 
                     call.utenMellomlagring()
                     dokumentHentet("refusjon", "metadata")
@@ -112,6 +128,38 @@ suspend fun Application.configureSakDokumentApiV1() {
                             kontonummer = status.kontonummer,
                             vedlegg = status.vedlegg.map {
                                 RefusjonVedleggDto(it.id, it.filnavn, it.storrelse)
+                            },
+                            innvilgetBelopKroner = innvilgetBelopKroner,
+                            beslutterIdent = krav?.beslutterIdent,
+                            beslutterNavn = krav?.beslutterNavn,
+                            kanTildeleMegSomBeslutter = krav != null && principal.harRolle(Role.BESLUTTER) &&
+                                refusjonBeslutterTildelingHindring(krav, principal.navIdent) == null,
+                            forelopigVurdering = krav?.sisteVurdering?.let {
+                                ForelopigRefusjonsvurderingDto(
+                                    versjon = it.versjon,
+                                    utfall = it.utfall,
+                                    godkjentBelopKroner = it.godkjentBelopOre / 100,
+                                    innstiltAvIdent = it.innstiltAvIdent,
+                                    innstiltAvNavn = it.innstiltAvNavn,
+                                    sendtTidspunkt = it.sendtTidspunkt,
+                                )
+                            },
+                            sisteRetur = sisteRetur?.let {
+                                RefusjonReturDto(
+                                    forelopigVurderingVersjon = it.forelopigVurderingVersjon,
+                                    aarsaker = it.aarsaker,
+                                    forklaring = it.forklaring,
+                                    returnertAvNavn = it.returnertAvNavn,
+                                    tidspunkt = it.tidspunkt,
+                                )
+                            },
+                            vedtak = vedtak?.let {
+                                RefusjonsvedtakDto(
+                                    forelopigVurderingVersjon = it.forelopigVurderingVersjon,
+                                    godkjentBelopKroner = it.godkjentBelopOre / 100,
+                                    fattetAvNavn = it.fattetAvNavn,
+                                    fattetTidspunkt = it.fattetTidspunkt,
+                                )
                             },
                         )
                     )
@@ -278,6 +326,15 @@ private suspend fun ApplicationCall.genererVedtaksbrev(
     respond(HttpStatusCode.ServiceUnavailable, mapOf("message" to "kunne ikke lage brev"))
     null
 }
+
+/** Beslutterdelen av refusjonsvisningen, lest i én transaksjon. */
+@OptIn(ExperimentalTime::class)
+private data class RefusjonsbeslutningVisning(
+    val krav: RefusjonskravBeslutning?,
+    val sisteRetur: RefusjonRetur?,
+    val vedtak: Refusjonsvedtak?,
+    val innvilgetBelopKroner: Int?,
+)
 
 private suspend fun ApplicationCall.hentTilgjengeligSak(
     database: Database,

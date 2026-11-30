@@ -4,6 +4,7 @@ import no.nav.ekspertbistand.saksbehandling.Adressebeskyttelse
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.ForelopigVedtakDTO
 import no.nav.ekspertbistand.saksbehandling.KildeTilBehandling
+import no.nav.ekspertbistand.saksbehandling.ReturArsak
 import no.nav.ekspertbistand.saksbehandling.SakTable
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
@@ -11,6 +12,7 @@ import no.nav.ekspertbistand.saksbehandling.Vilkar
 import no.nav.ekspertbistand.saksbehandling.VilkarsvurderingDTO
 import no.nav.ekspertbistand.saksbehandling.hentVilkarsvurdering
 import no.nav.ekspertbistand.soknad.SoknadStatus
+import no.nav.ekspertbistand.refusjon.Refusjonsutfall
 import no.nav.ekspertbistand.notifikasjon.graphql.generated.enums.SaksStatus as GraphQLSaksStatus
 import no.nav.ekspertbistand.notifikasjon.graphql.generated.enums.Sendevindu as GraphQLSendevindu
 import no.nav.ekspertbistand.oebs.integration.BestillingStatusType
@@ -25,6 +27,16 @@ import kotlin.time.ExperimentalTime
  * begge modellene. Enum-oversettelsene er uttømmende `when` uten `else`, så en ny API-verdi ikke kompilerer før
  * noen har bestemt hva den blir i domain. Søknaden bygges fra tabellraden i `soknad/Db.kt`.
  */
+
+fun Refusjonsutfall.tilDomain(): RefusjonsutfallDomain = when (this) {
+    Refusjonsutfall.GODKJENN -> RefusjonsutfallDomain.GODKJENN
+}
+
+fun ReturArsak.tilDomain(): ReturArsakDomain = when (this) {
+    ReturArsak.FEIL_REGELFORSTAELSE -> ReturArsakDomain.FEIL_REGELFORSTAELSE
+    ReturArsak.FEIL_FAKTA -> ReturArsakDomain.FEIL_FAKTA
+    ReturArsak.ANNET -> ReturArsakDomain.ANNET
+}
 
 fun BestillingStatusType.tilDomain(): OebsBestillingStatusDomain.Status = when (this) {
     BestillingStatusType.SENDT -> OebsBestillingStatusDomain.Status.SENDT

@@ -18,6 +18,7 @@ import no.nav.ekspertbistand.refusjon.RefusjonVedleggDto
 import no.nav.ekspertbistand.refusjon.RefusjonskravArsak
 import no.nav.ekspertbistand.refusjon.RefusjonskravStatuskode
 import no.nav.ekspertbistand.refusjon.RefusjonskravTable
+import no.nav.ekspertbistand.refusjon.Refusjonsutfall
 import no.nav.ekspertbistand.refusjon.hentNyesteRefusjonskrav
 import no.nav.ekspertbistand.refusjon.refusjonskravBeskjed
 import no.nav.ekspertbistand.tilgangsmaskin.TilgangsmaskinClient
@@ -142,4 +143,45 @@ data class SaksbehandlingRefusjonDto(
     val vurdertAvIdent: String?,
     val vurdertAvNavn: String?,
     val vurdertTidspunkt: String?,
+    /** Innvilget tilskudd på søknaden. Null når saken ikke har innvilget beløp. */
+    val innvilgetBelopKroner: Int?,
+    val beslutterIdent: String?,
+    val beslutterNavn: String?,
+    /** Innlogget har rollen beslutter, kravet er til beslutning, og innlogget er habil og ikke alt beslutter. */
+    val kanTildeleMegSomBeslutter: Boolean,
+    /** Siste versjon av den foreløpige vurderingen av kravet, eller null. */
+    val forelopigVurdering: ForelopigRefusjonsvurderingDto?,
+    /** Siste retur fra beslutter for kravet, eller null. */
+    val sisteRetur: RefusjonReturDto?,
+    val vedtak: RefusjonsvedtakDto?,
+)
+
+@OptIn(ExperimentalTime::class)
+@Serializable
+data class ForelopigRefusjonsvurderingDto(
+    val versjon: Int,
+    val utfall: Refusjonsutfall,
+    val godkjentBelopKroner: Long,
+    val innstiltAvIdent: String,
+    val innstiltAvNavn: String,
+    val sendtTidspunkt: Instant,
+)
+
+@OptIn(ExperimentalTime::class)
+@Serializable
+data class RefusjonReturDto(
+    val forelopigVurderingVersjon: Int,
+    val aarsaker: List<ReturArsak>,
+    val forklaring: String,
+    val returnertAvNavn: String,
+    val tidspunkt: Instant,
+)
+
+@OptIn(ExperimentalTime::class)
+@Serializable
+data class RefusjonsvedtakDto(
+    val forelopigVurderingVersjon: Int,
+    val godkjentBelopKroner: Long,
+    val fattetAvNavn: String,
+    val fattetTidspunkt: Instant,
 )
