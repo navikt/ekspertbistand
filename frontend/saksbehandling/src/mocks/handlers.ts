@@ -45,6 +45,7 @@ import {
   SAKSBEHANDLING_KONTONUMMER_URL,
   SAKSBEHANDLING_REFUSJON_BESLUTTER_TILDELING_URL,
   SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL,
+  SAKSBEHANDLING_REFUSJON_KONTROLLERT_URL,
   SAKSBEHANDLING_REFUSJON_RETUR_URL,
   SAKSBEHANDLING_REFUSJON_URL,
   SAKSBEHANDLING_REFUSJON_VEDTAK_URL,
@@ -1159,12 +1160,38 @@ const tilListeElement = (
   return refusjonsbeslutter ? { ...element, ...refusjonsbeslutter } : element;
 };
 
+// Speiler `saksbehandleroppgaveForInnsendinger` i Oppgavetype.kt: maks én saksbehandleroppgave per sak.
+const synligeOppgaver = (sak: MockSak): Innsendingsoppgave[] => {
+  const oppgaver = sak.innsendingsoppgaver ?? [];
+  const sluttrapport = oppgaver.find((oppgave) => oppgave.oppgavetype === "SLUTTRAPPORT");
+  const dokumenter = mockDokumentSaker.has(sak.sakId) ? mockDokumenter(sak.sakId) : null;
+  // Et kontrollert krav venter til sluttrapporten er bekreftet.
+  const refusjonKlar =
+    !dokumenter ||
+    dokumenter.refusjon.status !== "KONTROLLERT" ||
+    dokumenter.sluttrapport.status === "BEKREFTET";
+  const refusjon = refusjonKlar
+    ? oppgaver.find(
+        (oppgave) => oppgave.oppgavetype === "REFUSJON" || oppgave.oppgavetype === "REFUSJON_RETUR"
+      )
+    : undefined;
+  const saksbehandleroppgave =
+    sluttrapport && refusjon
+      ? Date.parse(refusjon.mottatt) < Date.parse(sluttrapport.mottatt)
+        ? refusjon
+        : sluttrapport
+      : (sluttrapport ?? refusjon);
+  const beslutter = oppgaver.filter((oppgave) => oppgave.oppgavetype === "REFUSJON_BESLUTTER");
+  return saksbehandleroppgave ? [saksbehandleroppgave, ...beslutter] : beslutter;
+};
+
 const alleSaker = (): MockListeElement[] =>
-  mockSaker.flatMap((sak, index) =>
-    sak.innsendingsoppgaver?.length
-      ? sak.innsendingsoppgaver.map((oppgave) => tilListeElement(sak, index, oppgave))
-      : [tilListeElement(sak, index)]
-  );
+  mockSaker.flatMap((sak, index) => {
+    const oppgaver = synligeOppgaver(sak);
+    return oppgaver.length
+      ? oppgaver.map((oppgave) => tilListeElement(sak, index, oppgave))
+      : [tilListeElement(sak, index)];
+  });
 
 // Speiler `utenDeltaker` i SakApi.kt.
 const utenDeltaker = (sak: MockListeElement): SakListeElement =>
@@ -1598,7 +1625,7 @@ export const handlers = [
         return HttpResponse.json({ message: "Fant ikke refusjonskravet" }, { status: 404 });
       if (sak.kildeTilBehandling === "ARENA" || sak.status !== "INNVILGET")
         return HttpResponse.json({ kode: "SAK_UGYLDIG_STATUS" }, { status: 409 });
-      if (mockRefusjon.status !== "MOTTATT")
+      if (mockRefusjon.status !== "MOTTATT" && mockRefusjon.status !== "KONTROLLERT")
         return HttpResponse.json({ kode: "REFUSJONSKRAV_ALLEREDE_VURDERT" }, { status: 409 });
       const body: unknown = await request.json();
       if (
@@ -1641,6 +1668,35 @@ export const handlers = [
     }
   ),
   http.post<{ sakId: string; kravId: string }>(
+    SAKSBEHANDLING_REFUSJON_KONTROLLERT_URL(":sakId", ":kravId"),
+    ({ params }) => {
+      const funnet = finnMockRefusjonskrav(params.sakId, params.kravId);
+      if (funnet instanceof Response) return funnet;
+      const { sak, refusjon } = funnet;
+      if (!mockRoller.saksbehandler || sak.saksbehandlerIdent !== mockInnloggetAnsatt.id)
+        return HttpResponse.json({ kode: "IKKE_TILDELT_SAK" }, { status: 403 });
+      if (sak.kildeTilBehandling === "ARENA" || sak.status !== "INNVILGET")
+        return HttpResponse.json({ kode: "SAK_UGYLDIG_STATUS" }, { status: 409 });
+      if (refusjon.status !== "MOTTATT")
+        return HttpResponse.json({ kode: "REFUSJONSKRAV_ALLEREDE_VURDERT" }, { status: 409 });
+      const tidspunkt = new Date().toISOString();
+      refusjon.status = "KONTROLLERT";
+      refusjon.vurdertAvIdent = mockInnloggetAnsatt.id;
+      refusjon.vurdertAvNavn = mockInnloggetAnsatt.navn;
+      refusjon.vurdertTidspunkt = tidspunkt;
+      mockSakslogg.unshift(
+        innslag(
+          `refusjonskrav-${Date.now()}`,
+          tidspunkt,
+          "SAKSBEHANDLER",
+          mockInnloggetAnsatt.navn,
+          "Refusjonskrav kontrollert"
+        )
+      );
+      return new HttpResponse(null, { status: 202 });
+    }
+  ),
+  http.post<{ sakId: string; kravId: string }>(
     SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL(":sakId", ":kravId"),
     async ({ params, request }) => {
       const funnet = finnMockRefusjonskrav(params.sakId, params.kravId);
@@ -1652,7 +1708,7 @@ export const handlers = [
         return HttpResponse.json({ kode: "SAK_UGYLDIG_KILDE" }, { status: 409 });
       if (sak.status !== "INNVILGET")
         return HttpResponse.json({ kode: "SAK_UGYLDIG_STATUS" }, { status: 409 });
-      if (refusjon.status !== "MOTTATT")
+      if (refusjon.status !== "KONTROLLERT")
         return HttpResponse.json({ kode: "REFUSJONSKRAV_ENDRET" }, { status: 409 });
       if (sluttrapport.status !== "BEKREFTET")
         return HttpResponse.json({ kode: "SLUTTRAPPORT_IKKE_BEKREFTET" }, { status: 409 });
@@ -1770,7 +1826,7 @@ export const handlers = [
       )
         return HttpResponse.json({ message: "Ugyldig retur" }, { status: 400 });
       const tidspunkt = new Date().toISOString();
-      refusjon.status = "MOTTATT";
+      refusjon.status = "KONTROLLERT";
       refusjon.sisteRetur = {
         forelopigVurderingVersjon: vurdering.versjon,
         aarsaker: gyldigeArsaker.filter((g) => aarsaker.includes(g)),

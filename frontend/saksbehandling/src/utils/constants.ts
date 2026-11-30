@@ -25,6 +25,8 @@ export const SAKSBEHANDLING_REFUSJON_URL = (sakId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/refusjon`;
 export const SAKSBEHANDLING_REFUSJON_VURDERING_URL = (sakId: string, kravId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/refusjon/${kravId}/vurdering`;
+export const SAKSBEHANDLING_REFUSJON_KONTROLLERT_URL = (sakId: string, kravId: string) =>
+  `/api/saksbehandling/v1/saker/${sakId}/refusjon/${kravId}/kontrollert`;
 export const SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL = (sakId: string, kravId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/refusjon/${kravId}/forelopig-vurdering`;
 export const SAKSBEHANDLING_REFUSJON_BESLUTTER_TILDELING_URL = (sakId: string, kravId: string) =>

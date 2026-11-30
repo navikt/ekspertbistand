@@ -74,14 +74,22 @@ const kontrollvalg = (page: import("@playwright/test").Page) =>
     name: "Kan refusjonskravet behandles med dokumentasjonen som er mottatt?",
   });
 
-test("kan ikke gå videre til vurdering uten bekreftet sluttrapport", async ({ page }) => {
+test("kontrollert refusjonskrav venter på bekreftet sluttrapport", async ({ page }) => {
   await openMockedPage(page, `/oversikt/${sakId}?fane=refusjon`);
   await kontrollvalg(page).selectOption("ja");
   await page.getByRole("button", { name: "Neste" }).click();
   await expect(
-    page.getByText("Sluttrapporten må være bekreftet før refusjonskravet kan godkjennes.")
+    page.getByText(
+      "Refusjonskravet er kontrollert. Det kan godkjennes når sluttrapporten er bekreftet."
+    )
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Neste" })).toHaveCount(0);
   await expect(page.getByRole("radiogroup", { name: "Vurdering" })).toHaveCount(0);
+  await expect(kontrollvalg(page)).toHaveValue("ja");
+  await kontrollvalg(page).selectOption("nei");
+  await expect(
+    page.getByRole("button", { name: "Avvis, be arbeidsgiver sende på nytt" })
+  ).toBeVisible();
 });
 
 test("kan godkjenne refusjonskrav og sende til beslutter", async ({ page }) => {

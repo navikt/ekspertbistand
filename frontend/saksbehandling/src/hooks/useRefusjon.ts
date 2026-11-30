@@ -5,6 +5,7 @@ import { fetchJson } from "../utils/api";
 import {
   SAKSBEHANDLING_REFUSJON_BESLUTTER_TILDELING_URL,
   SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL,
+  SAKSBEHANDLING_REFUSJON_KONTROLLERT_URL,
   SAKSBEHANDLING_REFUSJON_RETUR_URL,
   SAKSBEHANDLING_REFUSJON_URL,
   SAKSBEHANDLING_REFUSJON_VEDTAK_URL,
@@ -59,7 +60,7 @@ export function refusjonBeskjed(arsaker: RefusjonskravArsak[]): string {
 }
 
 export type RefusjonskravStatus =
-  "MOTTATT" | "NY_INNSENDING_KREVES" | "TIL_BESLUTNING" | "GODKJENT";
+  "MOTTATT" | "KONTROLLERT" | "NY_INNSENDING_KREVES" | "TIL_BESLUTNING" | "GODKJENT";
 
 /** Bare godkjenning er bygd. Redusert beløp og avslag kommer senere. */
 export type Refusjonsutfall = "GODKJENN";
@@ -145,6 +146,7 @@ function feilmelding409(kode: string | undefined): string {
     case "SAK_UGYLDIG_KILDE":
       return "Saken behandles i Arena, og refusjonskravet kan ikke behandles her.";
     case "REFUSJONSKRAV_ENDRET":
+    case "REFUSJONSKRAV_ALLEREDE_VURDERT":
       return "Refusjonskravet er endret. Last siden på nytt for å se status.";
     case "SLUTTRAPPORT_IKKE_BEKREFTET":
       return SLUTTRAPPORT_IKKE_BEKREFTET_TEKST;
@@ -288,6 +290,23 @@ export function useRefusjonVurdering(sakId: string) {
   return { vurder, isSaving, error, erMottatt };
 }
 
+/** Saksbehandler bekrefter at refusjonskravet kan behandles med dokumentasjonen som er mottatt. */
+export function useRefusjonKontroll(sakId: string) {
+  const { utfoer, isSaving, error, erMottatt } = useRefusjonshandling(sakId);
+  const kontroller = (krav: RefusjonStatusDto) =>
+    utfoer(krav, {
+      url: SAKSBEHANDLING_REFUSJON_KONTROLLERT_URL(sakId, krav.refusjonskravId),
+      erLagret: (lagret) => lagret.status === "KONTROLLERT",
+      feilmelding: (e) =>
+        behandlingsfeil(
+          e,
+          "Kunne ikke lagre kontrollen av refusjonskravet. Prøv igjen senere.",
+          "Du har ikke tilgang til å vurdere refusjonskravet."
+        ),
+    });
+  return { kontroller, isSaving, error, erMottatt };
+}
+
 /** Saksbehandler sender foreløpig vurdering av refusjonskravet til beslutter. */
 export function useForelopigRefusjonsvurdering(sakId: string) {
   const { utfoer, isSaving, error, erMottatt } = useRefusjonshandling(sakId);
@@ -327,7 +346,7 @@ export function useRefusjonBeslutning(sakId: string) {
         aarsaker: input.aarsaker,
         forklaring: input.forklaring,
       },
-      erLagret: (lagret) => lagret.status === "MOTTATT",
+      erLagret: (lagret) => lagret.status === "KONTROLLERT",
       feilmelding: (e) =>
         behandlingsfeil(e, "Kunne ikke sende refusjonskravet i retur.", standard403),
     });
