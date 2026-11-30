@@ -59,6 +59,7 @@ import no.nav.ekspertbistand.pdl.GraderingOppslag
 import no.nav.ekspertbistand.pdl.PdlApiKlient
 import no.nav.ekspertbistand.pdl.PdlGraderingOppslag
 import no.nav.ekspertbistand.skjerming.SkjermedePersonerPipKlient
+import no.nav.ekspertbistand.tiltakshistorikk.startTiltakshistorikk
 import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
 import no.nav.ekspertbistand.saksbehandling.configureBeslutterApiV1
@@ -203,6 +204,12 @@ fun main() {
         // OeBS-integrasjonen testes manuelt i dev før den åpnes i prod, se specifications/test_oebs_integrasjon_dev.md.
         basedOnEnvSuspending(
             dev = { startOebsProsessering(coroutineContext) },
+            other = {},
+        )
+
+        // Tiltakshistorikken åpnes i prod når Valp leser topicet, se specifications/tiltakshistorikk_deltakelser.md.
+        basedOnEnvSuspending(
+            dev = { startTiltakshistorikk(coroutineContext) },
             other = {},
         )
 

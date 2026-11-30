@@ -8,6 +8,7 @@ import kotlinx.datetime.toLocalDateTime
 import no.nav.ekspertbistand.infrastruktur.Metrics
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.oebs.model.FAGSYSTEM_KILDE
+import no.nav.ekspertbistand.tiltakshistorikk.leggIOutbox
 import org.jetbrains.exposed.v1.core.IColumnType
 import org.jetbrains.exposed.v1.core.IntegerColumnType
 import org.jetbrains.exposed.v1.core.TextColumnType
@@ -27,8 +28,11 @@ const val OPPBEVARINGSTID_AAR = 10
  * [OPPBEVARINGSTID_AAR] år. Se specifications/sletterutiner_10_ar_og_notifikasjon_455_dager.md.
  *
  * Et aggregat slettes bare når alle projeksjoner har lest eventene, køen er tom og det ikke
- * finnes uferdige OeBS-meldinger. Hvert aggregat slettes i egen transaksjon, og kriteriene
- * sjekkes på nytt i den transaksjonen.
+ * finnes uferdige OeBS- eller tiltakshistorikk-meldinger. Hvert aggregat slettes i egen transaksjon,
+ * og kriteriene sjekkes på nytt i den transaksjonen.
+ *
+ * Deltakelser sendt til tiltakshistorikken får en tombstone i `tiltakshistorikk_outbox`, så Valp
+ * sletter dem også. Tombstonen har bare sak-ID og overlever at saken slettes.
  */
 @OptIn(ExperimentalTime::class)
 class AggregateRetention(private val database: Database) {
@@ -96,6 +100,9 @@ class AggregateRetention(private val database: Database) {
 
         if (oebsPrefiks != null && harUferdigOebsMelding(oebsPrefiks)) return false
 
+        val sakIder = soknadId?.let { sakIderFor(it) }.orEmpty()
+        if (sakIder.any { harUferdigTiltakshistorikkMelding(it) }) return false
+
         if (oebsPrefiks != null) {
             listOf(
                 "oebs_outbox",
@@ -129,9 +136,17 @@ class AggregateRetention(private val database: Database) {
         update("DELETE FROM soknad_behandlet_forsinkelse_state WHERE soknad_id = ?", text)
         update("DELETE FROM fagsak_id_mapping WHERE soknad_id = ?", text)
 
+        sakIder.filter { harTiltakshistorikkDeltakelse(it) }.forEach { sakId ->
+            update(
+                "DELETE FROM tiltakshistorikk_outbox WHERE sak_id = ?::uuid AND melding_json IS NOT NULL",
+                TextColumnType() to sakId.toString(),
+            )
+            leggIOutbox(sakId, null)
+        }
+
         if (soknadId != null) {
             // Cascade: sak, saksvilkar, sakslogg, sak_retur, forelopig_vedtak, vedtak, sak_bestilling, vedtaksbrev,
-            // refusjonskrav, sluttrapport og vedlegg.
+            // refusjonskrav, sluttrapport, vedlegg og tiltakshistorikk_deltakelse.
             update("DELETE FROM soknad WHERE id = ?::uuid", text)
         }
 
@@ -179,6 +194,24 @@ class AggregateRetention(private val database: Database) {
         query(
             "SELECT 1 FROM oebs_outbox WHERE starts_with(bestillingsnummer, ?) AND status <> 'PUBLISHED' LIMIT 1",
             TextColumnType() to prefiks,
+        ) { getInt(1) }.isNotEmpty()
+
+    private fun JdbcTransaction.sakIderFor(soknadId: UUID): List<UUID> =
+        query(
+            "SELECT sak_id FROM sak WHERE soknad_id = ?::uuid",
+            TextColumnType() to soknadId.toString(),
+        ) { getObject(1, UUID::class.java) }
+
+    private fun JdbcTransaction.harUferdigTiltakshistorikkMelding(sakId: UUID): Boolean =
+        query(
+            "SELECT 1 FROM tiltakshistorikk_outbox WHERE sak_id = ?::uuid AND status <> 'PUBLISHED' LIMIT 1",
+            TextColumnType() to sakId.toString(),
+        ) { getInt(1) }.isNotEmpty()
+
+    private fun JdbcTransaction.harTiltakshistorikkDeltakelse(sakId: UUID): Boolean =
+        query(
+            "SELECT 1 FROM tiltakshistorikk_deltakelse WHERE sak_id = ?::uuid",
+            TextColumnType() to sakId.toString(),
         ) { getInt(1) }.isNotEmpty()
 
     private fun <T> JdbcTransaction.query(

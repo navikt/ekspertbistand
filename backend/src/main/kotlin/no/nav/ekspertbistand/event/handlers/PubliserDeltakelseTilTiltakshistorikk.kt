@@ -1,0 +1,97 @@
+package no.nav.ekspertbistand.event.handlers
+
+import no.nav.ekspertbistand.event.Event
+import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.event.EventHandledResult
+import no.nav.ekspertbistand.event.EventHandledResult.Companion.success
+import no.nav.ekspertbistand.event.EventHandledResult.Companion.transientError
+import no.nav.ekspertbistand.event.EventHandledResult.Companion.unrecoverableError
+import no.nav.ekspertbistand.event.EventHandler
+import no.nav.ekspertbistand.event.IdempotencyGuard.Companion.idempotencyGuard
+import no.nav.ekspertbistand.event.domain.SakDomain
+import no.nav.ekspertbistand.infrastruktur.logger
+import no.nav.ekspertbistand.saksbehandling.Saksstatus
+import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding
+import no.nav.ekspertbistand.tiltakshistorikk.idag
+import no.nav.ekspertbistand.tiltakshistorikk.registrerDeltakelse
+import no.nav.ekspertbistand.tiltakshistorikk.statusForPeriode
+import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import kotlin.reflect.KClass
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+private const val tiltakshistorikkSubtask = "tiltakshistorikk_deltakelse"
+
+/**
+ * Registrerer deltakelsen i tiltakshistorikken til Team Valp når et vedtak er innvilget. Se
+ * `specifications/tiltakshistorikk_deltakelser.md` og kontrakten i `tiltakshistorikk/README.md`.
+ *
+ * Bare saker med kilde [SakDomain.KildeTilBehandling.EKSPERTBISTAND] og utfall [Saksstatus.INNVILGET]
+ * sendes. Avslag og Arena-saker gir ingen melding.
+ *
+ * Deltakelsen og outbox-raden skrives i samme transaksjon som idempotensvakten. Videre statuser setter
+ * [no.nav.ekspertbistand.tiltakshistorikk.TiltakshistorikkStatusjobb].
+ *
+ * Nye sluttilstander på saken (avbrutt, annullert, trukket o.l.) må ta stilling til om deltakelsen
+ * skal få ny status i tiltakshistorikken. Valp utleder ingenting selv. Se sjekklisten i
+ * `tiltakshistorikk/README.md`.
+ */
+@OptIn(ExperimentalTime::class)
+class PubliserDeltakelseTilTiltakshistorikk(
+    private val database: Database,
+    private val clock: Clock = Clock.System,
+) : EventHandler<EventData.VedtakFattet> {
+    override val id: String = "Publiser deltakelse til tiltakshistorikk"
+    override val eventType: KClass<EventData.VedtakFattet> = EventData.VedtakFattet::class
+
+    private val idempotencyGuard = idempotencyGuard(database)
+    private val log = logger()
+
+    override suspend fun handle(event: Event<EventData.VedtakFattet>): EventHandledResult {
+        if (idempotencyGuard.isGuarded(event.id, tiltakshistorikkSubtask)) {
+            return success()
+        }
+
+        val data = event.data
+        if (data.sak.kildeTilBehandling != SakDomain.KildeTilBehandling.EKSPERTBISTAND ||
+            data.utfall != Saksstatus.INNVILGET
+        ) {
+            idempotencyGuard.guard(event, tiltakshistorikkSubtask)
+            return success()
+        }
+
+        val startDato = data.vedtak.tiltaksperiodeFra
+        val sluttDato = data.vedtak.tiltaksperiodeTil
+        if (startDato == null || sluttDato == null) {
+            log.error("Innvilget vedtak for sak {} mangler tiltaksperiode", data.sakId)
+            return unrecoverableError("Innvilget vedtak for sak ${data.sakId} mangler tiltaksperiode")
+        }
+
+        val melding = EkspertbistandDeltakelseMelding(
+            deltakelseId = data.sakId,
+            deltakerFnr = data.soknad.ansatt.fnr,
+            virksomhetsnummer = data.soknad.virksomhet.virksomhetsnummer,
+            startDato = startDato,
+            sluttDato = sluttDato,
+            status = statusForPeriode(startDato, sluttDato, idag(clock)),
+            opprettetTidspunkt = data.tidspunkt,
+            sistEndret = data.tidspunkt,
+        )
+
+        return transaction(database) {
+            try {
+                if (registrerDeltakelse(melding)) {
+                    log.info("Deltakelse for sak {} lagt i outbox med status {}", data.sakId, melding.status)
+                } else {
+                    log.info("Sak {} har allerede en deltakelse i tiltakshistorikken", data.sakId)
+                }
+                idempotencyGuard.guard(event, tiltakshistorikkSubtask)
+                success()
+            } catch (e: Exception) {
+                rollback()
+                transientError("Feil ved registrering av deltakelse i tiltakshistorikken", e)
+            }
+        }
+    }
+}

@@ -100,6 +100,7 @@ flowchart TD
     h_OpprettSak["OpprettSak"]:::handler
     h_OpprettSaksnotat["OpprettSaksnotat"]:::handler
     h_OpprettTiltaksgjennomfoeringForInnsendtSoknad["OpprettTiltaksgjennomfoeringForInnsendtSoknad"]:::handler
+    h_PubliserDeltakelseTilTiltakshistorikk["PubliserDeltakelseTilTiltakshistorikk"]:::handler
     h_ReturnerForelopigVedtak["ReturnerForelopigVedtak"]:::handler
     h_SettAvlystSoknadStatus["SettAvlystSoknadStatus"]:::handler
     h_SettGodkjentSoknadStatus["SettGodkjentSoknadStatus"]:::handler
@@ -208,6 +209,7 @@ flowchart TD
     e_InnsendtSoknadJournalfoert --> h_OpprettSak
     e_SaksnotatOpprettet --> h_OpprettSaksnotat
     e_InnsendtSoknadJournalfoert --> h_OpprettTiltaksgjennomfoeringForInnsendtSoknad
+    e_VedtakFattet --> h_PubliserDeltakelseTilTiltakshistorikk
     e_ForelopigVedtakReturnert --> h_ReturnerForelopigVedtak
     e_SoknadAvlystIArena --> h_SettAvlystSoknadStatus
     e_TilskuddsbrevJournalfoert --> h_SettGodkjentSoknadStatus
