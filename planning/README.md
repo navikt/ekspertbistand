@@ -133,7 +133,7 @@ sequenceDiagram
     end
 
     rect rgba(195, 0, 0, 0.07)
-    Note over AG,EB: 5. Refusjonsbehandling og utbetaling 🟢🟢🟢🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴
+    Note over AG,EB: 5. Refusjonsbehandling og utbetaling 🟢🟢🟢🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
     SB->>EB: 🟢 🧾 Tildeler seg refusjonsoppgaven
     SB->>EB: 🟢 📤 Ser refusjonskravet og sluttrapporten
     SB->>EB: 🟢 📤 Bekrefter sluttrapporten eller ber om ny innsending
@@ -149,6 +149,7 @@ sequenceDiagram
         EB->>EB: 🔴 💸 Avslutter saken
         Note over EB: Sak AVSLUTTET · bestilling OPPGJORT
     else Avslag
+        EB-->>AG: 🔴 📣 Forhåndsvarsel om avslag, med frist for å uttale seg
         SB->>EB: 🔴 🧾 Innstiller avslag
         BE->>EB: 🔴 🧾 Avslår eller returnerer
         EB-->>AG: 🔴 📣 Varsel om avslag (brev avklares)
@@ -157,9 +158,9 @@ sequenceDiagram
     end
 ```
 
-🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
 
-🟢 31 ferdig · 🟡 4 delvis · 🔴 18 mangler, av 53 steg i diagrammet. OeBS er ikke egen deltaker i
+🟢 31 ferdig · 🟡 4 delvis · 🔴 19 mangler, av 54 steg i diagrammet. OeBS er ikke egen deltaker i
 diagrammet. Kall til og svar fra OeBS vises som steg i Ekspertbistand.
 
 Deltaker får ikke varsel om refusjonen. Bare arbeidsgiver varsles når
@@ -226,9 +227,10 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 52 | 🔴 💸 Sender faktura til OeBS | Trello [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
 | 53 | 🔴 💸 OeBS melder FULLT_BETALT | Trello [679](https://trello.com/c/Cue4nB5k) |
 | 54 | 🔴 💸 Avslutter saken | Trello [753](https://trello.com/c/QaGL2k56) |
-| 55 | 🔴 🧾 Innstiller avslag | Trello [750](https://trello.com/c/B0m15puw) |
-| 56 | 🔴 🧾 Avslår eller returnerer | Trello [750](https://trello.com/c/B0m15puw), [716](https://trello.com/c/BvM7Dir9) |
-| 57 | 🔴 📣 Varsel om avslag (brev avklares) | Trello [752](https://trello.com/c/yPKPEVcv), se funn 5 |
+| 55 | 🔴 📣 Forhåndsvarsel om avslag, med frist for å uttale seg | Trello [750](https://trello.com/c/B0m15puw) |
+| 56 | 🔴 🧾 Innstiller avslag | Trello [750](https://trello.com/c/B0m15puw) |
+| 57 | 🔴 🧾 Avslår eller returnerer | Trello [750](https://trello.com/c/B0m15puw), [716](https://trello.com/c/BvM7Dir9) |
+| 58 | 🔴 📣 Varsel om avslag (brev avklares) | Trello [752](https://trello.com/c/yPKPEVcv), se funn 5 |
 
 ## Tilstander for saken
 
@@ -316,9 +318,10 @@ lanseringsplanen:
    bestillingen annulleres, og saken avsluttes. Vi må avklare om det skjer
    automatisk, og når påminnelsene sendes.
 5. **Avslag på refusjonskravet.** Avklart 18.11. og 20.11.: både godkjenning og avslag krever to trinn,
-   og bare arbeidsgiver varsles. Et avslag er også et vedtak, så vi må
-   avklare om arbeidsgiver får brev, om bestillingen skal annulleres og
-   hvordan vi forhåndsvarsler. Første kontroll, der arbeidsgiver bes sende
+   og bare arbeidsgiver varsles. Et avslag er også et vedtak, og
+   arbeidsgiver skal forhåndsvarsles før avslag (30.11.). Hanna lager
+   design. Vi må avklare om arbeidsgiver får brev, og om bestillingen skal
+   annulleres. Første kontroll, der arbeidsgiver bes sende
    vedlegg på nytt, regnes ikke som forhåndsvarsel.
 6. **`AVSLUTTET` dekker tre utfall:** utbetalt, avslått krav og utløpt frist.
    Trenger fag eller statistikken å skille dem? I statistikken betyr
