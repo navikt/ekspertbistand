@@ -159,7 +159,18 @@ suspend fun Application.configureSaksnotatApiV1() {
                     )
                     NotatSkriving.Publisert
                 }
-                svarPaaNotatSkriving(resultat, "Endring av saksnotat", notatId, sak.sakId)
+                when (resultat) {
+                    NotatSkriving.Publisert -> {
+                        log.info("Endring av saksnotat {} publisert for sakId={}", notatId, sak.sakId)
+                        call.respond(HttpStatusCode.Accepted)
+                    }
+
+                    NotatSkriving.IkkeFunnet ->
+                        call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke notat"))
+
+                    NotatSkriving.IkkeEget ->
+                        call.respondTilgangAvvist(IKKE_EGET_NOTAT, "Du kan bare endre eller slette egne notater")
+                }
             }
 
             delete("/api/saksbehandling/v1/saker/{sakId}/notater/{notatId}") {
@@ -183,31 +194,24 @@ suspend fun Application.configureSaksnotatApiV1() {
                     )
                     NotatSkriving.Publisert
                 }
-                svarPaaNotatSkriving(resultat, "Sletting av saksnotat", notatId, sak.sakId)
+                when (resultat) {
+                    NotatSkriving.Publisert -> {
+                        log.info("Sletting av saksnotat {} publisert for sakId={}", notatId, sak.sakId)
+                        call.respond(HttpStatusCode.Accepted)
+                    }
+
+                    NotatSkriving.IkkeFunnet ->
+                        call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke notat"))
+
+                    NotatSkriving.IkkeEget ->
+                        call.respondTilgangAvvist(IKKE_EGET_NOTAT, "Du kan bare endre eller slette egne notater")
+                }
             }
         }
     }
 }
 
 private enum class NotatSkriving { Publisert, IkkeFunnet, IkkeEget }
-
-private suspend fun RoutingContext.svarPaaNotatSkriving(
-    resultat: NotatSkriving,
-    handling: String,
-    notatId: UUID,
-    sakId: UUID,
-) = when (resultat) {
-    NotatSkriving.Publisert -> {
-        log.info("{} {} publisert for sakId={}", handling, notatId, sakId)
-        call.respond(HttpStatusCode.Accepted)
-    }
-
-    NotatSkriving.IkkeFunnet ->
-        call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke notat"))
-
-    NotatSkriving.IkkeEget ->
-        call.respondTilgangAvvist(IKKE_EGET_NOTAT, "Du kan bare endre eller slette egne notater")
-}
 
 /**
  * Rollen innlogget skriver notatet i: beslutter når innlogget er beslutter på saken, ellers saksbehandler
