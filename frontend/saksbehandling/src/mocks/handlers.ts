@@ -51,6 +51,7 @@ import {
   SAKSBEHANDLING_REFUSJON_VEDTAK_URL,
   SAKSBEHANDLING_REFUSJON_VURDERING_URL,
   SAKSBEHANDLING_REFUSJON_VEDLEGG_URL,
+  SAKSBEHANDLING_REFUSJON_VURDERINGSBREV_URL,
   SAKSBEHANDLING_RETUR_URL,
   SAKSBEHANDLING_SAKER_URL,
   SAKSBEHANDLING_SAKSNOTATER_URL,
@@ -1610,6 +1611,32 @@ export const handlers = [
       },
     });
   }),
+  http.get(
+    SAKSBEHANDLING_REFUSJON_VURDERINGSBREV_URL(":sakId", ":kravId"),
+    async ({ params, request }) => {
+      const sak = finnSakMedTilgang(String(params.sakId));
+      if (sak instanceof Response) return sak;
+      const { refusjon: mockRefusjon } = mockDokumenter(sak.sakId);
+      const harBrev = ["KONTROLLERT", "TIL_BESLUTNING", "GODKJENT"].includes(mockRefusjon.status);
+      if (
+        !harMockInnsending(sak.sakId, "REFUSJON") ||
+        params.kravId !== mockRefusjon.refusjonskravId ||
+        !harBrev
+      )
+        return HttpResponse.json({ message: "Fant ikke brevet." }, { status: 404 });
+      const visning =
+        new URL(request.url).searchParams.get("visning") === "forhandsvisning"
+          ? "inline"
+          : "attachment";
+      const pdf = await fetch(bypass("/mock/eksempel.pdf")).then((r) => r.arrayBuffer());
+      return new HttpResponse(pdf, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `${visning}; filename="forelopig-vurdering-refusjon.pdf"`,
+        },
+      });
+    }
+  ),
   http.post(
     SAKSBEHANDLING_REFUSJON_VURDERING_URL(":sakId", ":kravId"),
     async ({ params, request }) => {

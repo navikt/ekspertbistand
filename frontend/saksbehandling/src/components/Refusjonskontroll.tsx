@@ -34,6 +34,7 @@ import { useSluttrapport } from "../hooks/useSluttrapport";
 import ReturInfoKort from "./beslutning/ReturInfoKort";
 import { RefusjonGodkjent, RefusjonTilBeslutning } from "./refusjon/RefusjonBeslutning";
 import RefusjonVurderingKort from "./refusjon/RefusjonVurderingKort";
+import RefusjonVurderingsbrev from "./refusjon/RefusjonVurderingsbrev";
 
 type Props = {
   sak: SakDetaljer;
@@ -90,7 +91,10 @@ function VurderingSteg({ sak, refusjon, utfall, setUtfall, onForrige }: Steg2Pro
         </Radio>
       </RadioGroup>
       {utfall === "GODKJENN" && (
-        <RefusjonVurderingKort sak={sak} refusjon={refusjon} tittelNivå="h3" />
+        <>
+          <RefusjonVurderingKort sak={sak} refusjon={refusjon} tittelNivå="h3" />
+          <RefusjonVurderingsbrev sakId={sak.sakId} refusjonskravId={refusjon.refusjonskravId} />
+        </>
       )}
       <HStack gap="space-16">
         <Button

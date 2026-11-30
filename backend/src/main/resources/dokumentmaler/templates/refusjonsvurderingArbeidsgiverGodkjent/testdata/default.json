@@ -1,0 +1,14 @@
+{
+  "dato": "30. november 2026",
+  "deltaker": {
+    "navn": "Ola Testdeltaker"
+  },
+  "arbeidsgiver": {
+    "navn": "Eksempel Bedrift AS",
+    "orgnr": "123456780"
+  },
+  "kravBelop": "18 400",
+  "godkjentBelop": "18 400",
+  "navEnhet": "Nav Testenhet",
+  "saksbehandler": "Siri Saksbehandler"
+}

@@ -11,6 +11,7 @@ import no.nav.ekspertbistand.mocks.StubPdfKonverterer
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.Mottaker
 import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
+import no.nav.ekspertbistand.saksbehandling.refusjonsvurderingsbrevData
 import no.nav.ekspertbistand.saksbehandling.tolkSoknadssum
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrevData
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
@@ -141,6 +142,29 @@ class DokumentmalTest {
                 }
             }
         }
+
+    @Test
+    fun `brev på refusjonsvurdering rendrer gyldig HTML fra ekte payload`() {
+        listOf("Nav Test" to "Saksbehandler NN", null to null).forEach { (enhet, saksbehandler) ->
+            var html: String? = null
+            val service = DokumentService(StubPdfKonverterer(onConvert = { h -> html = h }), strictRenderer)
+            val data = refusjonsvurderingsbrevData(
+                deltakerNavn = "Ola Testdeltaker",
+                arbeidsgiver = VedtaksbrevData.Arbeidsgiver(navn = "Eksempel Bedrift AS", orgnr = "123456780"),
+                kravBelopKroner = 18_400,
+                godkjentBelopKroner = 18_400,
+                navEnhet = enhet,
+                saksbehandler = saksbehandler,
+                dato = LocalDate(2026, 11, 30),
+            )
+
+            kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data) }
+
+            val rendret = requireNotNull(html)
+            validerHtml(rendret, medHeaderFooter = true)
+            assertTrue(data.godkjentBelop in rendret, "brevet mangler beløpet")
+        }
+    }
 
     @Test
     fun `tilskuddsbrev uten deltaker rendrer gyldig HTML uten deltakerrad`() {

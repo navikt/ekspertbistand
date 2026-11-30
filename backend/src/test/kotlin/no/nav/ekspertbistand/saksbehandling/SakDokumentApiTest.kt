@@ -27,6 +27,7 @@ import no.nav.ekspertbistand.mocks.StubPdfKonverterer
 import no.nav.ekspertbistand.mocks.mockEntraProxyFull
 import no.nav.ekspertbistand.refusjon.RefusjonDb
 import no.nav.ekspertbistand.refusjon.RefusjonskravStatuskode
+import no.nav.ekspertbistand.refusjon.RefusjonskravTable
 import no.nav.ekspertbistand.refusjon.RefusjonsfilInput
 import no.nav.ekspertbistand.sak.LagretSak
 import no.nav.ekspertbistand.sak.lagreFattetVedtak
@@ -508,6 +509,36 @@ class SakDokumentApiTest {
             assertEquals(HttpStatusCode.BadRequest, hent(utenVedtak, "ekspert"))
             assertEquals(HttpStatusCode.Forbidden, hent(annenEnhetSak, "deltaker"))
             assertTrue(brevHtml.isEmpty())
+        }
+
+    @Test
+    fun `brev på refusjonsvurdering lages for kontrollert krav og gir 404 for mottatt krav`() =
+        testApplicationWithDatabase { db ->
+            val sak = godkjentSak(db)
+            val kravId = RefusjonDb(db.config.jdbcDatabase).lagreRefusjonskrav(
+                soknadId = sak.soknadId,
+                virksomhetsnummer = "987654321",
+                innsendtAv = fnr,
+                belopOre = 18_400_00,
+                filer = listOf(RefusjonsfilInput("kvittering.pdf", refusjonPdf)),
+            )
+            val oppsett = oppsett(db)
+            suspend fun hent() = oppsett.client.get(
+                "/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/forelopig-vurdering/brev?visning=forhandsvisning",
+            ) { bearerAuth(gyldigToken) }
+
+            assertEquals(HttpStatusCode.NotFound, hent().status)
+            assertTrue(brevHtml.isEmpty())
+
+            transaction(db.config.jdbcDatabase) {
+                RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
+                    it[status] = RefusjonskravStatuskode.KONTROLLERT.name
+                }
+            }
+            assertPdfResponse(hent(), "inline", "forelopig-vurdering-refusjon.pdf", stubPdf)
+            val html = brevHtml.single()
+            assertTrue("Foreløpig vurdering - refusjon" in html)
+            assertTrue("18\u00A0400" in html)
         }
 
     private suspend fun ApplicationTestBuilder.assertDokumentruterTilgjengelige(

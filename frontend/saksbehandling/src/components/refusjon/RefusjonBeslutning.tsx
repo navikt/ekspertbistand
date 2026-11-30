@@ -18,6 +18,7 @@ import type { SakDetaljer } from "../../hooks/useSak";
 import { useInnloggetAnsatt } from "../../tilgang/useTilgang";
 import Beslutterhandlinger from "../beslutning/Beslutterhandlinger";
 import RefusjonVurderingKort from "./RefusjonVurderingKort";
+import RefusjonVurderingsbrev from "./RefusjonVurderingsbrev";
 
 type Props = {
   sak: SakDetaljer;
@@ -68,6 +69,7 @@ export function RefusjonGodkjent({ sak, refusjon }: Props) {
         />
       )}
       <RefusjonVurderingKort sak={sak} refusjon={refusjon} tittelNivå="h3" />
+      <RefusjonVurderingsbrev sakId={sak.sakId} refusjonskravId={refusjon.refusjonskravId} />
     </VStack>
   );
 }
@@ -95,6 +97,7 @@ export function RefusjonTilBeslutning({ sak, refusjon }: Props) {
       )}
       {refusjon.beslutterNavn && <Opplysning label="Beslutter" verdi={refusjon.beslutterNavn} />}
       <RefusjonVurderingKort sak={sak} refusjon={refusjon} tittelNivå="h3" />
+      <RefusjonVurderingsbrev sakId={sak.sakId} refusjonskravId={refusjon.refusjonskravId} />
       {!erBeslutter && refusjon.kanTildeleMegSomBeslutter && (
         <VStack gap="space-8" align="start">
           {tildeling.error && (

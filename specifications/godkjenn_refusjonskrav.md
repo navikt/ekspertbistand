@@ -84,8 +84,27 @@ Disse forslagene skal gjennomgås før implementasjon:
 
 Kortet har radene Tilskudd, Refusjon å utbetale, Kontonummer, Deltaker og
 Arbeidsgiver. Skissene viser også en forhåndsvisning av brevet og lenken
-«Forhåndsvis foreløpig vurdering - refusjon». Vedtaksbrev er utenfor
-scope, så dette bygges ikke.
+«Forhåndsvis foreløpig vurdering - refusjon».
+
+### Utkast til brev
+
+Brevet finnes som et tynt utkast, slik at visningen har noe å vise. Teksten
+er plassholder og skal skrives om senere.
+
+- Mal: `dokumentmaler/templates/refusjonsvurderingArbeidsgiverGodkjent/`.
+  Brevet er til arbeidsgiver og viser tiltaket, deltakeren, kravet og
+  godkjent beløp.
+- Rute: `GET /api/saksbehandling/v1/saker/{sakId}/refusjon/{kravId}/forelopig-vurdering/brev`,
+  med `?visning=forhandsvisning` for inline visning. Saksbehandler og
+  beslutter med tilgang til saken kan hente brevet.
+- `KONTROLLERT`: forhåndsvisning med godkjent beløp lik kravet, dagens dato
+  og innlogget saksbehandler.
+- `TIL_BESLUTNING` og `GODKJENT`: bygges fra siste lagrede foreløpige
+  vurdering.
+- Andre statuser, eldre krav og Arena-saker gir 404.
+- Frontend viser brevet i steg 2 når «Godkjenn refusjonskrav» er valgt, og
+  etter innsending og godkjenning.
+- Brevet lagres ikke, journalføres ikke og sendes ikke.
 
 Ingen skisse viser beslutterpanelet for refusjon. Det følger søknadens
 beslutterpanel: samme kort, «Godkjenn» og «Returner» med `ReturModal`.
@@ -319,7 +338,7 @@ Handlere:
 ## Utenfor scope
 
 - Godkjenning med redusert beløp og avslag.
-- Brev, forhåndsvisning av brev og journalføring.
+- Endelig brevtekst, brev til deltaker, journalføring og utsending av brev.
 - Utbetaling til OEBS (kort 679), varsel til arbeidsgiver (kort 752) og
   avslutning av saken (kort 753).
 - Påminnelser og klage.

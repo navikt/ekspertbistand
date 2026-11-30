@@ -21,6 +21,7 @@ import no.nav.ekspertbistand.refusjon.RefusjonDb
 import no.nav.ekspertbistand.refusjon.RefusjonRetur
 import no.nav.ekspertbistand.refusjon.RefusjonVedleggDto
 import no.nav.ekspertbistand.refusjon.RefusjonskravBeslutning
+import no.nav.ekspertbistand.refusjon.RefusjonskravStatuskode
 import no.nav.ekspertbistand.refusjon.Refusjonsvedtak
 import no.nav.ekspertbistand.refusjon.hentRefusjonskravBeslutning
 import no.nav.ekspertbistand.refusjon.hentRefusjonsvedtak
@@ -54,6 +55,11 @@ private val log = LoggerFactory.getLogger("SakDokumentApi")
  *     foreløpig vedtak som ikke er sendt. Samme tilgangskrav som innsendingen. Lagrer ingenting.
  * GET  …/forelopig-vedtak/brev/{mottaker} lager brevet fra siste lagrede foreløpige vedtak, for
  *     saksbehandler og beslutter (404 uten vedtak).
+ *
+ * Brev på foreløpig vurdering av refusjonskrav (`specifications/godkjenn_refusjonskrav.md`):
+ * GET  …/refusjon/{refusjonskravId}/forelopig-vurdering/brev lager et utkast til brevet for nyeste krav.
+ *     Et `KONTROLLERT` krav gir brevet slik det blir når saksbehandler godkjenner. Ellers brukes siste
+ *     lagrede vurdering. 404 for andre statuser.
  */
 @OptIn(ExperimentalTime::class)
 suspend fun Application.configureSakDokumentApiV1() {
@@ -176,6 +182,56 @@ suspend fun Application.configureSakDokumentApiV1() {
 
                     call.svarMedPdf(fil.filnavn, fil.innhold, inline)
                     dokumentHentet("refusjon", if (inline) "forhandsvisning" else "nedlasting")
+                }
+
+                get("/refusjon/{refusjonskravId}/forelopig-vurdering/brev") {
+                    val sak = call.hentTilgjengeligSak(database, tilgangsmaskinClient) ?: return@get
+                    val principal = call.principal<AzureAdPrincipal>() ?: return@get
+                    val kravId = call.parameters["refusjonskravId"]?.let {
+                        runCatching { UUID.fromString(it) }.getOrNull()
+                    } ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("message" to "ugyldig refusjonskravId"))
+                    val inline = call.inlineVisning() ?: return@get
+
+                    val data = transaction(database) {
+                        if (sak.kildeTilBehandling != KildeTilBehandling.EKSPERTBISTAND) return@transaction null
+                        val krav = hentRefusjonskravBeslutning(sak.sakId, kravId)?.takeIf { it.erNyeste }
+                            ?: return@transaction null
+                        val soknad = findSoknadById(sak.soknadId, filterForArbeidsgiver = false) ?: return@transaction null
+                        val vurdering = when (krav.status) {
+                            RefusjonskravStatuskode.KONTROLLERT -> null
+                            RefusjonskravStatuskode.TIL_BESLUTNING, RefusjonskravStatuskode.GODKJENT ->
+                                krav.sisteVurdering ?: return@transaction null
+                            RefusjonskravStatuskode.MOTTATT, RefusjonskravStatuskode.NY_INNSENDING_KREVES ->
+                                return@transaction null
+                        }
+                        val innstiltAvIdent = vurdering?.innstiltAvIdent ?: principal.navIdent
+                        refusjonsvurderingsbrevData(
+                            deltakerNavn = soknad.ansatt.navn,
+                            arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+                                navn = soknad.virksomhet.virksomhetsnavn,
+                                orgnr = soknad.virksomhet.virksomhetsnummer,
+                            ),
+                            kravBelopKroner = (krav.belopOre / 100).toInt(),
+                            godkjentBelopKroner = ((vurdering?.godkjentBelopOre ?: krav.belopOre) / 100).toInt(),
+                            navEnhet = principal.enhetsnavn(sak.behandlendeEnhet),
+                            saksbehandler = hentSaksbehandlerNavn(sak.sakId, innstiltAvIdent),
+                            dato = (vurdering?.sendtTidspunkt ?: Clock.System.now()).toLocalDateTime(OSLO).date,
+                        )
+                    } ?: return@get call.respond(
+                        HttpStatusCode.NotFound,
+                        mapOf("message" to "fant ikke refusjonskrav med vurdering"),
+                    )
+
+                    val pdf = try {
+                        dokumentService.genererRefusjonsvurderingsbrevPdf(data)
+                    } catch (e: Exception) {
+                        e.rethrowIfCancellation()
+                        log.warn("Kunne ikke lage brev på refusjonsvurdering for sakId={}: {}", sak.sakId, e.javaClass.simpleName)
+                        return@get call.respond(HttpStatusCode.ServiceUnavailable, mapOf("message" to "kunne ikke lage brev"))
+                    }
+
+                    call.svarMedPdf("forelopig-vurdering-refusjon.pdf", pdf, inline)
+                    dokumentHentet("forelopig_refusjonsvurdering", if (inline) "forhandsvisning" else "nedlasting")
                 }
 
                 post("/forelopig-vedtak/forhandsvisning") {
