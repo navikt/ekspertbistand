@@ -8,6 +8,13 @@ metadata:
 spec:
   image: {{ image }}
 
+  # Porten åpnes først når hele modulen er lastet. Under CPU-press tar det over 60 s, og da dreper liveness poden.
+  startup:
+    path: /internal/isalive
+    initialDelay: 20
+    periodSeconds: 5
+    failureThreshold: 36
+
   liveness:
     path: /internal/isalive
     initialDelay: 30
@@ -27,6 +34,8 @@ spec:
 
   resources:
     requests:
+      # Bruker 0,25–0,3 kjerner i drift. HPA skalerer på 50 % av requesten.
+      cpu: 500m
       memory: 512Mi
     limits:
       memory: 1024Mi
