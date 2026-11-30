@@ -26,7 +26,7 @@ import no.nav.ekspertbistand.infrastruktur.*
 import no.nav.ekspertbistand.mocks.StubPdfKonverterer
 import no.nav.ekspertbistand.mocks.mockEntraProxyFull
 import no.nav.ekspertbistand.refusjon.RefusjonDb
-import no.nav.ekspertbistand.refusjon.RefusjonStatusDto
+import no.nav.ekspertbistand.refusjon.RefusjonskravStatuskode
 import no.nav.ekspertbistand.refusjon.RefusjonsfilInput
 import no.nav.ekspertbistand.sak.LagretSak
 import no.nav.ekspertbistand.sak.lagreFattetVedtak
@@ -554,7 +554,9 @@ class SakDokumentApiTest {
             }
         assertEquals(HttpStatusCode.OK, refusjonMetadata.status)
         assertNoStoreAndNosniff(refusjonMetadata)
-        val refusjonStatus = refusjonMetadata.body<RefusjonStatusDto>()
+        val refusjonStatus = refusjonMetadata.body<SaksbehandlingRefusjonDto>()
+        assertEquals(refusjonskravId.toString(), refusjonStatus.refusjonskravId)
+        assertEquals(RefusjonskravStatuskode.MOTTATT, refusjonStatus.status)
         assertEquals(543L, refusjonStatus.belopKroner)
         assertEquals("kvittering.pdf", refusjonStatus.vedlegg.single().filnavn)
 
