@@ -35,7 +35,7 @@ class DbConfig(
             driverClassName = "org.postgresql.Driver"
             metricRegistry = Metrics.meterRegistry
 
-            maximumPoolSize = basedOnEnv(other = 4, dev = 3, prod = 8)
+            maximumPoolSize = basedOnEnv(other = 4, dev = 3, prod = 20)
             minimumIdle = basedOnEnv(other = 1, dev = 1, prod = 5)
             connectionTimeout = 30000
             idleTimeout = 600000

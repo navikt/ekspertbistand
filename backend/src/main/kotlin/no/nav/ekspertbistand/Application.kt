@@ -226,8 +226,8 @@ fun ktorServer(
             port = 8080
             host = "0.0.0.0"
         }
-        shutdownGracePeriod = 10_000
-        shutdownTimeout = 20_000
+        shutdownGracePeriod = 20_000
+        shutdownTimeout = 30_000
     }
 ) {
     initialConfig()
