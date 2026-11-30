@@ -42,6 +42,7 @@ import {
   SAKSBEHANDLING_SAKSFILTER_URL,
   SAKSBEHANDLING_FORELOPIG_VEDTAK_FORHANDSVISNING_URL,
   SAKSBEHANDLING_FORELOPIG_VEDTAK_OPPSETT_URL,
+  SAKSBEHANDLING_KONTONUMMER_URL,
   SAKSBEHANDLING_REFUSJON_URL,
   SAKSBEHANDLING_REFUSJON_VURDERING_URL,
   SAKSBEHANDLING_REFUSJON_VEDLEGG_URL,
@@ -1353,6 +1354,9 @@ export const handlers = [
     if (avvist) return avvist;
     return HttpResponse.json(lagSakDetaljer(sak));
   }),
+  http.get(SAKSBEHANDLING_KONTONUMMER_URL(":orgnr"), () =>
+    HttpResponse.json({ kontonummer: "12300422230" })
+  ),
   http.get(SAKSBEHANDLING_REFUSJON_URL(":sakId"), ({ params }) => {
     const sak = finnSakMedTilgang(String(params.sakId));
     if (sak instanceof Response) return sak;

@@ -20,7 +20,7 @@ test("kan kreve nytt refusjonskrav uten bekreftet sluttrapport", async ({ page }
   expect(uu.violations).toEqual([]);
   await page.getByRole("button", { name: "Avvis, be arbeidsgiver sende på nytt" }).click();
   await expect(page.getByRole("heading", { name: "Refusjonskrav avvist" })).toBeVisible();
-  await expect(page.getByText("Venter nytt refusjonskrav", { exact: true })).toBeVisible();
+  await expect(page.getByText("Venter på nytt refusjonskrav", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Ingen refusjonskrav til behandling" })
   ).toBeVisible();

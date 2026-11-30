@@ -919,6 +919,12 @@ export default function SakPage() {
                       key={`${sak.sakId}:${refusjon?.opprettet ?? "ingen"}`}
                       sakId={sak.sakId}
                       refusjon={refusjon}
+                      innvilgetBelop={sak.forelopigVedtak?.innvilgetBelop ?? null}
+                      tiltaksperiode={formatPeriode(
+                        sak.forelopigVedtak?.tiltaksperiodeFra ?? null,
+                        sak.forelopigVedtak?.tiltaksperiodeTil ?? null
+                      )}
+                      orgnr={soknad.virksomhet.virksomhetsnummer}
                       error={refusjonError}
                       isLoading={refusjonLaster}
                     />

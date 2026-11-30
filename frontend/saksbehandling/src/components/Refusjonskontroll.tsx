@@ -61,7 +61,7 @@ export default function Refusjonskontroll({
             data-color="info"
             icon={<HourglassIcon aria-hidden />}
           >
-            Venter nytt refusjonskrav
+            Venter på nytt refusjonskrav
           </Tag>
         </HStack>
         <VStack gap="space-2">
@@ -71,14 +71,20 @@ export default function Refusjonskontroll({
           </Detail>
         </VStack>
         <Box borderWidth="0 0 1 0" borderColor="neutral-subtle" />
-        <Label as="p">Begrunnelse</Label>
-        <ul>
+        <VStack gap="space-2">
+          <Detail weight="semibold">Begrunnelse</Detail>
           {refusjon.arsaker.map((arsak) => (
-            <li key={arsak}>{REFUSJON_ÅRSAKER[arsak].label}</li>
+            <Detail key={arsak}>{REFUSJON_ÅRSAKER[arsak].label}</Detail>
           ))}
-        </ul>
-        <Label as="p">Beskjed til arbeidsgiver</Label>
-        <BodyShort style={{ whiteSpace: "pre-line" }}>{refusjon.begrunnelse}</BodyShort>
+        </VStack>
+        <VStack gap="space-2">
+          <Detail weight="semibold">Beskjed til arbeidsgiver</Detail>
+          <Detail style={{ whiteSpace: "pre-line" }}>{refusjon.begrunnelse}</Detail>
+        </VStack>
+        <Detail>
+          *Hvis arbeidsgiver ikke sender nytt refusjonskrav innen en uke, sender Nav en påminnelse.
+        </Detail>
+        <Box borderWidth="0 0 1 0" borderColor="neutral-subtle" />
       </VStack>
     );
   }

@@ -61,9 +61,10 @@ Disse forslagene skal gjennomgås før implementasjon:
   tilgjengelig ennå.
 - Dokumentkontrollen og arbeidsgivers innsending er uavhengige av
   sluttrapportens status, også når sluttrapporten ikke er mottatt.
-- Tidligere krav, beløp, vurderinger og vedlegg beholdes. Automatisk
-  sletting av erstattede refusjonsvedlegg innføres ikke i dette kortet.
-  Dette er et annet valg enn for erstattede sluttrapportfiler.
+- Tidligere krav, beløp og vurderinger beholdes. Ved ny innsending slettes
+  filene til avviste krav (`NY_INNSENDING_KREVES`), slik som for erstattede
+  sluttrapportfiler. Arbeidsgiver kan ha lastet opp feil personopplysninger.
+  Filer til mottatte krav slettes aldri. Hendelsene har bare filmetadata.
 - Backend lager arbeidsgiverbeskjeden fra valgte årsaker. Frontend sender
   ikke en vilkårlig begrunnelse.
 
@@ -93,9 +94,10 @@ og tokenet `space-16` (`1rem`). ExpansionCard-dokumentasjonen beskriver
 - Behold eksisterende avstander, blant annet `space-16`. Ingen nye
   farger, ikonpakker eller delte UI-komponenter.
 
-Skissens tekst om påminnelse utelates, fordi funksjonen er utsatt.
-Skissen er ikke grunnlag for nye kontonummeroppslag eller endringer i
-andre deler av vedtakssiden.
+Saksbehandlerpanelet viser skissens tekst om påminnelse. Selve påminnelsen
+er utsatt og må lages før prod. Refusjonsfanen viser beløp satt av,
+tiltaksperiode og kontonummer fra det eksisterende Kontoregister-endepunktet.
+Skissen er ikke grunnlag for endringer i andre deler av vedtakssiden.
 
 ## Tilstander
 
@@ -326,10 +328,10 @@ Specen committes alene etter gjennomgang, før implementasjonen starter.
 ## Utenfor scope
 
 - Varsel og oppgave via notifikasjonsplattformen.
-- Påminnelse etter én uke. Ingen tekst skal love at påminnelsen sendes nå.
+- Påminnelse etter én uke. Saksbehandlerpanelet viser teksten fra skissen,
+  men påminnelsen må lages før løsningen tas i bruk i prod.
 - Godkjenning, redusert beløp, avslag, beslutter og utbetaling.
-- Klage, journalføring og nye kontonummeroppslag.
-- Automatisk sletting av tidligere refusjonsvedlegg.
+- Klage og journalføring.
 - Ny funksjonalitet i eksisterende Arena-visninger.
 
 ## Ferdig når
@@ -343,6 +345,7 @@ Specen committes alene etter gjennomgang, før implementasjonen starter.
 - [ ] Arbeidsgiver ser avvisningskort og beskjed, men ingen ansattmetadata.
 - [ ] Skjemaet åpnes ved krav om ny innsending, ikke ved statusfeil.
 - [ ] Ny innsending lager nytt krav og gir mottatt-oppgaven tilbake.
-- [ ] Tidligere krav og vedlegg beholdes; beløps- og filkontroller gjelder fortsatt.
+- [ ] Tidligere krav beholdes, filene til avviste krav slettes ved ny innsending; beløps- og filkontroller gjelder fortsatt.
+- [ ] Refusjonsfanen viser beløp satt av, tiltaksperiode og kontonummer fra Kontoregister.
 - [ ] Tester dekker tilgang, statuser, samtidighet, handler og begge frontend-flyter.
 - [ ] Ingen varsler, påminnelser, vedtak eller utbetalinger utløses.

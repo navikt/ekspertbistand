@@ -17,11 +17,13 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.dao.id.java.UUIDTable
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.java.javaUUID
 import org.jetbrains.exposed.v1.datetime.CurrentTimestamp
 import org.jetbrains.exposed.v1.datetime.timestamp
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -228,6 +230,7 @@ internal fun JdbcTransaction.registrerRefusjonskrav(
     innvilgetBelopKroner: Int,
     filer: List<RefusjonsfilInput>,
 ): UUID {
+    slettFilerForAvvisteRefusjonskrav(sakId)
     val refusjonskrav = RefusjonskravTable.insertReturning(
         listOf(RefusjonskravTable.id, RefusjonskravTable.opprettet)
     ) {
@@ -267,6 +270,27 @@ internal fun JdbcTransaction.registrerRefusjonskrav(
         )
     )
     return refusjonskravId
+}
+
+/**
+ * Sletter filene til sakens refusjonskrav med status [RefusjonskravStatuskode.NY_INNSENDING_KREVES].
+ * Radene i `refusjonskrav` beholdes med beløp, status og vurdering. Arbeidsgiver kan ha lastet opp
+ * feil personopplysninger, og erstattede filer trengs ikke lenger. Filer til mottatte krav slettes
+ * aldri. Hendelsene har bare metadata om filene, ikke innholdet. Samme regel som for sluttrapport.
+ */
+private fun slettFilerForAvvisteRefusjonskrav(sakId: UUID) {
+    val avviste = RefusjonskravTable
+        .select(RefusjonskravTable.id)
+        .where {
+            (RefusjonskravTable.sakId eq sakId) and
+                (RefusjonskravTable.status eq RefusjonskravStatuskode.NY_INNSENDING_KREVES.name)
+        }
+        .map { it[RefusjonskravTable.id].value }
+    if (avviste.isEmpty()) return
+    VedleggTable.deleteWhere {
+        (VedleggTable.refusjonskravId inList avviste) and
+            (VedleggTable.type eq VedleggType.REFUSJONSDOKUMENTASJON.name)
+    }
 }
 
 data class RefusjonskravStatus(

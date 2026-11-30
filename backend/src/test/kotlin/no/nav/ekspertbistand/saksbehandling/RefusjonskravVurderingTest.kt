@@ -99,7 +99,7 @@ class RefusjonskravVurderingTest {
     }
 
     @Test
-    fun `vurdering lagres av handler og ny innsending beholder historikk og filer`() = testApplicationWithDatabase { db ->
+    fun `vurdering lagres av handler og ny innsending beholder historikk, men sletter avviste filer`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
         val (sak, kravId) = opprett(database)
         assertEquals(HttpStatusCode.Accepted, publiser(database, sak, kravId).status)
@@ -130,7 +130,8 @@ class RefusjonskravVurderingTest {
         assertNull(ny.begrunnelse)
         transaction(database) {
             assertEquals(2, RefusjonskravTable.selectAll().count())
-            assertEquals(2, VedleggTable.selectAll().count())
+            assertTrue(VedleggTable.selectAll().where { VedleggTable.refusjonskravId eq kravId }.empty())
+            assertEquals(1, VedleggTable.selectAll().where { VedleggTable.refusjonskravId eq nyId }.count())
             assertNotNull(hentMottatteInnsendinger(listOf(sak.sakId))[sak.sakId]?.refusjonskrav)
         }
         assertEquals(REFUSJONSKRAV_IKKE_NYESTE, publiser(database, sak, kravId).kode)

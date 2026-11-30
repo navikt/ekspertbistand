@@ -245,7 +245,8 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
 - V44 fjerner unikhetsregelen på `sak_id` og legger til indeksen
   `idx_refusjonskrav_nyeste(sak_id, opprettet DESC, id DESC)`.
 - Hver innsending får en egen rad. Nyeste rad etter `opprettet DESC, id DESC`
-  er gjeldende krav. Tidligere krav, beløp og vedlegg beholdes.
+  er gjeldende krav. Tidligere krav og beløp beholdes. Filene til avviste krav
+  slettes ved ny innsending.
 - Vurderingen lagres i nullable felter: `arsaker TEXT[]`, `begrunnelse TEXT`,
   `vurdert_av_ident TEXT`, `vurdert_av_navn TEXT` og
   `vurdert_tidspunkt TIMESTAMPTZ`. Beskjeden er forhåndsdefinert, ikke fritekst.

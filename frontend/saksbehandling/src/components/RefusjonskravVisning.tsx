@@ -8,6 +8,7 @@ import {
   Loader,
   VStack,
 } from "@navikt/ds-react";
+import { useKontonummer } from "../hooks/useKontonummer";
 import type { RefusjonStatusDto } from "../hooks/useRefusjon";
 import { formatKroner } from "../utils/belop";
 import { SAKSBEHANDLING_REFUSJON_VEDLEGG_URL } from "../utils/constants";
@@ -17,9 +18,53 @@ import { PdfForhandsvisningListe } from "./pdf";
 type RefusjonskravVisningProps = {
   sakId: string;
   refusjon: RefusjonStatusDto | null;
+  innvilgetBelop: number | null;
+  tiltaksperiode: string | null;
+  orgnr: string;
   error?: HttpError;
   isLoading: boolean;
 };
+
+function formatKontonummer(kontonummer: string) {
+  return /^\d{11}$/.test(kontonummer)
+    ? `${kontonummer.slice(0, 4)} ${kontonummer.slice(4, 6)} ${kontonummer.slice(6)}`
+    : kontonummer;
+}
+
+function Utbetalingsgrunnlag({
+  innvilgetBelop,
+  tiltaksperiode,
+  orgnr,
+}: Pick<RefusjonskravVisningProps, "innvilgetBelop" | "tiltaksperiode" | "orgnr">) {
+  const { kontonummer, isLoading, error } = useKontonummer(orgnr);
+  const kontotekst = isLoading
+    ? "Henter kontonummer …"
+    : error
+      ? "Kunne ikke hente kontonummer."
+      : kontonummer
+        ? formatKontonummer(kontonummer)
+        : "Ikke registrert";
+  return (
+    <VStack gap="space-16">
+      {innvilgetBelop !== null && (
+        <BodyShort weight="semibold">{formatKroner(innvilgetBelop)} satt av</BodyShort>
+      )}
+      {tiltaksperiode && (
+        <VStack gap="space-2">
+          <BodyShort size="small">Tiltaksperiode:</BodyShort>
+          <BodyShort size="small">{tiltaksperiode}</BodyShort>
+        </VStack>
+      )}
+      <VStack gap="space-2">
+        <BodyShort size="small">Kontonummer:</BodyShort>
+        <BodyShort size="small">{kontotekst}</BodyShort>
+        {kontonummer && !isLoading && !error && (
+          <BodyShort size="small">Registrert for utbetalinger fra Nav</BodyShort>
+        )}
+      </VStack>
+    </VStack>
+  );
+}
 
 function feilmelding(error: HttpError) {
   switch (error.status) {
@@ -44,6 +89,9 @@ function formatDato(opprettet: string) {
 export default function RefusjonskravVisning({
   sakId,
   refusjon,
+  innvilgetBelop,
+  tiltaksperiode,
+  orgnr,
   error,
   isLoading,
 }: RefusjonskravVisningProps) {
@@ -59,14 +107,28 @@ export default function RefusjonskravVisning({
     );
   }
   if (!refusjon) return <BodyLong>Arbeidsgiver har ikke sendt inn refusjonskrav ennå.</BodyLong>;
+  const grunnlag = (
+    <Utbetalingsgrunnlag
+      innvilgetBelop={innvilgetBelop}
+      tiltaksperiode={tiltaksperiode}
+      orgnr={orgnr}
+    />
+  );
   if (refusjon.status === "NY_INNSENDING_KREVES") {
     return (
-      <VStack gap="space-16" padding="space-16">
-        <Heading level="2" size="small">
-          Ingen refusjonskrav til behandling
-        </Heading>
-        <BodyShort>Venter på at arbeidsgiver sender inn et nytt refusjonskrav.</BodyShort>
-      </VStack>
+      <Box padding="space-16">
+        <VStack gap="space-40">
+          {grunnlag}
+          <Box padding="space-24" borderWidth="1" borderColor="neutral-subtle" borderRadius="8">
+            <VStack gap="space-16">
+              <Heading level="2" size="small">
+                Ingen refusjonskrav til behandling
+              </Heading>
+              <BodyShort>Venter på at arbeidsgiver sender inn et nytt refusjonskrav.</BodyShort>
+            </VStack>
+          </Box>
+        </VStack>
+      </Box>
     );
   }
 
@@ -79,6 +141,7 @@ export default function RefusjonskravVisning({
   return (
     <Box padding="space-16">
       <VStack gap="space-24">
+        {grunnlag}
         <Heading level="2" size="small">
           Refusjonskrav
         </Heading>
