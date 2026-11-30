@@ -183,7 +183,7 @@ Gjenstår: cirka 4 dager. Kortet «Send ut vedtaksbrev og tilsagnsbrev»
 | 🟢 | – | – | 🏦 Teste bestilling og kvittering mot OeBS i T1 (runde 1, godkjent 13.11.) | [705](https://trello.com/c/HShDcuFH) |
 | 🟢 | – | – | 🏦 Teste annullering mot OeBS i T1 (runde 1). Testet teknisk med rader lagt rett i `oebs_outbox`, fordi ingen flyt annullerer ennå. | [706](https://trello.com/c/qnJXAfzO) |
 | 🟢 | – | – | 🏦 Status fra OeBS til saksgangen: hendelser for status på bestilling og faktura. Saksloggen viser `SENDT`, `AKTIV` og `FEILET` med feilkode og feilmelding fra Valp. Prosesseringen kjører i dev ([#259](https://github.com/navikt/ekspertbistand/pull/259), 20.11.) | [726](https://trello.com/c/u2XIE5PJ) |
-| 🟡 | M1 | `XS ▪` | 🏦 Avslutt den manuelle testen: trekk tilbake skrivetilgangen i dev og gi Valp og OeBS beskjed. Testdataene blir liggende, og videre testing skjer via saksgangen i dev (Ken, 20.11.). | – (sjekkliste i specen `test_oebs_integrasjon_dev.md`) |
+| 🟢 | – | – | 🏦 Manuell test mot OeBS er avsluttet (30.11.). Testdataene blir liggende, og videre testing skjer via saksgangen i dev. | – (sjekkliste i specen `test_oebs_integrasjon_dev.md`) |
 | 🟢 | – | – | 🏦 Saksbehandler velger kostnadssted ved foreløpig vedtak. Kostnadssted er ikke behandlende enhet, slik vi antok. Velgeren starter på behandlende enhet og kan overstyres. Ligger saken hos Vikafossen, starter den på enheten saken ville fått uten adressebeskyttelse. Listen er foreløpig til 727 er klar ([#291](https://github.com/navikt/ekspertbistand/pull/291)). | [728](https://trello.com/c/gVCEUEry) |
 | 🟡 | M3 | `XS ▪` | 🏦 Liste over alle kostnadssteder i ekspertbistand, og bekreftelse på at de finnes i OeBS både i T1 og prod (1891 i T1, 1991 og 11 enheter i prod). OeBS bestemmer hvilke kostnadssteder som finnes. Ida har funnet regnearket «NAV-regioner og kostnadssteder». 8 av 12 fylker bruker arbeidslivssenteret. Oslo, Innlandet, Trøndelag og Troms og Finnmark har ikke svart (i DOING). | [727](https://trello.com/c/6K5Czv2I) |
 | 🔴 | M2 | `XL ■■■■` | 💸 Fakturere i OeBS når refusjonskravet er godkjent, og gjøre opp bestillingen i samme melding. Avslag gir ingen faktura. Kontrakten har byttet `kid` med `referanse` (Valp [#8527](https://github.com/navikt/mulighetsrommet/pull/8527)), så speilingen vår må oppdateres. Testes mot T1 i runde 2 når OeBS er klare. | [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
@@ -601,11 +601,10 @@ og refusjonsfanen i `frontend/saksbehandling`.
 Ferdig: 🏦 bestilling, kvittering og annullering testet mot OeBS i T1
 (runde 1, 13.11.), refusjon knyttet bare til saken, 🧾 refusjon som oppgave i
 oversikten, hendelser når refusjonskravet og sluttrapporten er mottatt, og
-🏦 status fra OeBS til saksgangen (726) og kostnadssted ved foreløpig
-vedtak (728). Prosesseringen kjører i dev.
+🏦 status fra OeBS til saksgangen (726), kostnadssted ved foreløpig
+vedtak (728) og avsluttet manuell test mot OeBS. Prosesseringen kjører i dev.
 
-1. 🏦 Listen over kostnadssteder (727, Ida). Trekk tilbake skrivetilgangen
-   etter den manuelle testen, og si fra til Valp og OeBS.
+1. 🏦 Listen over kostnadssteder (727, Ida).
 2. 🧾 Behandle refusjonskrav: nytt refusjonskrav (729) og hendelser for
    krav sendt til utbetaling eller avslått (716), begge i DOING. Deretter
    statuser, innstilling og beslutning i to trinn for godkjenning (også med
@@ -726,7 +725,7 @@ Kortene 748, 749, 750 og 751 mangler beskrivelse.
   8 av 12 fylker bruker arbeidslivssenteret som kostnadssted. Feil
   kostnadssted godtas ofte av OeBS og må føres om i regnskapet etterpå, så
   valget er viktig (Sondre).
-- **Manuell OeBS-test avsluttet (Ken, 20.11.):** Testdataene blir liggende i
+- **Manuell OeBS-test avsluttet (Ken, 20.11., ferdig 30.11.):** Testdataene blir liggende i
   dev, hos Valp og i OeBS T1. Videre testing skjer via saksgangen i dev. Ny
   manuell test bare hvis OeBS ber om det.
 - **Trekke, avvise og avbryte (Hanna, 16.11.):** I første omgang kan bare
