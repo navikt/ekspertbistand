@@ -13,7 +13,7 @@ behandlingen — ikke innsendingen.
 | Tema | Valg | Begrunnelse |
 |------|------|-------------|
 | Kardinalitet sak ↔ søknad | **1:1** (`sak.soknad_id` UNIQUE) | Én sak per innvilget/behandlet søknad. |
-| Refusjon | **1:N**, via `refusjonskrav.sak_id` | Hver innsending får en egen rad. Nyeste rad bestemmer gjeldende status. V43 fjerner unikhetsregelen per sak. |
+| Refusjon | **1:N**, via `refusjonskrav.sak_id` | Hver innsending får en egen rad. Nyeste rad bestemmer gjeldende status. V44 fjerner unikhetsregelen per sak. |
 | Sluttrapport | Ny tabell, **1:1** på sak (`sak.sluttrapport_id`) | Kan ha flere vedlegg; egen tabell samler metadata. |
 | Saksvilkår | **1:N**, én rad per vilkår, PK `(sak_id, vilkar_id)` | Hvert vilkår har sin egen vurdering, sitt eget notat og sitt eget vurdert-av/tidspunkt. Nye vilkår krever ikke nye kolonner. |
 | Sakslogg | **1:N** fra sak | Hendelseslogg / audit trail. |
@@ -125,6 +125,26 @@ få saken tildelt fram og tilbake. Regelen bygges sammen med vedtak, og implemen
 **Alle saksbehandler-handlinger skal logges** med `utfort_av_rolle='SAKSBEHANDLER'` og
 `utfort_av_ident`, fordi loggen er sporet for saken og viser hvem som sendte saken til beslutning.
 
+### `saksnotat`
+
+Interne arbeidsnotater på en sak (1:N), skrevet av saksbehandler eller beslutter. Bare forfatteren kan
+endre eller slette et notat, og sletting fjerner raden. Arena-saker har ingen notater. Raden skrives
+av handlerne for `SaksnotatOpprettet`, `SaksnotatEndret` og `SaksnotatSlettet`. Se
+[`notat_i_saken.md`](notat_i_saken.md).
+
+| Kolonne | Type | Constraints | Beskrivelse |
+|---------|------|-------------|-------------|
+| `notat_id` | UUID | PK | Lages av API-et og ligger i eventene. |
+| `sak_id` | UUID | NOT NULL, FK → `sak(sak_id)` ON DELETE CASCADE | Saken notatet gjelder. |
+| `tekst` | TEXT | NOT NULL | Fritekst, maks 1000 tegn. Kan ha personopplysninger og logges ikke. |
+| `skrevet_av_ident` | TEXT | NOT NULL | Nav-ident til forfatteren. Brukes i eierskapssjekken. |
+| `skrevet_av_navn` | TEXT | NOT NULL | Navnet til forfatteren da notatet ble skrevet. |
+| `skrevet_av_rolle` | TEXT | NOT NULL | `SAKSBEHANDLER` eller `BESLUTTER`. Se `AktorRolle`. |
+| `opprettet_at` | TIMESTAMPTZ | NOT NULL | Da notatet ble skrevet. |
+| `endret_at` | TIMESTAMPTZ | NULL | Siste endring, null når notatet ikke er endret. |
+
+Indeks: `idx_saksnotat_sak_id(sak_id, opprettet_at DESC)`.
+
 ### `sluttrapport`
 
 Sluttrapportering for en sak (1:1 fra sak). Selve dokumentene ligger i `vedlegg` og kobles via
@@ -222,7 +242,7 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
 
 - `sak_id` er påkrevd og peker på `sak`, med sletting via saken.
   `soknad_id` ble fjernet i V33.
-- V43 fjerner unikhetsregelen på `sak_id` og legger til indeksen
+- V44 fjerner unikhetsregelen på `sak_id` og legger til indeksen
   `idx_refusjonskrav_nyeste(sak_id, opprettet DESC, id DESC)`.
 - Hver innsending får en egen rad. Nyeste rad etter `opprettet DESC, id DESC`
   er gjeldende krav. Tidligere krav, beløp og vedlegg beholdes.
@@ -344,6 +364,8 @@ Default `MOTTATT`.
 soknad 1 ──── 1 sak 1 ──── N saksvilkar
                  │ 1
                  ├──── N sakslogg
+                 │ 1
+                 ├──── N saksnotat
                  │ 1
                  ├──── N sak_retur              (via sak_retur.sak_id)
                  │ 1

@@ -68,6 +68,7 @@ import no.nav.ekspertbistand.saksbehandling.configureSakDokumentApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSluttrapportVurderingApiV1
 import no.nav.ekspertbistand.saksbehandling.configureRefusjonskravVurderingApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlerApiV1
+import no.nav.ekspertbistand.saksbehandling.configureSaksnotatApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlingSakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureVilkarsvurderingApiV1
 import no.nav.ekspertbistand.soknad.AaregPdlDeltakerOppslag
@@ -183,6 +184,7 @@ fun main() {
                 configureForelopigVedtakApiV1()
                 configureSluttrapportVurderingApiV1()
                 configureRefusjonskravVurderingApiV1()
+                configureSaksnotatApiV1()
                 configureBeslutterApiV1()
                 configureSaksfilterApiV1()
                 configureKontoregisterApiV1()

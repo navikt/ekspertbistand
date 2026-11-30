@@ -195,7 +195,7 @@ Hver ny innsending publiserer sin egen mottatt-event.
 
 ### Migrering og ny innsending
 
-Lag en ny migrering, foreslått `V43__refusjonskrav_vurdering.sql`,
+Lag en ny migrering, `V44__refusjonskrav_vurdering.sql`,
 med neste ledige nummer kontrollert mot main før implementasjon.
 Tidligere migreringer endres ikke.
 

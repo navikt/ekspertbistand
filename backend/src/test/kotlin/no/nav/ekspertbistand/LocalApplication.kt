@@ -677,6 +677,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
         configureForelopigVedtakApiV1()
         configureSluttrapportVurderingApiV1()
         configureRefusjonskravVurderingApiV1()
+        configureSaksnotatApiV1()
         configureBeslutterApiV1()
         configureSaksfilterApiV1()
         configureSakDokumentApiV1()
