@@ -34,6 +34,8 @@ spec:
 
   resources:
     requests:
+      # Bruker 0,25–0,3 kjerner i drift. HPA skalerer på 50 % av requesten.
+      cpu: 500m
       memory: 512Mi
     limits:
       memory: 1024Mi
