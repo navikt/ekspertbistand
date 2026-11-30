@@ -21,9 +21,6 @@ import no.nav.ekspertbistand.refusjon.RefusjonskravTable
 import no.nav.ekspertbistand.refusjon.hentNyesteRefusjonskrav
 import no.nav.ekspertbistand.refusjon.refusjonskravBeskjed
 import no.nav.ekspertbistand.tilgangsmaskin.TilgangsmaskinClient
-import no.nav.ekspertbistand.vedlegg.SluttrapportStatus
-import no.nav.ekspertbistand.vedlegg.SluttrapportTable
-import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -36,7 +33,6 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-const val SLUTTRAPPORT_IKKE_BEKREFTET = "SLUTTRAPPORT_IKKE_BEKREFTET"
 const val REFUSJONSKRAV_IKKE_NYESTE = "REFUSJONSKRAV_IKKE_NYESTE"
 const val REFUSJONSKRAV_ALLEREDE_VURDERT = "REFUSJONSKRAV_ALLEREDE_VURDERT"
 
@@ -119,13 +115,6 @@ internal fun JdbcTransaction.publiserRefusjonskravVurdering(
     }
     if (krav[RefusjonskravTable.status] != RefusjonskravStatuskode.MOTTATT.name) {
         return RefusjonskravVurderingResultat(HttpStatusCode.Conflict, REFUSJONSKRAV_ALLEREDE_VURDERT, "Refusjonskravet er allerede vurdert")
-    }
-    val sluttrapportStatus = SluttrapportTable.select(SluttrapportTable.status)
-        .where { SluttrapportTable.sakId eq sakId }
-        .orderBy(SluttrapportTable.opprettet to SortOrder.DESC, SluttrapportTable.id to SortOrder.DESC)
-        .limit(1).singleOrNull()?.get(SluttrapportTable.status)
-    if (sluttrapportStatus != SluttrapportStatus.BEKREFTET.name) {
-        return RefusjonskravVurderingResultat(HttpStatusCode.Conflict, SLUTTRAPPORT_IKKE_BEKREFTET, "Sluttrapporten må være bekreftet først")
     }
     publishEventQueue(EventData.RefusjonskravNyInnsendingKrevd(
         refusjonskravId = kravId.toString(),

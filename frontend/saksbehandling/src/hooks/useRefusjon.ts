@@ -79,8 +79,6 @@ function vurderingsfeil(error: unknown): string {
     if (error.status === 400) return "Velg minst én årsak og prøv igjen.";
     if (error.status === 403) return "Du har ikke tilgang til å vurdere refusjonskravet.";
     if (error.status === 404) return "Vi fant ikke refusjonskravet. Last siden på nytt.";
-    if (error.kode === "SLUTTRAPPORT_IKKE_BEKREFTET")
-      return "Sluttrapporten må være bekreftet før refusjonskravet kan vurderes.";
     if (error.status === 409)
       return "Saken eller refusjonskravet er endret. Last siden på nytt før du prøver igjen.";
   }

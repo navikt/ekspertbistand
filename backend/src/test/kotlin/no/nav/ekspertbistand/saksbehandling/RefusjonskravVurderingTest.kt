@@ -138,23 +138,19 @@ class RefusjonskravVurderingTest {
     }
 
     @Test
-    fun `bare nyeste sluttrapport teller`() = testApplicationWithDatabase { db ->
-        val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database)
-        transaction(database) { SluttrapportTable.insert {
-            it[sakId] = sak.sakId
-            it[status] = SluttrapportStatus.MOTTATT.name
-            it[opprettet] = Clock.System.now()
-        } }
-        assertEquals(SLUTTRAPPORT_IKKE_BEKREFTET, publiser(database, sak, kravId).kode)
-    }
-
-    @Test
-    fun `manglende og ubekreftede sluttrapporter sperrer kontrollen`() {
-        listOf(null, SluttrapportStatus.MOTTATT, SluttrapportStatus.NY_INNSENDING_KREVES).forEach { status ->
+    fun `ny innsending kan kreves uavhengig av sluttrapport`() {
+        (listOf(null) + SluttrapportStatus.entries).forEach { status ->
             testApplicationWithDatabase { db ->
-                val (sak, kravId) = opprett(db.config.jdbcDatabase, status)
-                assertEquals(SLUTTRAPPORT_IKKE_BEKREFTET, publiser(db.config.jdbcDatabase, sak, kravId).kode)
+                val database = db.config.jdbcDatabase
+                val (sak, kravId) = opprett(database, status)
+                assertEquals(HttpStatusCode.Accepted, publiser(database, sak, kravId).status)
+                assertIs<EventHandledResult.Success>(
+                    LagreRefusjonskravNyInnsendingKrevd(database).handle(Event(100L, vurdering(database)))
+                )
+                assertEquals(
+                    RefusjonskravStatuskode.NY_INNSENDING_KREVES,
+                    RefusjonDb(database).finnRefusjonskravStatusForSak(sak.sakId)?.status,
+                )
             }
         }
     }
@@ -290,7 +286,7 @@ class RefusjonskravVurderingTest {
 
     @Test
     fun `api krever autentisering og godtar gyldig dokumentkontroll`() = testApplicationWithDatabase { db ->
-        val (sak, kravId) = opprett(db.config.jdbcDatabase)
+        val (sak, kravId) = opprett(db.config.jdbcDatabase, sluttrapport = null)
         val client = oppsett(db.config.jdbcDatabase)
         val url = "/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/vurdering"
         assertEquals(HttpStatusCode.Unauthorized, client.post(url) { contentType(ContentType.Application.Json); setBody(vurderingJson) }.status)

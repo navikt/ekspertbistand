@@ -481,7 +481,7 @@ export default function SakPage() {
     sluttrapport,
     error: sluttrapportError,
     isLoading: sluttrapportLaster,
-  } = useSluttrapport(sakId ?? "", saksFane === "sluttrapport" || saksFane === "refusjon");
+  } = useSluttrapport(sakId ?? "", saksFane === "sluttrapport");
   // Holdes her, fordi fanepanelene avmonteres når de ikke vises.
   const [skjema, setSkjema] = useState<ForelopigVedtakSkjemaTilstand | null>(null);
   const [kvittering, setKvittering] = useState<{ sakId: string; type: Kvitteringstype } | null>(
@@ -911,11 +911,6 @@ export default function SakPage() {
                             !!innloggetAnsatt && sak.saksbehandlerIdent === innloggetAnsatt.id
                           }
                           erInnvilget={sak.status === "INNVILGET"}
-                          sluttrapportBekreftet={
-                            !sluttrapportError && sluttrapport?.status === "BEKREFTET"
-                          }
-                          sluttrapportLaster={sluttrapportLaster}
-                          sluttrapportFeilet={!!sluttrapportError}
                         />
                       ) : undefined
                     }

@@ -10,8 +10,8 @@ nytt når dokumentasjonen ikke er tilstrekkelig. Arbeidsgiver ser en
 forhåndsdefinert beskjed og får tilgang til skjemaet igjen.
 
 Dette er dokumentkontroll, ikke et vedtak om avslag på refusjon.
-Sluttrapporten må være bekreftet før saksbehandler kontrollerer
-refusjonskravet. Sakens status endres ikke.
+Saksbehandler kan kreve nytt refusjonskrav uavhengig av om sluttrapporten
+er mottatt eller bekreftet. Sakens status endres ikke.
 
 ## Bakgrunn
 
@@ -44,6 +44,7 @@ står i beskrivelsen.
 | Avklaring i samtalen, 2026-11-26 | Varsel via notifikasjonsplattformen og påminnelse etter én uke utsettes, som for sluttrapport. Dette erstatter kortets krav om å lage dem nå. |
 | Avklaring i samtalen, 2026-11-26 | Ingen fritekst. Bare forhåndsdefinerte beskjeder, også ved «Annet». |
 | Avklaring under implementasjonen, 2026-11-26 | «Annet» bruker beskjeden nedenfor om korrekte, leselige og relevante vedlegg med nødvendig informasjon. |
+| Avklaring i samtalen, 2026-11-30 | Dokumentkontroll av refusjonskravet krever ikke sluttrapport. Bekreftet sluttrapport blir en forutsetning for den senere refusjonsbehandlingen. |
 
 ### Valg i spesifikasjonen
 
@@ -52,12 +53,14 @@ Disse forslagene skal gjennomgås før implementasjon:
 - Hver innsending får en egen rad. Nyeste rad bestemmer gjeldende status.
   En avvist innsending overskrives ikke.
 - Bruk `NY_INNSENDING_KREVES`, ikke `AVSLATT`, til dokumentkontroll.
-  Et senere avslag på refusjon er et eget vedtak med beslutter.
+  Senere vedtak om godkjenning, redusert beløp eller avslag skal innom
+  beslutter. Retur fra beslutter går til saksbehandler på samme krav og
+  må ikke forveksles med krav om ny innsending fra arbeidsgiver.
 - Bare kontrollens «nei»-løp lagres i dette kortet. «Ja» gir ingen ny
   status, event, godkjenning eller utbetaling. Videre behandling er ikke
   tilgjengelig ennå.
-- Dokumentkontrollen krever at nyeste sluttrapport er `BEKREFTET`.
-  Arbeidsgiver kan fortsatt sende inn refusjonskrav før den er bekreftet.
+- Dokumentkontrollen og arbeidsgivers innsending er uavhengige av
+  sluttrapportens status, også når sluttrapporten ikke er mottatt.
 - Tidligere krav, beløp, vurderinger og vedlegg beholdes. Automatisk
   sletting av erstattede refusjonsvedlegg innføres ikke i dette kortet.
   Dette er et annet valg enn for erstattede sluttrapportfiler.
@@ -155,14 +158,13 @@ til behandlende enhet og i Tilgangsmaskinen, kilde `EKSPERTBISTAND` og
 tildeling til innlogget saksbehandler.
 
 På den låste sakraden kontrolleres kilde, tildeling og status på nytt,
-samt nyeste sluttrapport og refusjonskrav:
+samt nyeste refusjonskrav:
 
 | Brudd | Svar |
 |-------|------|
 | Saken eller kravet på saken finnes ikke | 404 |
 | Saksbehandler er ikke lenger tildelt saken | 403 |
 | Saken har feil kilde eller er ikke `INNVILGET` | 409 med eksisterende sakskode |
-| Nyeste sluttrapport mangler eller er ikke `BEKREFTET` | 409 `SLUTTRAPPORT_IKKE_BEKREFTET` |
 | Det finnes et nyere refusjonskrav | 409 `REFUSJONSKRAV_IKKE_NYESTE` |
 | Kravet har ikke `MOTTATT` | 409 `REFUSJONSKRAV_ALLEREDE_VURDERT` |
 
@@ -220,10 +222,8 @@ Lag en egen saksbehandlings-DTO med kravets id, status, årsaker, beskjed,
 vurderingsmetadata og eksisterende beløp og vedlegg.
 
 - Dokumentkontrollen kan brukes bare av tildelt saksbehandler på en
-  innvilget sak med bekreftet sluttrapport og et mottatt krav.
+  innvilget sak med et mottatt krav.
   Andre med lesetilgang ser opplysningene uten lagringshandling.
-- Manglende bekreftelse av sluttrapport vises som en forklaring, ikke
-  som tomt panel eller som en gjennomført kontroll.
 - Ved «nei» vises årsaker og «Tekst som vises til arbeidsgiver».
   Knappen heter «Avvis, be arbeidsgiver sende på nytt».
 - Ved `NY_INNSENDING_KREVES` vises «Refusjonskrav avvist», «Venter nytt
@@ -313,7 +313,7 @@ Specen committes alene etter gjennomgang, før implementasjonen starter.
 - Endret tildeling, kilde eller status: backend avviser selv om frontend
   ennå viser kontrollen.
 - Nyeste sluttrapport mangler, er mottatt eller krever ny innsending:
-  dokumentkontroll av refusjonen avvises.
+  saksbehandler kan fortsatt kreve nytt refusjonskrav.
 - Nyeste krav er avvist, men eldre krav står som mottatt: det eldre
   kravet skal ikke gi oppgave eller åpne en kontroll.
 - Reprosessering av eventen: ingen ekstra vurdering eller saksloggpost.
@@ -335,7 +335,7 @@ Specen committes alene etter gjennomgang, før implementasjonen starter.
 ## Ferdig når
 
 - [ ] Tildelt saksbehandler kan kreve ny innsending av nyeste mottatte krav.
-- [ ] Nyeste sluttrapport må være bekreftet før dokumentkontrollen kan lagres.
+- [ ] Dokumentkontrollen kan lagres uavhengig av om sluttrapporten er mottatt eller bekreftet.
 - [ ] Minst én kjent årsak kreves; ingen fritekst godtas eller vises.
 - [ ] Backend lagrer den forhåndsdefinerte beskjeden i eventen og på kravet.
 - [ ] Handleren lagrer vurdering og gir én saksloggpost, også ved reprosessering.

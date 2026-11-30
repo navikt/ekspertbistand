@@ -769,6 +769,13 @@ const kanTildeles = (sak: Pick<SakInfo, "oppgavetype" | "saksbehandlerIdent">) =
   sak.saksbehandlerIdent !== mockInnloggetAnsatt.id;
 
 const mockRefusjonSakId = "9c2f7a10-0000-4000-8000-000000002010";
+// Dokumenthistorikken beholdes selv om vurdering fjerner den aktive oppgaven.
+const mockInnsendingstyper = new Map(
+  mockSaker.map((sak) => [
+    sak.sakId,
+    new Set(sak.innsendingsoppgaver?.map((oppgave) => oppgave.oppgavetype)),
+  ])
+);
 const mockInnsendinger = (sakId: string): SakDetaljer["innsendinger"] => {
   if (sakId === mockRefusjonSakId || sakId === mockVurderingRefusjonSakId) {
     const { refusjon: mockRefusjon, sluttrapport: mockSluttrapport } = mockDokumenter(sakId);
@@ -784,11 +791,7 @@ const mockInnsendinger = (sakId: string): SakDetaljer["innsendinger"] => {
 };
 const harMockInnsending = (sakId: string, type: "REFUSJON" | "SLUTTRAPPORT") => {
   if (sakId === mockRefusjonSakId || sakId === mockVurderingRefusjonSakId) return true;
-  return (
-    mockSaker
-      .find((sak) => sak.sakId === sakId)
-      ?.innsendingsoppgaver?.some((oppgave) => oppgave.oppgavetype === type) ?? false
-  );
+  return mockInnsendingstyper.get(sakId)?.has(type) ?? false;
 };
 const mockRefusjonsvedleggId = "b7fa1e19-6adc-4444-b592-1567343686f6";
 const mockPdfBytes = (() => {
@@ -1379,7 +1382,7 @@ export const handlers = [
     async ({ params, request }) => {
       const sak = finnSakMedTilgang(String(params.sakId));
       if (sak instanceof Response) return sak;
-      const { refusjon: mockRefusjon, sluttrapport: mockSluttrapport } = mockDokumenter(sak.sakId);
+      const { refusjon: mockRefusjon } = mockDokumenter(sak.sakId);
       if (!mockRoller.saksbehandler || sak.saksbehandlerIdent !== mockInnloggetAnsatt.id)
         return HttpResponse.json({ kode: "IKKE_TILDELT_SAK" }, { status: 403 });
       if (
@@ -1389,8 +1392,6 @@ export const handlers = [
         return HttpResponse.json({ message: "Fant ikke refusjonskravet" }, { status: 404 });
       if (sak.kildeTilBehandling === "ARENA" || sak.status !== "INNVILGET")
         return HttpResponse.json({ kode: "SAK_UGYLDIG_STATUS" }, { status: 409 });
-      if (mockSluttrapport.status !== "BEKREFTET")
-        return HttpResponse.json({ kode: "SLUTTRAPPORT_IKKE_BEKREFTET" }, { status: 409 });
       if (mockRefusjon.status !== "MOTTATT")
         return HttpResponse.json({ kode: "REFUSJONSKRAV_ALLEREDE_VURDERT" }, { status: 409 });
       const body: unknown = await request.json();

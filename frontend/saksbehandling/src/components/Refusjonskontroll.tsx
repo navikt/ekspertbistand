@@ -29,9 +29,6 @@ type Props = {
   refusjon: RefusjonStatusDto;
   erTildeltSaksbehandler: boolean;
   erInnvilget: boolean;
-  sluttrapportBekreftet: boolean;
-  sluttrapportLaster: boolean;
-  sluttrapportFeilet: boolean;
 };
 
 export default function Refusjonskontroll({
@@ -39,15 +36,12 @@ export default function Refusjonskontroll({
   refusjon,
   erTildeltSaksbehandler,
   erInnvilget,
-  sluttrapportBekreftet,
-  sluttrapportLaster,
-  sluttrapportFeilet,
 }: Props) {
   const [valg, setValg] = useState("");
   const [arsaker, setArsaker] = useState<RefusjonskravArsak[]>([]);
   const [arsaksfeil, setArsaksfeil] = useState(false);
   const { vurder, isSaving, error, erMottatt } = useRefusjonVurdering(sakId);
-  const kanVurdere = erTildeltSaksbehandler && erInnvilget && sluttrapportBekreftet;
+  const kanVurdere = erTildeltSaksbehandler && erInnvilget;
 
   if (refusjon.status === "NY_INNSENDING_KREVES") {
     const tidspunkt = refusjon.vurdertTidspunkt
@@ -99,13 +93,7 @@ export default function Refusjonskontroll({
           <BodyShort>
             {!erTildeltSaksbehandler
               ? "Det er bare tildelt saksbehandler som kan vurdere refusjonskravet."
-              : !erInnvilget
-                ? "Saken må være innvilget før refusjonskravet kan vurderes."
-                : sluttrapportFeilet
-                  ? "Kunne ikke hente status for sluttrapporten. Last siden på nytt."
-                  : sluttrapportLaster
-                    ? "Laster status for sluttrapporten."
-                    : "Sluttrapporten må være bekreftet før refusjonskravet kan vurderes."}
+              : "Saken må være innvilget før refusjonskravet kan vurderes."}
           </BodyShort>
         </>
       ) : (
