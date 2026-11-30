@@ -8,6 +8,13 @@ metadata:
 spec:
   image: {{ image }}
 
+  # Porten åpnes først når hele modulen er lastet. Under CPU-press tar det over 60 s, og da dreper liveness poden.
+  startup:
+    path: /internal/isalive
+    initialDelay: 20
+    periodSeconds: 5
+    failureThreshold: 36
+
   liveness:
     path: /internal/isalive
     initialDelay: 30
