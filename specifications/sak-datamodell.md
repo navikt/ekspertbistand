@@ -52,6 +52,7 @@ journalført (`InnsendtSoknadJournalfoert`), sammen med alle vilkår.
 | `foreslatt_utfall` | TEXT | NULL | Saksbehandlers foreløpige vedtak sendt til beslutning (`INNVILGET`/`AVSLATT`). Se `Saksstatus`. Null før innsending. Detaljene ligger i `forelopig_vedtak`. |
 | `arena_sak_id` | TEXT | NULL | Saksnummer i Arena når saken er speilet dit. Null hvis ikke i Arena. |
 | `saksnummer` | TEXT | UNIQUE, NULL | Saksnummeret `ÅÅÅÅ/løpenummer` (V29), fra `neste_saksnummer()`. Brukes i bestillingsnummeret mot OeBS (`E-<saksnummer>-<n>`). Påkrevd når `kilde_til_behandling = EKSPERTBISTAND` (CHECK `sak_saksnummer_ekspertbistand`), null for Arena-saker. Endres aldri. |
+| `sektorkode` | TEXT | NULL | SSBs institusjonelle sektorkode til juridisk enhet over virksomheten, fra Ereg (V41). Settes av `OpprettSak`. Null for Arena-saker og når Ereg mangler koden. Mappes til `Virksomhetstype` ved lesing. Se [`kategorisering_virksomhetstype.md`](kategorisering_virksomhetstype.md). |
 | `refusjon_id` | UUID | UNIQUE, FK → `refusjonskrav(id)` | Refusjonskravet for saken (1:1). Null til krav mottas. |
 | `sluttrapport_id` | UUID | UNIQUE, FK → `sluttrapport(sluttrapport_id)` | Sluttrapporten for saken (1:1). Null til rapport mottas. |
 | `tildeling_event_id` | BIGINT | NULL | Id-en til eventen som sist tildelte eller frigjorde saken. En eldre event skriver aldri over en nyere. Null før første tildeling. |
@@ -125,6 +126,26 @@ få saken tildelt fram og tilbake. Regelen bygges sammen med vedtak, og implemen
 **Alle saksbehandler-handlinger skal logges** med `utfort_av_rolle='SAKSBEHANDLER'` og
 `utfort_av_ident`, fordi loggen er sporet for saken og viser hvem som sendte saken til beslutning.
 
+### `saksnotat`
+
+Interne arbeidsnotater på en sak (1:N), skrevet av saksbehandler eller beslutter. Bare forfatteren kan
+endre eller slette et notat, og sletting fjerner raden. Arena-saker har ingen notater. Raden skrives
+av handlerne for `SaksnotatOpprettet`, `SaksnotatEndret` og `SaksnotatSlettet`. Se
+[`notat_i_saken.md`](notat_i_saken.md).
+
+| Kolonne | Type | Constraints | Beskrivelse |
+|---------|------|-------------|-------------|
+| `notat_id` | UUID | PK | Lages av API-et og ligger i eventene. |
+| `sak_id` | UUID | NOT NULL, FK → `sak(sak_id)` ON DELETE CASCADE | Saken notatet gjelder. |
+| `tekst` | TEXT | NOT NULL | Fritekst, maks 1000 tegn. Kan ha personopplysninger og logges ikke. |
+| `skrevet_av_ident` | TEXT | NOT NULL | Nav-ident til forfatteren. Brukes i eierskapssjekken. |
+| `skrevet_av_navn` | TEXT | NOT NULL | Navnet til forfatteren da notatet ble skrevet. |
+| `skrevet_av_rolle` | TEXT | NOT NULL | `SAKSBEHANDLER` eller `BESLUTTER`. Se `AktorRolle`. |
+| `opprettet_at` | TIMESTAMPTZ | NOT NULL | Da notatet ble skrevet. |
+| `endret_at` | TIMESTAMPTZ | NULL | Siste endring, null når notatet ikke er endret. |
+
+Indeks: `idx_saksnotat_sak_id(sak_id, opprettet_at DESC)`.
+
 ### `sluttrapport`
 
 Sluttrapportering for en sak (1:1 fra sak). Selve dokumentene ligger i `vedlegg` og kobles via
@@ -177,6 +198,7 @@ versjon, slik at innstillingen før en retur bevares. Skrives bare av handleren
 | `begrunnelse_arbeidsgiver` | TEXT | NULL, CHECK | Påkrevd ved `INNVILGE_REDUSERT` og `AVSLAA`. |
 | `innstilt_av_ident` | TEXT | NOT NULL | NAV-ident til saksbehandler som sendte til beslutter. |
 | `sendt_tidspunkt` | TIMESTAMPTZ | NOT NULL | Tidspunktet fra eventet. |
+| `kostnadssted` | TEXT | NULL | Enhetsnummeret OeBS belaster ved innvilgelse, valgt av saksbehandler. Null ved avslag og for innstillinger fra før feltet fantes. Se [`kostnadssted_forelopig_vedtak.md`](kostnadssted_forelopig_vedtak.md). |
 
 Indeks: `idx_forelopig_vedtak_sak_id(sak_id)`. Siste versjon er gjeldende innstilling.
 
@@ -302,7 +324,7 @@ Rollen aktøren hadde ved handlingen. Alltid satt.
 
 ### `Vilkar` (`saksvilkar.vilkar_id`)
 
-`OpprettSak` lager én rad per vilkår når en sak med kilde `EKSPERTBISTAND` opprettes. Saker med kilde `ARENA` har ingen vilkårsrader (vilkårene vurderes i Arena). Nye verdier krever at eksisterende `EKSPERTBISTAND`-saker får rader for dem, for eksempel med en migrering.
+`OpprettSak` lager én rad per vilkår når en sak med kilde `EKSPERTBISTAND` opprettes. Saker med kilde `ARENA` har ingen vilkårsrader (vilkårene vurderes i Arena). Nye verdier krever ingen migrering, men eksisterende `EKSPERTBISTAND`-saker får ikke rader for dem. Manglende rader vises som ikke vurdert og kan ikke vurderes (404), så slike saker kan ikke sendes til beslutning. Se `nye_vilkar_og_lasing_ved_beslutning.md`.
 
 | Verdi | Betydning |
 |-------|-----------|
@@ -311,6 +333,9 @@ Rollen aktøren hadde ved handlingen. Alltid satt.
 | `ARBEIDSGIVER_HAR_PROVD_TILRETTELEGGING` | Ordinær tilrettelegging er prøvd før ekspertbistand. |
 | `DELTAKER_HAR_SYKEFRAVAERSHISTORIKK` | Det finnes relevant sykefraværshistorikk. |
 | `EKSPERT_HAR_KOMPETANSE` | Eksperten har nødvendig og relevant kompetanse. |
+| `DELTAKER_DELTAR_IKKE_I_ANDRE_ARBEIDSMARKEDSTILTAK` | Deltakeren deltar ikke i andre arbeidsmarkedstiltak. |
+| `DELTAKER_HAR_IKKE_MOTTATT_EKSPERTBISTAND` | Deltakeren har ikke tidligere fått tilskudd til ekspertbistand for samme problemstilling. |
+| `EKSPERTBISTAND_FOLGER_FORSKRIFTEN` | Innholdet i ekspertbistanden følger §§ 3 og 4 i forskriften. |
 
 ### `ReturArsak` (`sak_retur.aarsaker`)
 
@@ -334,6 +359,8 @@ Default `MOTTATT`.
 soknad 1 ──── 1 sak 1 ──── N saksvilkar
                  │ 1
                  ├──── N sakslogg
+                 │ 1
+                 ├──── N saksnotat
                  │ 1
                  ├──── N sak_retur              (via sak_retur.sak_id)
                  │ 1

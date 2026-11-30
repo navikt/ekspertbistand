@@ -1,7 +1,8 @@
 import { http, bypass, HttpResponse } from "msw";
 import type { ForelopigVedtakInput } from "../hooks/useForelopigVedtak";
-import type { ForelopigVedtakOppsett } from "../hooks/useForelopigVedtakOppsett";
-import type { Kommune } from "../hooks/useKommunefilter";
+import type { ForelopigVedtakOppsett, Kostnadssted } from "../hooks/useForelopigVedtakOppsett";
+import type { Kommune } from "../hooks/useSaksfilter";
+import type { SluttrapportStatusDto, SluttrapportVurderingInput } from "../hooks/useSluttrapport";
 import type { Mottaker } from "../hooks/useVedtaksbrev";
 import type {
   ForelopigUtfall,
@@ -17,8 +18,10 @@ import {
   type SakListeElement,
   type Saksstatus,
   type SoknadStatus,
+  type Virksomhetstype,
   rolleForOppgave,
 } from "../hooks/useSaker";
+import { virksomhetstypeVisning } from "../hooks/useVirksomhetstypefilter";
 import {
   AUTOMATISK_OPPFYLTE_VILKAR,
   VILKAR_TEKSTER,
@@ -26,19 +29,23 @@ import {
   type VilkarsvurderingDTO,
 } from "../hooks/useVilkår";
 import type { SaksloggInnslag, SaksloggResponse } from "../hooks/useSakslogg";
+import type { Saksnotat, SaksnotaterResponse } from "../hooks/useSaksnotater";
 import { mockInnloggetAnsatt } from "../mock/ansatt";
 import { tolkSoknadssum } from "../utils/belop";
 import {
   SAKSBEHANDLING_FORELOPIG_VEDTAK_BREV_URL,
-  SAKSBEHANDLING_KOMMUNEFILTER_URL,
+  SAKSBEHANDLING_SAKSFILTER_URL,
   SAKSBEHANDLING_FORELOPIG_VEDTAK_FORHANDSVISNING_URL,
   SAKSBEHANDLING_FORELOPIG_VEDTAK_OPPSETT_URL,
   SAKSBEHANDLING_REFUSJON_URL,
   SAKSBEHANDLING_REFUSJON_VEDLEGG_URL,
   SAKSBEHANDLING_RETUR_URL,
   SAKSBEHANDLING_SAKER_URL,
+  SAKSBEHANDLING_SAKSNOTATER_URL,
+  SAKSBEHANDLING_SAKSNOTAT_URL,
   SAKSBEHANDLING_SLUTTRAPPORT_FIL_URL,
   SAKSBEHANDLING_SLUTTRAPPORT_URL,
+  SAKSBEHANDLING_SLUTTRAPPORT_VURDERING_URL,
   SAKSBEHANDLING_VEDTAK_URL,
   SESSION_URL,
 } from "../utils/constants";
@@ -111,6 +118,33 @@ const kollega = { ident: "H654321", navn: "Hedda Hansen" };
 const mockBeslutter = { ident: "B123456", navn: "Bea Beslutter" };
 
 const mockRoller = { saksbehandler: true, beslutter: true };
+
+const mockSaksnotater = new Map<string, Saksnotat[]>([
+  [
+    "9c2f7a10-0000-4000-8000-000000002002",
+    [
+      {
+        notatId: "4b1d0c3e-0000-4000-8000-000000000002",
+        tekst:
+          "Ringte arbeidsgiver. De sender oppdatert kostnadsoverslag fra eksperten i løpet av uka.",
+        skrevetAvIdent: mockInnloggetAnsatt.id,
+        skrevetAvNavn: mockInnloggetAnsatt.navn,
+        skrevetAvRolle: "SAKSBEHANDLER",
+        opprettet: "2026-04-03T09:42:00Z",
+        endret: null,
+      },
+      {
+        notatId: "4b1d0c3e-0000-4000-8000-000000000001",
+        tekst: "Sjekk at timeprisen er i tråd med satsen før vedtak.",
+        skrevetAvIdent: mockBeslutter.ident,
+        skrevetAvNavn: mockBeslutter.navn,
+        skrevetAvRolle: "BESLUTTER",
+        opprettet: "2026-04-02T12:15:00Z",
+        endret: null,
+      },
+    ],
+  ],
+]);
 
 type DeltakerAvvisning =
   | "AVVIST_SKJERMING"
@@ -493,6 +527,41 @@ const mockSaker: MockSak[] = [
 
 const MOCK_MAKS_SATSER = [{ gyldigFra: "2026-01-01", belop: 24000 }];
 
+// Samme rekkefølge som `KOSTNADSSTEDER` i backend.
+const MOCK_KOSTNADSSTEDER: Kostnadssted[] = [
+  { enhetsnummer: "0291", navn: "Nav arbeidslivssenter Øst-Viken" },
+  { enhetsnummer: "0391", navn: "Nav arbeidslivssenter Oslo" },
+  { enhetsnummer: "0491", navn: "Nav arbeidslivssenter Innlandet" },
+  { enhetsnummer: "0691", navn: "Nav arbeidslivssenter Vest-Viken" },
+  { enhetsnummer: "0891", navn: "Nav arbeid og helse Vestfold og Telemark" },
+  { enhetsnummer: "1091", navn: "Nav arbeidslivssenter Agder" },
+  { enhetsnummer: "1191", navn: "Nav arbeidslivssenter Rogaland" },
+  { enhetsnummer: "1291", navn: "Nav arbeidslivssenter Vestland" },
+  { enhetsnummer: "1591", navn: "Nav arbeidslivssenter Møre og Romsdal" },
+  { enhetsnummer: "1891", navn: "Nav arbeidslivssenter Nordland" },
+  { enhetsnummer: "1991", navn: "Nav arbeidslivssenter Troms og Finnmark" },
+  { enhetsnummer: "5772", navn: "Nav arbeidslivssenter Trøndelag" },
+];
+
+const finnKostnadssted = (enhetsnummer: unknown) =>
+  MOCK_KOSTNADSSTEDER.find((k) => k.enhetsnummer === enhetsnummer);
+
+const mockKostnadssted = (enhetsnummer: string) => ({
+  kostnadssted: enhetsnummer,
+  kostnadsstedNavn: finnKostnadssted(enhetsnummer)?.navn ?? null,
+});
+
+const UTEN_KOSTNADSSTED = { kostnadssted: null, kostnadsstedNavn: null };
+
+// Backend slår opp enheten uten adressebeskyttelse for 2103. Mockens 4710 står ikke på lista, så den låner 1291.
+const MOCK_FORSLAG: Record<string, string> = { "2103": "0391", "4710": "1291" };
+
+const foreslattKostnadssted = (behandlendeEnhet: string | null) => {
+  if (!behandlendeEnhet) return null;
+  const forslag = MOCK_FORSLAG[behandlendeEnhet] ?? behandlendeEnhet;
+  return finnKostnadssted(forslag) ? forslag : null;
+};
+
 // Ordrett som `forelopig_vedtak.json` i backend.
 const mockOppsett: ForelopigVedtakOppsett = {
   standardtekster: {
@@ -502,6 +571,7 @@ const mockOppsett: ForelopigVedtakOppsett = {
     },
   },
   maksSatser: MOCK_MAKS_SATSER,
+  kostnadssteder: MOCK_KOSTNADSSTEDER,
 };
 
 const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
@@ -517,6 +587,7 @@ const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
         "Dere søkte om 22 000 kr, Nav har innvilget 17 000 kr i tilskudd til ekspertbistand.",
       begrunnelseArbeidsgiver:
         "Dere søkte om 22 000 kr, Nav har innvilget 17 000 kr i tilskudd til ekspertbistand.",
+      ...mockKostnadssted("1091"),
       innstiltAvIdent: mockInnloggetAnsatt.id,
       sendtTidspunkt: "2026-10-31T09:30:00Z",
     },
@@ -531,6 +602,7 @@ const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
       tiltaksperiodeTil: "2026-12-15",
       begrunnelseDeltaker: "Arbeidsgiveren din har fått tilskudd til ekspertbistand.",
       begrunnelseArbeidsgiver: null,
+      ...mockKostnadssted("0491"),
       innstiltAvIdent: kollega.ident,
       sendtTidspunkt: "2026-10-30T12:00:00Z",
     },
@@ -545,6 +617,7 @@ const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
       tiltaksperiodeTil: null,
       begrunnelseDeltaker: "Søknaden oppfyller ikke vilkårene for tilskudd.",
       begrunnelseArbeidsgiver: "Søknaden oppfyller ikke vilkårene for tilskudd.",
+      ...UTEN_KOSTNADSSTED,
       innstiltAvIdent: kollega.ident,
       sendtTidspunkt: "2026-10-29T08:00:00Z",
     },
@@ -559,6 +632,7 @@ const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
       tiltaksperiodeTil: "2026-12-20",
       begrunnelseDeltaker: "Arbeidsgiveren din har fått tilskudd til ekspertbistand.",
       begrunnelseArbeidsgiver: null,
+      ...mockKostnadssted("1091"),
       innstiltAvIdent: kollega.ident,
       sendtTidspunkt: "2026-10-28T14:00:00Z",
     },
@@ -573,6 +647,7 @@ const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
       tiltaksperiodeTil: "2026-12-31",
       begrunnelseDeltaker: "Arbeidsgiveren din har fått tilskudd til ekspertbistand.",
       begrunnelseArbeidsgiver: null,
+      ...mockKostnadssted("1191"),
       innstiltAvIdent: "O111222",
       sendtTidspunkt: "2026-09-18T10:00:00Z",
     },
@@ -587,6 +662,7 @@ const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
       tiltaksperiodeTil: null,
       begrunnelseDeltaker: "Søknaden oppfyller ikke vilkårene for tilskudd.",
       begrunnelseArbeidsgiver: "Søknaden oppfyller ikke vilkårene for tilskudd.",
+      ...UTEN_KOSTNADSSTED,
       innstiltAvIdent: kollega.ident,
       sendtTidspunkt: "2026-09-14T09:00:00Z",
     },
@@ -601,6 +677,7 @@ const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
       tiltaksperiodeTil: "2026-12-15",
       begrunnelseDeltaker: "Arbeidsgiveren din har fått tilskudd til ekspertbistand.",
       begrunnelseArbeidsgiver: null,
+      ...mockKostnadssted("1091"),
       innstiltAvIdent: mockInnloggetAnsatt.id,
       sendtTidspunkt: "2026-10-27T11:00:00Z",
     },
@@ -616,6 +693,7 @@ const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
       begrunnelseDeltaker: "Arbeidsgiveren din har fått tilskudd til ekspertbistand.",
       begrunnelseArbeidsgiver:
         "Dere søkte om 20 000 kr, Nav har innvilget 15 000 kr i tilskudd til ekspertbistand.",
+      ...mockKostnadssted("0491"),
       innstiltAvIdent: mockInnloggetAnsatt.id,
       sendtTidspunkt: "2026-10-26T13:00:00Z",
     },
@@ -710,10 +788,16 @@ const mockRefusjon = {
     },
   ],
 };
-const mockSluttrapport = {
+const mockSluttrapport: SluttrapportStatusDto = {
+  sluttrapportId: "2f7a10-0000-4000-8000-000000000001",
   filnavn: "sluttrapport-ekspertbistand.pdf",
   opprettet: "2026-10-30T12:30:00Z",
   storrelse: mockPdfBytes.length,
+  status: "MOTTATT",
+  vurdertAvIdent: null,
+  vurdertAvNavn: null,
+  vurdertTidspunkt: null,
+  begrunnelse: null,
 };
 
 // Speiler oppgavetype i backend.
@@ -778,6 +862,8 @@ const mockKommune = (index: number, kommunenummer: string | null | undefined, ar
   return agderKommuner[index % agderKommuner.length];
 };
 
+const mockVirksomhetstyper: Virksomhetstype[] = ["PRIVAT", "KOMMUNAL", "STATLIG", "UKJENT"];
+
 const tilListeElement = (
   {
     soknad,
@@ -810,6 +896,10 @@ const tilListeElement = (
     mottatt: innsendingsoppgave?.mottatt ?? soknad.innsendtTidspunkt,
     kommunenummer,
     kommunenavn: kommunenummer ? (mockKommunenavn[kommunenummer] ?? null) : null,
+    virksomhetstype:
+      sak.kildeTilBehandling === "ARENA"
+        ? "UKJENT"
+        : mockVirksomhetstyper[index % mockVirksomhetstyper.length],
     kanTildeleMeg: sak.saksbehandlerIdent === null && kanTildeles({ ...sak, oppgavetype: type }),
     oppgavetype: type,
     harOppgaveForMeg: harOppgaveForMeg(type),
@@ -852,6 +942,7 @@ const utenDeltaker = (sak: MockListeElement): SakListeElement =>
         kanTildeleMegSomBeslutter: false,
         kommunenummer: null,
         kommunenavn: null,
+        virksomhetstype: null,
         soknad: { ...sak.soknad, virksomhet: null, ansattNavn: null },
       }
     : sak;
@@ -877,7 +968,11 @@ const deltakerAvvist = (sak: SakListeElement): Response | null => {
 
 const mineEnheter = new Set(mockInnloggetAnsatt.enheter.map((e) => e.nummer));
 
-let kommunefilter: { enhet: string; kommuner: string[] } | null = null;
+let saksfilter: { enhet: string; kommuner: string[]; virksomhetstyper: Virksomhetstype[] } | null =
+  null;
+
+// I enum-rekkefølgen backend lagrer i.
+const virksomhetstyper = Object.keys(virksomhetstypeVisning) as Virksomhetstype[];
 
 const tilKommune = (nummer: string): Kommune => ({ nummer, navn: mockKommunenavn[nummer] ?? null });
 
@@ -902,7 +997,9 @@ const lagSakDetaljer = ({ soknad: element, ...sak }: MockListeElement): SakDetal
   forelopigVedtak: forelopigVedtakStore.get(sak.sakId) ?? null,
   sisteRetur: returStore.get(sak.sakId) ?? null,
   vedtak: vedtakStore.get(sak.sakId) ?? null,
+  foreslattKostnadssted: foreslattKostnadssted(sak.behandlendeEnhet),
   innsendinger: mockInnsendinger(sak.sakId),
+  harSluttrapport: harMockInnsending(sak.sakId, "SLUTTRAPPORT"),
   soknad: {
     soknadId: element.soknadId,
     status: element.status,
@@ -1014,6 +1111,43 @@ async function mockVedtaksbrev() {
 }
 
 // Speiler backend: 404 når saken ikke finnes, 403 når saksbehandler mangler tilgang til enheten.
+function saksnotatSkrivefeil(sak: MockListeElement): Response | null {
+  if (sak.kildeTilBehandling !== "ARENA") return null;
+  return HttpResponse.json(
+    { kode: "SAK_UGYLDIG_KILDE", message: "Arena-saker har ikke notater." },
+    { status: 409 }
+  );
+}
+
+function saksnotatTekstfeil(tekst: string): Response | null {
+  if (tekst.length > 0 && tekst.length <= 1000 && !/[<>]/.test(tekst)) return null;
+  return HttpResponse.json({ kode: "UGYLDIG_INPUT", message: "Ugyldig notat." }, { status: 400 });
+}
+
+function finnEgetSaksnotat(sakId: string, notatId: string): Saksnotat | Response {
+  const notat = mockSaksnotater.get(sakId)?.find((n) => n.notatId === notatId);
+  if (!notat) return HttpResponse.json({ message: "Fant ikke notat." }, { status: 404 });
+  if (notat.skrevetAvIdent !== mockInnloggetAnsatt.id) {
+    return HttpResponse.json(
+      { kode: "IKKE_EGET_NOTAT", message: "Du kan bare endre eller slette egne notater" },
+      { status: 403 }
+    );
+  }
+  return notat;
+}
+
+function loggSaksnotat(tekst: string) {
+  mockSakslogg.unshift(
+    innslag(
+      `notat-${Date.now()}`,
+      new Date().toISOString(),
+      "SAKSBEHANDLER",
+      mockInnloggetAnsatt.navn,
+      tekst
+    )
+  );
+}
+
 function finnSakMedTilgang(sakId: string): MockListeElement | Response {
   const sak = alleSaker().find((s) => s.sakId === sakId);
   if (!sak) {
@@ -1096,16 +1230,24 @@ export const handlers = [
     })
   ),
   http.get("/api/saksbehandling/v1/meg", () => HttpResponse.json(mockInnloggetAnsatt)),
-  http.get(SAKSBEHANDLING_KOMMUNEFILTER_URL, () =>
+  http.get(SAKSBEHANDLING_SAKSFILTER_URL, () =>
     HttpResponse.json(
-      kommunefilter
-        ? { enhet: kommunefilter.enhet, kommuner: kommunefilter.kommuner.map(tilKommune) }
-        : { enhet: null, kommuner: [] }
+      saksfilter
+        ? {
+            enhet: saksfilter.enhet,
+            kommuner: saksfilter.kommuner.map(tilKommune),
+            virksomhetstyper: saksfilter.virksomhetstyper,
+          }
+        : { enhet: null, kommuner: [], virksomhetstyper: [] }
     )
   ),
-  // Speiler `valider()` i KommunefilterApi.kt.
-  http.put(SAKSBEHANDLING_KOMMUNEFILTER_URL, async ({ request }) => {
-    const body = (await request.json()) as { enhet: string; kommuner: string[] };
+  // Speiler `valider()` og deserialiseringen i SaksfilterApi.kt.
+  http.put(SAKSBEHANDLING_SAKSFILTER_URL, async ({ request }) => {
+    const body = (await request.json()) as {
+      enhet: string;
+      kommuner: string[];
+      virksomhetstyper?: string[];
+    };
     const ugyldig = (felt: string, aarsak: string) =>
       HttpResponse.json(
         { kode: "UGYLDIG_INPUT", message: `Ugyldig verdi i felt '${felt}': ${aarsak}`, felt },
@@ -1114,7 +1256,18 @@ export const handlers = [
     if (!mineEnheter.has(body.enhet)) return ugyldig("enhet", "ikke en av enhetene dine");
     const feil = body.kommuner.findIndex((k) => !/^\d{4}$/.test(k));
     if (feil >= 0) return ugyldig(`kommuner[${feil}]`, "må være fire sifre");
-    kommunefilter = { enhet: body.enhet, kommuner: [...new Set(body.kommuner)].sort() };
+    if (
+      !body.virksomhetstyper ||
+      body.virksomhetstyper.some((v) => !virksomhetstyper.includes(v as Virksomhetstype))
+    ) {
+      return HttpResponse.json({ message: "Ugyldig forespørsel" }, { status: 400 });
+    }
+    const valgte = new Set(body.virksomhetstyper);
+    saksfilter = {
+      enhet: body.enhet,
+      kommuner: [...new Set(body.kommuner)].sort(),
+      virksomhetstyper: virksomhetstyper.filter((v) => valgte.has(v)),
+    };
     return new HttpResponse(null, { status: 204 });
   }),
   http.get(SAKSBEHANDLING_SAKER_URL, () =>
@@ -1173,6 +1326,74 @@ export const handlers = [
     }
     return HttpResponse.json(mockSluttrapport);
   }),
+  http.post<{ sakId: string; sluttrapportId: string }, Partial<SluttrapportVurderingInput>>(
+    SAKSBEHANDLING_SLUTTRAPPORT_VURDERING_URL(":sakId", ":sluttrapportId"),
+    async ({ params, request }) => {
+      const sak = finnSakMedTilgang(String(params.sakId));
+      if (sak instanceof Response) return sak;
+      if (!harMockInnsending(sak.sakId, "SLUTTRAPPORT")) {
+        return HttpResponse.json({ message: "Fant ikke sluttrapporten." }, { status: 404 });
+      }
+      if (sak.saksbehandlerIdent !== mockInnloggetAnsatt.id) {
+        return HttpResponse.json(
+          { kode: "IKKE_TILDELT_SAK", begrunnelse: "Du er ikke tildelt saken." },
+          { status: 403 }
+        );
+      }
+      if (String(params.sluttrapportId) !== mockSluttrapport.sluttrapportId) {
+        return HttpResponse.json({ message: "Fant ikke sluttrapporten." }, { status: 404 });
+      }
+
+      const body = await request.json().catch(() => null);
+      const utfall = body?.utfall;
+      const begrunnelse =
+        typeof body?.begrunnelse === "string" ? body.begrunnelse.trim() : undefined;
+      if (
+        !body ||
+        (utfall !== "BEKREFTET" && utfall !== "NY_INNSENDING_KREVES") ||
+        (utfall === "NY_INNSENDING_KREVES" && (!begrunnelse || begrunnelse.length > 4000)) ||
+        (utfall === "BEKREFTET" && body.begrunnelse !== undefined)
+      ) {
+        return HttpResponse.json(
+          { message: "Ugyldig vurdering av sluttrapporten." },
+          { status: 400 }
+        );
+      }
+      if (sak.kildeTilBehandling === "ARENA") {
+        return HttpResponse.json(
+          { kode: "SAK_UGYLDIG_KILDE", message: "Saken behandles i Arena." },
+          { status: 409 }
+        );
+      }
+      if (mockSluttrapport.status !== "MOTTATT") {
+        return HttpResponse.json(
+          {
+            kode: "SLUTTRAPPORT_ALLEREDE_VURDERT",
+            message: "Sluttrapporten er allerede vurdert.",
+          },
+          { status: 409 }
+        );
+      }
+
+      const vurdertTidspunkt = new Date().toISOString();
+      mockSluttrapport.status = utfall;
+      mockSluttrapport.vurdertAvIdent = mockInnloggetAnsatt.id;
+      mockSluttrapport.vurdertAvNavn = mockInnloggetAnsatt.navn;
+      mockSluttrapport.vurdertTidspunkt = vurdertTidspunkt;
+      mockSluttrapport.begrunnelse =
+        utfall === "NY_INNSENDING_KREVES" ? (begrunnelse ?? null) : null;
+      mockSakslogg.unshift(
+        innslag(
+          `sluttrapport-${Date.now()}`,
+          vurdertTidspunkt,
+          "SAKSBEHANDLER",
+          mockInnloggetAnsatt.navn,
+          utfall === "BEKREFTET" ? "Sluttrapport bekreftet" : "Ny innsending av sluttrapport kreves"
+        )
+      );
+      return new HttpResponse(null, { status: 202 });
+    }
+  ),
   http.get(SAKSBEHANDLING_SLUTTRAPPORT_FIL_URL(":sakId"), ({ params }) => {
     const sak = finnSakMedTilgang(String(params.sakId));
     if (sak instanceof Response) return sak;
@@ -1196,6 +1417,75 @@ export const handlers = [
   http.get("/api/saksbehandling/v1/saker/:sakId/logg", () =>
     HttpResponse.json<SaksloggResponse>({ innslag: mockSakslogg })
   ),
+  http.get(SAKSBEHANDLING_SAKSNOTATER_URL(":sakId"), ({ params }) => {
+    const sak = finnSakMedTilgang(String(params.sakId));
+    if (sak instanceof Response) return sak;
+    if (sak.kildeTilBehandling === "ARENA") {
+      return HttpResponse.json<SaksnotaterResponse>({ notater: [] });
+    }
+    return HttpResponse.json<SaksnotaterResponse>({
+      notater: mockSaksnotater.get(sak.sakId) ?? [],
+    });
+  }),
+  http.post<{ sakId: string }, { tekst?: string }>(
+    SAKSBEHANDLING_SAKSNOTATER_URL(":sakId"),
+    async ({ params, request }) => {
+      const sak = finnSakMedTilgang(String(params.sakId));
+      if (sak instanceof Response) return sak;
+      const feil = saksnotatSkrivefeil(sak);
+      if (feil) return feil;
+      const tekst = (await request.json()).tekst?.trim() ?? "";
+      const tekstfeil = saksnotatTekstfeil(tekst);
+      if (tekstfeil) return tekstfeil;
+
+      const notat: Saksnotat = {
+        notatId: crypto.randomUUID(),
+        tekst,
+        skrevetAvIdent: mockInnloggetAnsatt.id,
+        skrevetAvNavn: mockInnloggetAnsatt.navn,
+        skrevetAvRolle: "SAKSBEHANDLER",
+        opprettet: new Date().toISOString(),
+        endret: null,
+      };
+      mockSaksnotater.set(sak.sakId, [notat, ...(mockSaksnotater.get(sak.sakId) ?? [])]);
+      loggSaksnotat("Notat opprettet");
+      return HttpResponse.json({ notatId: notat.notatId }, { status: 202 });
+    }
+  ),
+  http.put<{ sakId: string; notatId: string }, { tekst?: string }>(
+    SAKSBEHANDLING_SAKSNOTAT_URL(":sakId", ":notatId"),
+    async ({ params, request }) => {
+      const sak = finnSakMedTilgang(String(params.sakId));
+      if (sak instanceof Response) return sak;
+      const feil = saksnotatSkrivefeil(sak);
+      if (feil) return feil;
+      const notat = finnEgetSaksnotat(sak.sakId, String(params.notatId));
+      if (notat instanceof Response) return notat;
+      const tekst = (await request.json()).tekst?.trim() ?? "";
+      const tekstfeil = saksnotatTekstfeil(tekst);
+      if (tekstfeil) return tekstfeil;
+
+      notat.tekst = tekst;
+      notat.endret = new Date().toISOString();
+      loggSaksnotat("Notat endret");
+      return new HttpResponse(null, { status: 202 });
+    }
+  ),
+  http.delete(SAKSBEHANDLING_SAKSNOTAT_URL(":sakId", ":notatId"), ({ params }) => {
+    const sak = finnSakMedTilgang(String(params.sakId));
+    if (sak instanceof Response) return sak;
+    const feil = saksnotatSkrivefeil(sak);
+    if (feil) return feil;
+    const notat = finnEgetSaksnotat(sak.sakId, String(params.notatId));
+    if (notat instanceof Response) return notat;
+
+    mockSaksnotater.set(
+      sak.sakId,
+      (mockSaksnotater.get(sak.sakId) ?? []).filter((n) => n.notatId !== notat.notatId)
+    );
+    loggSaksnotat("Notat slettet");
+    return new HttpResponse(null, { status: 202 });
+  }),
   http.patch<
     { sakId: string },
     { vilkar?: string; godkjent?: boolean | null; notat?: string | null }
@@ -1311,13 +1601,20 @@ export const handlers = [
       const til = body.tiltaksperiodeTil ?? null;
       const sats = fra ? gjeldendeMaksSats(MOCK_MAKS_SATSER, fra) : undefined;
       if (utfall === "AVSLAA") {
-        if (fra || til || body.innvilgetBelop != null || !body.begrunnelseArbeidsgiver?.trim()) {
+        if (
+          fra ||
+          til ||
+          body.innvilgetBelop != null ||
+          !body.begrunnelseArbeidsgiver?.trim() ||
+          body.kostnadssted != null
+        ) {
           return ugyldig();
         }
       } else {
         if (!fra || !til || fra > til || fra.slice(0, 4) !== til.slice(0, 4) || !sats) {
           return ugyldig();
         }
+        if (!finnKostnadssted(body.kostnadssted)) return ugyldig();
         const belop = body.innvilgetBelop;
         if (utfall === "INNVILGE" && (belop != null || body.begrunnelseArbeidsgiver != null)) {
           return ugyldig();
@@ -1376,6 +1673,7 @@ export const handlers = [
         tiltaksperiodeTil: til,
         begrunnelseDeltaker: body.begrunnelseDeltaker.trim(),
         begrunnelseArbeidsgiver: body.begrunnelseArbeidsgiver?.trim() ?? null,
+        ...(body.kostnadssted ? mockKostnadssted(body.kostnadssted) : UTEN_KOSTNADSSTED),
         innstiltAvIdent: mockInnloggetAnsatt.id,
         sendtTidspunkt: new Date().toISOString(),
       });

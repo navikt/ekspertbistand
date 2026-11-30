@@ -15,7 +15,7 @@
 
         <kotlin.version>2.4.21</kotlin.version>
         <kotlinx.coroutines.version>1.11.0</kotlinx.coroutines.version>
-        <ktor.version>3.6.1</ktor.version>
+        <ktor.version>3.6.2</ktor.version>
         <java.version>21</java.version>
         <graphql-kotlin.version>8.9.1</graphql-kotlin.version>
         <exposed.version>1.6.1</exposed.version>
@@ -154,7 +154,7 @@
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
-            <version>1.6.7</version>
+            <version>1.6.8</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -176,7 +176,7 @@
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-prometheus</artifactId>
-            <version>1.17.2</version>
+            <version>1.18.0</version>
         </dependency>
 
         <dependency>
@@ -199,7 +199,7 @@
             <!-- brukes av flyway -->
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>42.7.14</version>
+            <version>42.7.15</version>
         </dependency>
         <dependency>
             <groupId>org.jetbrains.exposed</groupId>
@@ -246,7 +246,7 @@
         <dependency>
             <groupId>com.google.cloud</groupId>
             <artifactId>google-cloud-bigquery</artifactId>
-            <version>2.76.0</version>
+            <version>2.77.0</version>
         </dependency>
 
         <dependency>

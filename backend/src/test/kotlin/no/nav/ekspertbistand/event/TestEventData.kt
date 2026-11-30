@@ -71,6 +71,31 @@ object TestEventData {
     }
 
     @OptIn(ExperimentalTime::class)
+    val sluttrapportBekreftet by lazy {
+        EventData.SluttrapportBekreftet(
+            sluttrapportId = sluttrapportMottatt.sluttrapportId,
+            sakId = sluttrapportMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            vurdertAvIdent = "Z123456",
+            vurdertAvNavn = "Sara Saksbehandler",
+            tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val sluttrapportNyInnsendingKrevd by lazy {
+        EventData.SluttrapportNyInnsendingKrevd(
+            sluttrapportId = sluttrapportMottatt.sluttrapportId,
+            sakId = sluttrapportMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            vurdertAvIdent = "Z123456",
+            vurdertAvNavn = "Sara Saksbehandler",
+            begrunnelse = "Vedlegget mangler signatur",
+            tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
     val oebsKvittering by lazy {
         OebsKvitteringDomain(
             kafkaTopic = "team-mulighetsrommet.tiltaksokonomi.bestilling-status-v1",
@@ -146,6 +171,45 @@ object TestEventData {
     }
 
     @OptIn(ExperimentalTime::class)
+    val saksnotatOpprettet by lazy {
+        EventData.SaksnotatOpprettet(
+            notatId = UUID.randomUUID().toString(),
+            sakId = UUID.randomUUID().toString(),
+            soknadId = sampleSoknad.id!!,
+            tekst = "Ringte arbeidsgiver, venter på svar.",
+            skrevetAvRolle = AktorRolle.SAKSBEHANDLER,
+            skrevetAvIdent = "Z123456",
+            skrevetAvNavn = "Sara Saksbehandler",
+            tidspunkt = Instant.parse("2026-04-02T09:15:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val saksnotatEndret by lazy {
+        EventData.SaksnotatEndret(
+            notatId = UUID.randomUUID().toString(),
+            sakId = UUID.randomUUID().toString(),
+            soknadId = sampleSoknad.id!!,
+            tekst = "Arbeidsgiver har svart.",
+            endretAvRolle = AktorRolle.SAKSBEHANDLER,
+            endretAvIdent = "Z123456",
+            tidspunkt = Instant.parse("2026-04-02T09:20:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val saksnotatSlettet by lazy {
+        EventData.SaksnotatSlettet(
+            notatId = UUID.randomUUID().toString(),
+            sakId = UUID.randomUUID().toString(),
+            soknadId = sampleSoknad.id!!,
+            slettetAvRolle = AktorRolle.BESLUTTER,
+            slettetAvIdent = "Z654321",
+            tidspunkt = Instant.parse("2026-04-02T09:25:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
     val vilkarsvurderingOppdatert by lazy {
         EventData.VilkarsvurderingOppdatert(
             sakId = UUID.randomUUID().toString(),
@@ -174,6 +238,7 @@ object TestEventData {
             begrunnelseArbeidsgiver = null,
             innstiltAvIdent = "Z123456",
             tidspunkt = Instant.parse("2026-04-03T09:00:00Z"),
+            kostnadssted = "0391",
         )
     }
 
@@ -414,6 +479,7 @@ object TestEventData {
             begrunnelseArbeidsgiver = "Begrunnelse til arbeidsgiver".takeIf { utfall != VedtakDomain.Utfall.INNVILGE },
             innstiltAvIdent = "Z123456",
             sendtTidspunkt = Instant.parse("2026-04-03T09:00:00Z"),
+            kostnadssted = "0391".takeIf { innvilget },
         )
     }
 
@@ -633,8 +699,13 @@ object TestEventData {
         sakOppdatert,
         refusjonskravMottatt,
         sluttrapportMottatt,
+        sluttrapportBekreftet,
+        sluttrapportNyInnsendingKrevd,
         sakTildeltSaksbehandler,
         sakFrigjort,
+        saksnotatOpprettet,
+        saksnotatEndret,
+        saksnotatSlettet,
         sakTildeltBeslutter,
         vilkarsvurderingOppdatert,
         forelopigVedtakSendtTilBeslutter,

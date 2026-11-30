@@ -55,6 +55,7 @@ object SakTable : Table("sak") {
     val kildeTilBehandling = text("kilde_til_behandling")
     val behandlendeEnhet = text("behandlende_enhet").nullable()
     val kommunenummer = text("kommunenummer").nullable()
+    val sektorkode = text("sektorkode").nullable()
     val adressebeskyttelse = text("adressebeskyttelse").nullable()
     val skjermet = bool("skjermet").default(false)
     val saksbehandlerIdent = text("saksbehandler_ident").nullable()
@@ -243,6 +244,7 @@ object ForelopigVedtakTable : Table("forelopig_vedtak") {
     val begrunnelseArbeidsgiver = text("begrunnelse_arbeidsgiver").nullable()
     val innstiltAvIdent = text("innstilt_av_ident")
     val sendtTidspunkt = timestamp("sendt_tidspunkt")
+    val kostnadssted = text("kostnadssted").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }
@@ -285,6 +287,7 @@ fun lagreForelopigVedtak(data: EventData.ForelopigVedtakSendtTilBeslutter, event
         it[begrunnelseArbeidsgiver] = data.begrunnelseArbeidsgiver
         it[innstiltAvIdent] = data.innstiltAvIdent
         it[sendtTidspunkt] = data.tidspunkt
+        it[kostnadssted] = data.kostnadssted
     }
     return true
 }
@@ -317,6 +320,8 @@ private fun ResultRow.tilForelopigVedtakDTO() = ForelopigVedtakDTO(
     begrunnelseArbeidsgiver = this[ForelopigVedtakTable.begrunnelseArbeidsgiver],
     innstiltAvIdent = this[ForelopigVedtakTable.innstiltAvIdent],
     sendtTidspunkt = this[ForelopigVedtakTable.sendtTidspunkt],
+    kostnadssted = this[ForelopigVedtakTable.kostnadssted],
+    kostnadsstedNavn = this[ForelopigVedtakTable.kostnadssted]?.let(::finnKostnadssted)?.navn,
 )
 
 /** Det listen og habilitetssjekken trenger fra siste foreløpige vedtak. */
@@ -365,6 +370,9 @@ data class ForelopigVedtakDTO(
     val begrunnelseArbeidsgiver: String?,
     val innstiltAvIdent: String,
     val sendtTidspunkt: Instant,
+    val kostnadssted: String?,
+    /** Navnet fra [KOSTNADSSTEDER], så beslutter ikke trenger oppsettet. Null når enheten ikke står på lista. */
+    val kostnadsstedNavn: String?,
 )
 
 /** Lagres i `sak_retur.aarsaker` med [name]. Speiles av CHECK-en i V24. */
@@ -596,15 +604,27 @@ fun hentMottatteInnsendinger(sakIder: Collection<UUID>): Map<UUID, MottatteInnse
         .select(RefusjonskravTable.sakId, RefusjonskravTable.opprettet)
         .where { (RefusjonskravTable.sakId inList sakIder) and (RefusjonskravTable.status eq INNSENDING_MOTTATT) }
         .associate { it[RefusjonskravTable.sakId] to it[RefusjonskravTable.opprettet] }
+    // Bare nyeste sluttrapport per sak teller. En eldre rad som ble erstattet før vurdering, står igjen som MOTTATT.
     val sluttrapport = SluttrapportTable
-        .select(SluttrapportTable.sakId, SluttrapportTable.opprettet)
-        .where { (SluttrapportTable.sakId inList sakIder) and (SluttrapportTable.status eq INNSENDING_MOTTATT) }
-        .groupBy({ it[SluttrapportTable.sakId] }, { it[SluttrapportTable.opprettet] })
-        .mapValues { (_, opprettet) -> opprettet.max() }
+        .select(SluttrapportTable.sakId, SluttrapportTable.status, SluttrapportTable.opprettet)
+        .where { SluttrapportTable.sakId inList sakIder }
+        .orderBy(SluttrapportTable.opprettet to SortOrder.DESC, SluttrapportTable.id to SortOrder.DESC)
+        .groupBy { it[SluttrapportTable.sakId] }
+        .mapValues { (_, rader) -> rader.first() }
+        .filterValues { it[SluttrapportTable.status] == INNSENDING_MOTTATT }
+        .mapValues { (_, rad) -> rad[SluttrapportTable.opprettet] }
     return (refusjonskrav.keys + sluttrapport.keys).associateWith {
         MottatteInnsendinger(refusjonskrav = refusjonskrav[it], sluttrapport = sluttrapport[it])
     }
 }
+
+/** Om saken har minst én sluttrapport, uansett status. Må kalles i en pågående transaksjon. */
+fun harSluttrapport(sakId: UUID): Boolean =
+    SluttrapportTable
+        .select(SluttrapportTable.id)
+        .where { SluttrapportTable.sakId eq sakId }
+        .limit(1)
+        .any()
 
 /** Status på refusjonskrav og sluttrapport som venter på saksbehandler. */
 private const val INNSENDING_MOTTATT = "MOTTATT"
@@ -699,7 +719,10 @@ fun vilkarFinnes(sakId: UUID, vilkar: Vilkar): Boolean =
         .where { (SaksvilkarTable.sakId eq sakId) and (SaksvilkarTable.vilkarId eq vilkar.name) }
         .empty()
 
-/** Lagres i `saksvilkar.vilkar_id` med [name]. Nye verdier krever re-kjøring av SakProjection for eksisterende saker. */
+/**
+ * Lagres i `saksvilkar.vilkar_id` med [name]. Rekkefølgen er visningsrekkefølgen. Eksisterende saker får ikke rader
+ * for nye verdier. Se `specifications/nye_vilkar_og_lasing_ved_beslutning.md`.
+ */
 @Serializable
 enum class Vilkar {
     DELTAKER_HAR_ARBEIDSFORHOLD,
@@ -707,6 +730,9 @@ enum class Vilkar {
     ARBEIDSGIVER_HAR_PROVD_TILRETTELEGGING,
     DELTAKER_HAR_SYKEFRAVAERSHISTORIKK,
     EKSPERT_HAR_KOMPETANSE,
+    DELTAKER_DELTAR_IKKE_I_ANDRE_ARBEIDSMARKEDSTILTAK,
+    DELTAKER_HAR_IKKE_MOTTATT_EKSPERTBISTAND,
+    EKSPERTBISTAND_FOLGER_FORSKRIFTEN,
 }
 
 /**
@@ -739,6 +765,26 @@ object SaksloggTable : Table("sakslogg") {
     val utfortAt = timestamp("utfort_at").defaultExpression(CurrentTimestamp)
 
     override val primaryKey = PrimaryKey(saksloggId)
+}
+
+/**
+ * Interne arbeidsnotater på en sak. Skrives bare av handlerne for `SaksnotatOpprettet`,
+ * `SaksnotatEndret` og `SaksnotatSlettet`. Se `specifications/notat_i_saken.md`.
+ *
+ * Speiler `saksnotat` fra V43.
+ */
+@OptIn(ExperimentalTime::class)
+object SaksnotatTable : Table("saksnotat") {
+    val notatId = javaUUID("notat_id")
+    val sakId = javaUUID("sak_id")
+    val tekst = text("tekst")
+    val skrevetAvIdent = text("skrevet_av_ident")
+    val skrevetAvNavn = text("skrevet_av_navn")
+    val skrevetAvRolle = text("skrevet_av_rolle")
+    val opprettetAt = timestamp("opprettet_at")
+    val endretAt = timestamp("endret_at").nullable()
+
+    override val primaryKey = PrimaryKey(notatId)
 }
 
 enum class Saksstatus {

@@ -3,7 +3,7 @@ import { envSwitch } from "./env";
 export const OVERSIKT_PATH = "/oversikt";
 export const SAK_PATH = "/oversikt/:sakId";
 export const SAKSBEHANDLING_SAKER_URL = "/api/saksbehandling/v1/saker";
-export const SAKSBEHANDLING_KOMMUNEFILTER_URL = "/api/saksbehandling/v1/meg/kommunefilter";
+export const SAKSBEHANDLING_SAKSFILTER_URL = "/api/saksbehandling/v1/meg/saksfilter";
 export const SAKSBEHANDLING_SAK_URL = (sakId: string) => `/api/saksbehandling/v1/saker/${sakId}`;
 export const SAKSBEHANDLING_VILKARSVURDERING_URL = (sakId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/vilkarsvurdering`;
@@ -27,12 +27,18 @@ export const SAKSBEHANDLING_REFUSJON_VEDLEGG_URL = (sakId: string, vedleggId: st
   `/api/saksbehandling/v1/saker/${sakId}/refusjon/vedlegg/${vedleggId}`;
 export const SAKSBEHANDLING_SLUTTRAPPORT_URL = (sakId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/sluttrapport`;
+export const SAKSBEHANDLING_SLUTTRAPPORT_VURDERING_URL = (sakId: string, sluttrapportId: string) =>
+  `/api/saksbehandling/v1/saker/${sakId}/sluttrapport/${sluttrapportId}/vurdering`;
 export const SAKSBEHANDLING_SLUTTRAPPORT_FIL_URL = (sakId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/sluttrapport/fil`;
 export const SAKSBEHANDLING_FORELOPIG_VEDTAK_OPPSETT_URL =
   "/api/saksbehandling/v1/forelopig-vedtak/oppsett";
 export const SAKSBEHANDLING_SAKSLOGG_URL = (sakId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/logg`;
+export const SAKSBEHANDLING_SAKSNOTATER_URL = (sakId: string) =>
+  `/api/saksbehandling/v1/saker/${sakId}/notater`;
+export const SAKSBEHANDLING_SAKSNOTAT_URL = (sakId: string, notatId: string) =>
+  `/api/saksbehandling/v1/saker/${sakId}/notater/${notatId}`;
 export const SAKSBEHANDLING_KONTONUMMER_URL = (orgnr: string) =>
   `/api/saksbehandling/v1/virksomhet/${orgnr}/kontonummer`;
 export const SESSION_URL = "/oauth2/session";

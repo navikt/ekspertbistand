@@ -23,8 +23,12 @@ import no.nav.ekspertbistand.infrastruktur.*
 import no.nav.ekspertbistand.mocks.mockEntraProxyFull
 import no.nav.ekspertbistand.soknad.SoknadStatus
 import no.nav.ekspertbistand.soknad.SoknadTable
+import no.nav.ekspertbistand.ereg.EregClient
+import no.nav.ekspertbistand.norg.BehandlendeEnhetService
+import no.nav.ekspertbistand.norg.BehandlendeEnhetUtleder
 import no.nav.ekspertbistand.norg.KommunenavnCache
 import no.nav.ekspertbistand.norg.NorgKlient
+import no.nav.ekspertbistand.pdl.PdlApiKlient
 import no.nav.ekspertbistand.tilgangsmaskin.AggregertBulkRespons
 import no.nav.ekspertbistand.tilgangsmaskin.BrukerIdOgRegelsett
 import no.nav.ekspertbistand.tilgangsmaskin.EnkeltBulkRespons
@@ -71,7 +75,9 @@ class SaksbehandlingSakApiTest {
     private val egenEnhet = "1234"
     private val annenEnhet = "5678"
     private val egneEnheter = """[{ "enhetnummer": "$egenEnhet", "navn": "Nav Test" }]"""
-    private val kommunefilterUrl = "/api/saksbehandling/v1/meg/kommunefilter"
+    private val vikafossenOgEgenEnhet =
+        """[{ "enhetnummer": "2103", "navn": "Nav Vikafossen" }, { "enhetnummer": "$egenEnhet", "navn": "Nav Test" }]"""
+    private val saksfilterUrl = "/api/saksbehandling/v1/meg/saksfilter"
 
     private class RecordingAuditLogger : AuditLogger {
         val meldinger = mutableListOf<CefMessage>()
@@ -564,9 +570,12 @@ class SaksbehandlingSakApiTest {
                     it[begrunnelseArbeidsgiver] = if (utfall == ForelopigUtfall.AVSLAA) "Til arbeidsgiver" else null
                     it[innstiltAvIdent] = navIdent
                     it[sendtTidspunkt] = Instant.parse("2026-11-0${versjon}T10:00:00Z")
+                    it[kostnadssted] = if (utfall == ForelopigUtfall.INNVILGE) "1291" else null
                 }
             }
         }
+        val ukjentKostnadssted = lagreSak(db, lagreSoknad(db), status = Saksstatus.TIL_BESLUTNING)
+        lagreForelopigVedtak(db, ukjentKostnadssted, innstiltAvIdent = navIdent, kostnadssted = "2103")
         val oppsett = oppsett(db)
 
         assertNull(oppsett.hentDetalj(utenVedtak).forelopigVedtak)
@@ -578,6 +587,50 @@ class SaksbehandlingSakApiTest {
         assertEquals("Til deltaker 2", vedtak.begrunnelseDeltaker)
         assertNull(vedtak.begrunnelseArbeidsgiver)
         assertEquals(navIdent, vedtak.innstiltAvIdent)
+        assertEquals("1291", vedtak.kostnadssted)
+        assertEquals("Nav arbeidslivssenter Vestland", vedtak.kostnadsstedNavn)
+        val ukjent = assertNotNull(oppsett.hentDetalj(ukjentKostnadssted).forelopigVedtak)
+        assertEquals("2103", ukjent.kostnadssted)
+        assertNull(ukjent.kostnadsstedNavn)
+    }
+
+    @Test
+    fun `foreslått kostnadssted er behandlende enhet når den står på lista`() = testApplicationWithDatabase { db ->
+        val paaLista = lagreSak(db, lagreSoknad(db), behandlendeEnhet = "1291")
+        val ikkePaaLista = lagreSak(db, lagreSoknad(db))
+        val oppsett = oppsett(db, enheter = {
+            """[{ "enhetnummer": "1291", "navn": "Nav arbeidslivssenter Vestland" }, { "enhetnummer": "$egenEnhet", "navn": "Nav Test" }]"""
+        })
+
+        assertEquals("1291", oppsett.hentDetalj(paaLista).foreslattKostnadssted)
+        assertNull(oppsett.hentDetalj(ikkePaaLista).foreslattKostnadssted)
+        assertTrue(oppsett.eregKall.isEmpty(), "skal ikke slå opp enhet uten adressebeskyttelse")
+    }
+
+    @Test
+    fun `foreslått kostnadssted på Vikafossen er enheten for virksomhetens kommune`() = testApplicationWithDatabase { db ->
+        val vikafossen = lagreSak(db, lagreSoknad(db), behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN)
+        val oppsett = oppsett(db, enheter = { vikafossenOgEgenEnhet }, norgEnhet = "0391")
+
+        val forslag = oppsett.hentDetalj(vikafossen).foreslattKostnadssted
+
+        assertEquals("0391", forslag)
+        assertEquals(listOf("123456780"), oppsett.eregKall)
+    }
+
+    @Test
+    fun `foreslått kostnadssted på Vikafossen er null når oppslaget feiler`() = testApplicationWithDatabase { db ->
+        val vikafossen = lagreSak(db, lagreSoknad(db), behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN)
+        val oppsett = oppsett(
+            db,
+            enheter = { vikafossenOgEgenEnhet },
+            eregSvar = { it.respond(HttpStatusCode.InternalServerError) },
+        )
+
+        val response = oppsett.client.get("/api/saksbehandling/v1/saker/$vikafossen") { bearerAuth(gyldigToken) }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertNull(response.body<SakDetaljer>().foreslattKostnadssted)
     }
 
     @Test
@@ -692,6 +745,7 @@ class SaksbehandlingSakApiTest {
             assertNull(sak.soknad.ansattNavn)
             assertNull(sak.soknad.virksomhet)
             assertNull(sak.deltakerTilgang)
+            assertNull(sak.virksomhetstype)
             assertFalse(sak.kanTildeleMeg)
         }
 
@@ -736,6 +790,33 @@ class SaksbehandlingSakApiTest {
         }
 
     @Test
+    fun `listen gir virksomhetstype fra sektorkoden, og skjuler den når tilgangsmaskin avviser`() =
+        testApplicationWithDatabase { db ->
+            val avvistFnr = "22222222222"
+            val kommunal = lagreSak(db, lagreSoknad(db), sektorkode = "6500")
+            val utenSektorkode = lagreSak(db, lagreSoknad(db))
+            val avvist = lagreSak(db, lagreSoknad(db, ansattFnr = avvistFnr), sektorkode = "6100")
+            val oppsett = oppsett(db, bulkSvar = { call, identer ->
+                call.respondBulk(
+                    identer.map {
+                        if (it == avvistFnr) {
+                            EnkeltBulkRespons(it, 403, TilgangsmaskinAvvisning(title = "AVVIST_SKJERMING"))
+                        } else {
+                            EnkeltBulkRespons(it, 204)
+                        }
+                    }
+                )
+            })
+
+            val saker = oppsett.client.get("/api/saksbehandling/v1/saker") { bearerAuth(gyldigToken) }
+                .body<SakerResponse>().saker.associateBy { UUID.fromString(it.sakId) }
+
+            assertEquals(Virksomhetstype.KOMMUNAL, saker.getValue(kommunal).virksomhetstype)
+            assertEquals(Virksomhetstype.UKJENT, saker.getValue(utenSektorkode).virksomhetstype)
+            assertNull(saker.getValue(avvist).virksomhetstype)
+        }
+
+    @Test
     fun `listen gir kommunenummer uten navn når Norg feiler`() = testApplicationWithDatabase { db ->
         lagreSak(db, lagreSoknad(db), kommunenummer = "4601")
         val oppsett = oppsett(db, geografiSvar = { it.respond(HttpStatusCode.InternalServerError) })
@@ -749,97 +830,156 @@ class SaksbehandlingSakApiTest {
     }
 
     @Test
-    fun `kommunefilter er tomt før noe er lagret`() = testApplicationWithDatabase { db ->
+    fun `saksfilter er tomt før noe er lagret`() = testApplicationWithDatabase { db ->
         val oppsett = oppsett(db)
 
-        val response = oppsett.client.get(kommunefilterUrl) { bearerAuth(gyldigToken) }
+        val response = oppsett.client.get(saksfilterUrl) { bearerAuth(gyldigToken) }
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals(KommunefilterResponse(enhet = null, kommuner = emptyList()), response.body())
+        assertEquals(
+            SaksfilterResponse(enhet = null, kommuner = emptyList(), virksomhetstyper = emptyList()),
+            response.body(),
+        )
     }
 
     @Test
-    fun `kommunefilter lagres og hentes med navn, og kommuner Norg ikke kjenner faller bort`() =
+    fun `saksfilter lagres og hentes med navn, og kommuner Norg ikke kjenner faller bort`() =
         testApplicationWithDatabase { db ->
             val oppsett = oppsett(db, grupper = beslutterGrupper)
 
-            val lagret = oppsett.client.put(kommunefilterUrl) {
+            val lagret = oppsett.client.put(saksfilterUrl) {
                 bearerAuth(gyldigToken)
                 contentType(ContentType.Application.Json)
-                setBody(KommunefilterRequest(enhet = egenEnhet, kommuner = listOf("4601", "9999", "0301", "4601")))
+                setBody(
+                    SaksfilterRequest(
+                        enhet = egenEnhet,
+                        kommuner = listOf("4601", "9999", "0301", "4601"),
+                        virksomhetstyper = emptyList(),
+                    )
+                )
             }
-            val hentet = oppsett.client.get(kommunefilterUrl) { bearerAuth(gyldigToken) }
+            val hentet = oppsett.client.get(saksfilterUrl) { bearerAuth(gyldigToken) }
 
             assertEquals(HttpStatusCode.NoContent, lagret.status)
             assertEquals(
-                KommunefilterResponse(
+                SaksfilterResponse(
                     enhet = egenEnhet,
                     kommuner = listOf(
-                        KommunefilterResponse.Kommune("0301", "Oslo"),
-                        KommunefilterResponse.Kommune("4601", "Bergen"),
+                        SaksfilterResponse.Kommune("0301", "Oslo"),
+                        SaksfilterResponse.Kommune("4601", "Bergen"),
                     ),
+                    virksomhetstyper = emptyList(),
                 ),
                 hentet.body(),
             )
         }
 
     @Test
-    fun `kommunefilter beholder kommunene uten navn når Norg feiler`() = testApplicationWithDatabase { db ->
+    fun `saksfilter beholder kommunene uten navn når Norg feiler`() = testApplicationWithDatabase { db ->
         val oppsett = oppsett(db, geografiSvar = { it.respond(HttpStatusCode.InternalServerError) })
-        oppsett.client.put(kommunefilterUrl) {
+        oppsett.client.put(saksfilterUrl) {
             bearerAuth(gyldigToken)
             contentType(ContentType.Application.Json)
-            setBody(KommunefilterRequest(enhet = egenEnhet, kommuner = listOf("9999")))
+            setBody(SaksfilterRequest(enhet = egenEnhet, kommuner = listOf("9999"), virksomhetstyper = emptyList()))
         }
 
-        val hentet = oppsett.client.get(kommunefilterUrl) { bearerAuth(gyldigToken) }
+        val hentet = oppsett.client.get(saksfilterUrl) { bearerAuth(gyldigToken) }
 
-        assertEquals(listOf(KommunefilterResponse.Kommune("9999", null)), hentet.body<KommunefilterResponse>().kommuner)
+        assertEquals(listOf(SaksfilterResponse.Kommune("9999", null)), hentet.body<SaksfilterResponse>().kommuner)
     }
 
     @Test
-    fun `kommunefilter overskrives ved ny lagring`() = testApplicationWithDatabase { db ->
+    fun `saksfilter overskrives ved ny lagring`() = testApplicationWithDatabase { db ->
         val oppsett = oppsett(db)
         listOf(listOf("4601"), emptyList()).forEach { kommuner ->
-            oppsett.client.put(kommunefilterUrl) {
+            oppsett.client.put(saksfilterUrl) {
                 bearerAuth(gyldigToken)
                 contentType(ContentType.Application.Json)
-                setBody(KommunefilterRequest(enhet = egenEnhet, kommuner = kommuner))
+                setBody(SaksfilterRequest(enhet = egenEnhet, kommuner = kommuner, virksomhetstyper = emptyList()))
             }
         }
 
-        val hentet = oppsett.client.get(kommunefilterUrl) { bearerAuth(gyldigToken) }
+        val hentet = oppsett.client.get(saksfilterUrl) { bearerAuth(gyldigToken) }
 
-        assertEquals(KommunefilterResponse(enhet = egenEnhet, kommuner = emptyList()), hentet.body())
+        assertEquals(
+            SaksfilterResponse(enhet = egenEnhet, kommuner = emptyList(), virksomhetstyper = emptyList()),
+            hentet.body(),
+        )
     }
 
     @Test
-    fun `kommunefilter med enhet innlogget ikke lenger har gir tomt filter`() = testApplicationWithDatabase { db ->
+    fun `saksfilter med enhet innlogget ikke lenger har gir bare virksomhetstypene`() = testApplicationWithDatabase { db ->
         transaction(db.config.jdbcDatabase) {
-            SaksbehandlerKommunefilterTable.insert {
+            SaksbehandlerSaksfilterTable.insert {
                 it[navIdent] = this@SaksbehandlingSakApiTest.navIdent
                 it[enhet] = annenEnhet
                 it[kommuner] = listOf("4601")
+                it[virksomhetstyper] = listOf("KOMMUNAL", "FJERNET_TYPE")
             }
         }
         val oppsett = oppsett(db)
 
-        val hentet = oppsett.client.get(kommunefilterUrl) { bearerAuth(gyldigToken) }
+        val hentet = oppsett.client.get(saksfilterUrl) { bearerAuth(gyldigToken) }
 
-        assertEquals(KommunefilterResponse(enhet = null, kommuner = emptyList()), hentet.body())
+        assertEquals(
+            SaksfilterResponse(enhet = null, kommuner = emptyList(), virksomhetstyper = listOf(Virksomhetstype.KOMMUNAL)),
+            hentet.body(),
+        )
     }
 
     @Test
-    fun `kommunefilter avviser enhet innlogget ikke har og kommuner som ikke er fire sifre`() =
+    fun `saksfilter lagrer virksomhetstypene uten duplikater i fast rekkefølge`() = testApplicationWithDatabase { db ->
+        val oppsett = oppsett(db)
+
+        val lagret = oppsett.client.put(saksfilterUrl) {
+            bearerAuth(gyldigToken)
+            contentType(ContentType.Application.Json)
+            setBody(
+                SaksfilterRequest(
+                    enhet = egenEnhet,
+                    kommuner = emptyList(),
+                    virksomhetstyper = listOf(Virksomhetstype.UKJENT, Virksomhetstype.STATLIG, Virksomhetstype.UKJENT),
+                )
+            )
+        }
+        val hentet = oppsett.client.get(saksfilterUrl) { bearerAuth(gyldigToken) }
+
+        assertEquals(HttpStatusCode.NoContent, lagret.status)
+        assertEquals(
+            listOf(Virksomhetstype.STATLIG, Virksomhetstype.UKJENT),
+            hentet.body<SaksfilterResponse>().virksomhetstyper,
+        )
+    }
+
+    @Test
+    fun `saksfilter avviser manglende og ukjente virksomhetstyper`() = testApplicationWithDatabase { db ->
+        val oppsett = oppsett(db)
+
+        listOf(
+            """{"enhet":"$egenEnhet","kommuner":[]}""",
+            """{"enhet":"$egenEnhet","kommuner":[],"virksomhetstyper":["OFFENTLIG"]}""",
+        ).forEach { body ->
+            val response = oppsett.client.put(saksfilterUrl) {
+                bearerAuth(gyldigToken)
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            assertEquals(HttpStatusCode.BadRequest, response.status, body)
+        }
+        assertEquals(0, transaction(db.config.jdbcDatabase) { SaksbehandlerSaksfilterTable.selectAll().count() })
+    }
+
+    @Test
+    fun `saksfilter avviser enhet innlogget ikke har og kommuner som ikke er fire sifre`() =
         testApplicationWithDatabase { db ->
             val oppsett = oppsett(db)
 
             listOf(
-                KommunefilterRequest(enhet = annenEnhet, kommuner = emptyList()) to "enhet",
-                KommunefilterRequest(enhet = egenEnhet, kommuner = listOf("4601", "46")) to "kommuner[1]",
-                KommunefilterRequest(enhet = egenEnhet, kommuner = listOf("460a")) to "kommuner[0]",
+                SaksfilterRequest(enhet = annenEnhet, kommuner = emptyList(), virksomhetstyper = emptyList()) to "enhet",
+                SaksfilterRequest(enhet = egenEnhet, kommuner = listOf("4601", "46"), virksomhetstyper = emptyList()) to "kommuner[1]",
+                SaksfilterRequest(enhet = egenEnhet, kommuner = listOf("460a"), virksomhetstyper = emptyList()) to "kommuner[0]",
             ).forEach { (request, felt) ->
-                val response = oppsett.client.put(kommunefilterUrl) {
+                val response = oppsett.client.put(saksfilterUrl) {
                     bearerAuth(gyldigToken)
                     contentType(ContentType.Application.Json)
                     setBody(request)
@@ -847,18 +987,18 @@ class SaksbehandlingSakApiTest {
                 assertEquals(HttpStatusCode.BadRequest, response.status, felt)
                 assertTrue(response.bodyAsText().contains("\"felt\":\"$felt\""), response.bodyAsText())
             }
-            assertEquals(0, transaction(db.config.jdbcDatabase) { SaksbehandlerKommunefilterTable.selectAll().count() })
+            assertEquals(0, transaction(db.config.jdbcDatabase) { SaksbehandlerSaksfilterTable.selectAll().count() })
         }
 
     @Test
-    fun `kommunefilter uten saksbehandler- eller beslutterrolle gir 403`() = testApplicationWithDatabase { db ->
+    fun `saksfilter uten saksbehandler- eller beslutterrolle gir 403`() = testApplicationWithDatabase { db ->
         val oppsett = oppsett(db, grupper = ingenGrupper)
 
-        val hent = oppsett.client.get(kommunefilterUrl) { bearerAuth(gyldigToken) }
-        val lagre = oppsett.client.put(kommunefilterUrl) {
+        val hent = oppsett.client.get(saksfilterUrl) { bearerAuth(gyldigToken) }
+        val lagre = oppsett.client.put(saksfilterUrl) {
             bearerAuth(gyldigToken)
             contentType(ContentType.Application.Json)
-            setBody(KommunefilterRequest(enhet = egenEnhet, kommuner = emptyList()))
+            setBody(SaksfilterRequest(enhet = egenEnhet, kommuner = emptyList(), virksomhetstyper = emptyList()))
         }
 
         assertEquals(HttpStatusCode.Forbidden, hent.status)
@@ -1209,6 +1349,33 @@ class SaksbehandlingSakApiTest {
     }
 
     @Test
+    fun `detalj har sluttrapport etter vurdering, men ingen oppgave`() = testApplicationWithDatabase { db ->
+        val sakId = lagreSak(
+            db, lagreSoknad(db), status = Saksstatus.INNVILGET, kilde = KildeTilBehandling.EKSPERTBISTAND,
+        )
+        lagreSluttrapport(db, sakId, status = "BEKREFTET", opprettet = Instant.parse("2026-11-09T10:00:00Z"))
+        val oppsett = oppsett(db)
+
+        val detalj = oppsett.hentDetalj(sakId)
+
+        assertTrue(detalj.harSluttrapport)
+        assertNull(detalj.innsendinger.sluttrapport)
+        assertNull(detalj.oppgavetype)
+    }
+
+    @Test
+    fun `detalj uten sluttrapport har ikke sluttrapport`() = testApplicationWithDatabase { db ->
+        val sakId = lagreSak(
+            db, lagreSoknad(db), status = Saksstatus.INNVILGET, kilde = KildeTilBehandling.EKSPERTBISTAND,
+        )
+        val oppsett = oppsett(db)
+
+        val detalj = oppsett.hentDetalj(sakId)
+
+        assertFalse(detalj.harSluttrapport)
+    }
+
+    @Test
     fun `POST tildeling på innvilget sak med refusjonskrav publiserer event`() = testApplicationWithDatabase { db ->
         val soknadId = lagreSoknad(db)
         val sakId = lagreSak(
@@ -1367,9 +1534,13 @@ class SaksbehandlingSakApiTest {
         val bulkKall: List<List<BrukerIdOgRegelsett>>,
         val veksledeTokens: List<String>,
         val ansattOppslag: List<String>,
+        val eregKall: List<String>,
     )
 
     private val tilgangsmaskinBody = AttributeKey<String>("tilgangsmaskinBody")
+
+    private fun eregMedKommune(kommunenummer: String) =
+        """{"organisasjonsnummer": "123456780", "organisasjonDetaljer": {"forretningsadresser": [{"kommunenummer": "$kommunenummer"}]}}"""
 
     private val standardGeografi =
         """[{"navn": "0301", "term": "Oslo"}, {"navn": "4601", "term": "Bergen"}, {"navn": "46", "term": "Vestland"}]"""
@@ -1387,12 +1558,17 @@ class SaksbehandlingSakApiTest {
         geografiSvar: suspend (io.ktor.server.application.ApplicationCall) -> Unit = {
             it.respondText(standardGeografi, ContentType.Application.Json)
         },
+        eregSvar: suspend (io.ktor.server.application.ApplicationCall) -> Unit = {
+            it.respondText(eregMedKommune("0301"), ContentType.Application.Json)
+        },
+        norgEnhet: String = "0391",
     ): Oppsett {
         val audit = RecordingAuditLogger()
         val tilgangsmaskinKall = mutableListOf<TilgangsmaskinKall>()
         val bulkKall = mutableListOf<List<BrukerIdOgRegelsett>>()
         val veksledeTokens = mutableListOf<String>()
         val ansattOppslag = mutableListOf<String>()
+        val eregKall = mutableListOf<String>()
 
         mockEntraProxyFull(
             ansattProvider = { ident ->
@@ -1426,6 +1602,17 @@ class SaksbehandlingSakApiTest {
             hosts(NorgKlient.baseUrl) {
                 routing {
                     get("/norg2/api/v1/kodeverk/geografi") { geografiSvar(call) }
+                    post("/norg2/api/v1/arbeidsfordeling/enheter/bestmatch") {
+                        call.respondText("""[{"enhetNr": "$norgEnhet", "status": "Aktiv"}]""", ContentType.Application.Json)
+                    }
+                }
+            }
+            hosts(EregClient.ingress) {
+                routing {
+                    get("${EregClient.API_PATH}{orgnr}") {
+                        eregKall.add(call.parameters["orgnr"].orEmpty())
+                        eregSvar(call)
+                    }
                 }
             }
         }
@@ -1452,6 +1639,10 @@ class SaksbehandlingSakApiTest {
                 provide(TilgangsmaskinClient::class)
                 provide(NorgKlient::class)
                 provide<KommunenavnCache> { KommunenavnCache(resolve()) }
+                provide(EregClient::class)
+                provide(PdlApiKlient::class)
+                provide(BehandlendeEnhetService::class)
+                provide(BehandlendeEnhetUtleder::class)
                 provide<ArcSightAuditClient> { ArcSightAuditClient(auditLogger = audit) }
                 provide<AzureAdTokenIntrospector> {
                     MockAzureAdIntrospector {
@@ -1462,11 +1653,11 @@ class SaksbehandlingSakApiTest {
 
             configureAuthentication()
             configureSaksbehandlingSakApiV1()
-            configureKommunefilterApiV1()
+            configureSaksfilterApiV1()
             configureServer()
         }
 
-        return Oppsett(client, audit, tilgangsmaskinKall, bulkKall, veksledeTokens, ansattOppslag)
+        return Oppsett(client, audit, tilgangsmaskinKall, bulkKall, veksledeTokens, ansattOppslag, eregKall)
     }
 
     private suspend fun io.ktor.server.application.ApplicationCall.respondAvvisning(kode: String) = respondText(
@@ -1533,10 +1724,12 @@ class SaksbehandlingSakApiTest {
         kommunenummer: String? = null,
         adressebeskyttelse: Adressebeskyttelse? = null,
         skjermet: Boolean = false,
+        sektorkode: String? = null,
     ): UUID =
         transaction(db.config.jdbcDatabase) {
             SakTable.insert {
                 it[this.kommunenummer] = kommunenummer
+                it[this.sektorkode] = sektorkode
                 it[this.adressebeskyttelse] = adressebeskyttelse?.name
                 it[this.skjermet] = skjermet
                 it[this.soknadId] = soknadId
@@ -1591,6 +1784,7 @@ class SaksbehandlingSakApiTest {
         versjon: Int = 1,
         tiltaksperiodeFra: LocalDate? = LocalDate(2026, 11, 22),
         tiltaksperiodeTil: LocalDate? = LocalDate(2026, 12, 31),
+        kostnadssted: String? = "0391",
     ): Long = transaction(db.config.jdbcDatabase) {
         ForelopigVedtakTable.insert {
             it[this.sakId] = sakId
@@ -1603,6 +1797,7 @@ class SaksbehandlingSakApiTest {
             it[begrunnelseDeltaker] = "Til deltaker"
             it[this.innstiltAvIdent] = innstiltAvIdent
             it[sendtTidspunkt] = Instant.parse("2026-11-01T10:00:00Z")
+            it[this.kostnadssted] = kostnadssted
         }[ForelopigVedtakTable.id]
     }
 

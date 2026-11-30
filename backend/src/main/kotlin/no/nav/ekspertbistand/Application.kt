@@ -6,6 +6,7 @@ import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
 import io.ktor.server.auth.*
 import io.ktor.server.cio.*
+import io.ktor.server.config.*
 import io.ktor.server.engine.*
 import io.ktor.server.metrics.micrometer.*
 import io.ktor.server.plugins.callid.*
@@ -62,9 +63,11 @@ import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
 import no.nav.ekspertbistand.saksbehandling.configureBeslutterApiV1
 import no.nav.ekspertbistand.saksbehandling.configureForelopigVedtakApiV1
-import no.nav.ekspertbistand.saksbehandling.configureKommunefilterApiV1
+import no.nav.ekspertbistand.saksbehandling.configureSaksfilterApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSakDokumentApiV1
+import no.nav.ekspertbistand.saksbehandling.configureSluttrapportVurderingApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlerApiV1
+import no.nav.ekspertbistand.saksbehandling.configureSaksnotatApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlingSakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureVilkarsvurderingApiV1
 import no.nav.ekspertbistand.soknad.AaregPdlDeltakerOppslag
@@ -178,8 +181,10 @@ fun main() {
                 configureSakDokumentApiV1()
                 configureVilkarsvurderingApiV1()
                 configureForelopigVedtakApiV1()
+                configureSluttrapportVurderingApiV1()
+                configureSaksnotatApiV1()
                 configureBeslutterApiV1()
-                configureKommunefilterApiV1()
+                configureSaksfilterApiV1()
                 configureKontoregisterApiV1()
             },
         )
@@ -211,6 +216,11 @@ fun ktorServer(
     initialConfig: suspend Application.() -> Unit,
 ) = embeddedServer(
     CIO,
+    // Ktor avbryter modul-lasting etter 10 s som standard. Database-provideren (Hikari + Flyway) bruker
+    // alene ~10 s i dev-gcp (db-f1-micro), så oppstarten krasjet og poden ble restartet i loop.
+    environment = applicationEnvironment {
+        config = MapApplicationConfig("ktor.application.startupTimeoutMillis" to "60000")
+    },
     configure = {
         connector {
             port = 8080

@@ -28,6 +28,7 @@ import no.nav.ekspertbistand.saksbehandling.MAKS_FORKLARING_LENGDE
 import no.nav.ekspertbistand.saksbehandling.ReturArsak
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.saksbehandling.VilkarsvurderingRequest
+import no.nav.ekspertbistand.saksbehandling.kravTilSaksnotat
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
 import no.nav.ekspertbistand.soknad.aggregateRootId
 import no.nav.ekspertbistand.tilsagndata.aggregateRootId
@@ -154,6 +155,9 @@ sealed interface EventData {
      * [adressebeskyttelse] og [skjermet] er deltakerens adressebeskyttelse i PDL og skjerming i
      * `skjermede-personer-pip` da saken ble opprettet. De oppdateres ikke senere. Defaultene gjelder eldre events.
      *
+     * [sektorkode] er sektorkoden til juridisk enhet på toppen av kjeden over virksomheten, fra Ereg da saken ble
+     * opprettet. Null når Ereg ikke har den, og for eldre events.
+     *
      * Konsumenter: [no.nav.ekspertbistand.event.handlers.VarsleArbeidsgiverSakOpprettet] og
      * [no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkProjection].
      */
@@ -164,6 +168,7 @@ sealed interface EventData {
         val soknad: SoknadDomainV1,
         val adressebeskyttelse: Adressebeskyttelse? = null,
         val skjermet: Boolean = false,
+        val sektorkode: String? = null,
     ) : EventData {
         override val aggregateRootId: String get() = soknad.aggregateRootId
     }
@@ -452,6 +457,66 @@ sealed interface EventData {
     }
 
     /**
+     * Saksbehandler har bekreftet en mottatt sluttrapport.
+     *
+     * Publiseres av `POST /api/saksbehandling/v1/saker/{sakId}/sluttrapport/{sluttrapportId}/vurdering`
+     * når sluttrapporten er nyeste innsending og har status `MOTTATT`. [vurdertAvIdent] og
+     * [vurdertAvNavn] gjelder en Nav-ansatt og skal ikke logges utenfor teamLog. Navnet kommer fra
+     * entra-proxy via `AzureAdPrincipal`. Se `specifications/vurdering_sluttrapport.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.LagreSluttrapportBekreftet].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("sluttrapportBekreftet")
+    data class SluttrapportBekreftet(
+        val sluttrapportId: String,
+        val sakId: String,
+        val soknadId: String,
+        val vurdertAvIdent: String,
+        val vurdertAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(vurdertAvNavn.isNotBlank()) { "vurdertAvNavn kan ikke være blank" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Saksbehandler krever at arbeidsgiver sender inn sluttrapporten på nytt.
+     *
+     * Publiseres av samme endepunkt som [SluttrapportBekreftet]. [begrunnelse] er fritekst til
+     * arbeidsgiver og skal ikke logges. Se `specifications/vurdering_sluttrapport.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.LagreSluttrapportNyInnsendingKrevd].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("sluttrapportNyInnsendingKrevd")
+    data class SluttrapportNyInnsendingKrevd(
+        val sluttrapportId: String,
+        val sakId: String,
+        val soknadId: String,
+        val vurdertAvIdent: String,
+        val vurdertAvNavn: String,
+        val begrunnelse: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(vurdertAvNavn.isNotBlank()) { "vurdertAvNavn kan ikke være blank" }
+            require(begrunnelse.isNotBlank()) { "begrunnelse kan ikke være blank" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
      * Saksbehandler har tildelt seg en sak, enten en ledig sak eller ved å overta den fra en kollega.
      *
      * Publiseres av `POST /api/saksbehandling/v1/saker/{sakId}/tildeling`. [saksbehandlerNavn]
@@ -534,6 +599,98 @@ sealed interface EventData {
     }
 
     /**
+     * Saksbehandler eller beslutter har skrevet et internt notat på en sak.
+     *
+     * Publiseres av `POST /api/saksbehandling/v1/saker/{sakId}/notater`. [notatId] lages av API-et.
+     * [tekst] er fritekst og kan ha personopplysninger. [skrevetAvIdent] og [skrevetAvNavn] gjelder en
+     * Nav-ansatt, og navnet kommer fra entra-proxy via `AzureAdPrincipal`. Teksten, identen og navnet skal
+     * ikke logges. Se `specifications/notat_i_saken.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.OpprettSaksnotat].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("saksnotatOpprettet")
+    data class SaksnotatOpprettet(
+        val notatId: String,
+        val sakId: String,
+        val soknadId: String,
+        val tekst: String,
+        val skrevetAvRolle: AktorRolle,
+        val skrevetAvIdent: String,
+        val skrevetAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            kravTilSaksnotat(tekst, skrevetAvRolle, skrevetAvIdent)
+            require(skrevetAvNavn.isNotBlank()) { "skrevetAvNavn kan ikke være blank" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Forfatteren har endret teksten i et notat.
+     *
+     * Publiseres av `PUT /api/saksbehandling/v1/saker/{sakId}/notater/{notatId}` når innlogget skrev
+     * notatet. [tekst] og [endretAvIdent] skal ikke logges. Se `specifications/notat_i_saken.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.EndreSaksnotat].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("saksnotatEndret")
+    data class SaksnotatEndret(
+        val notatId: String,
+        val sakId: String,
+        val soknadId: String,
+        val tekst: String,
+        val endretAvRolle: AktorRolle,
+        val endretAvIdent: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            kravTilSaksnotat(tekst, endretAvRolle, endretAvIdent)
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Forfatteren har slettet et notat.
+     *
+     * Publiseres av `DELETE /api/saksbehandling/v1/saker/{sakId}/notater/{notatId}` når innlogget skrev
+     * notatet. Teksten finnes fortsatt i [SaksnotatOpprettet] og [SaksnotatEndret] i eventloggen.
+     * [slettetAvIdent] skal ikke logges. Se `specifications/notat_i_saken.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.SlettSaksnotat].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("saksnotatSlettet")
+    data class SaksnotatSlettet(
+        val notatId: String,
+        val sakId: String,
+        val soknadId: String,
+        val slettetAvRolle: AktorRolle,
+        val slettetAvIdent: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(slettetAvRolle != AktorRolle.SYSTEM) { "SYSTEM kan ikke slette notater" }
+            require(slettetAvIdent.isNotBlank()) { "slettetAvIdent kan ikke være blank" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
      * Saksbehandler har vurdert ett vilkår i en sak.
      *
      * Publiseres av `PATCH /api/saksbehandling/v1/saker/{sakId}/vilkarsvurdering` etter at
@@ -567,6 +724,10 @@ sealed interface EventData {
      * [ForelopigUtfall.AVSLAA]. [innstiltAvIdent] er NAV-identen til saksbehandleren og skal ikke
      * logges utenfor teamLog. Begrunnelsene skal ikke logges. Se `specifications/forelopig_vedtak.md`.
      *
+     * [kostnadssted] er enhetsnummeret saksbehandler valgte ved innvilgelse, og null ved avslag.
+     * Standardverdien er der fordi eventer fra før feltet fantes (bare i dev) mangler det. Se
+     * `specifications/kostnadssted_forelopig_vedtak.md`.
+     *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
      * Konsument: [no.nav.ekspertbistand.event.handlers.LagreForelopigVedtak].
@@ -585,6 +746,7 @@ sealed interface EventData {
         val begrunnelseArbeidsgiver: String?,
         val innstiltAvIdent: String,
         val tidspunkt: Instant,
+        val kostnadssted: String? = null,
     ) : EventData {
         override val aggregateRootId: String get() = soknadId
     }
@@ -910,6 +1072,9 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(SkrivSakslogg::class))
         register(dependencies.create(TildelSaksbehandler::class))
         register(dependencies.create(FrigjoerSak::class))
+        register(dependencies.create(OpprettSaksnotat::class))
+        register(dependencies.create(EndreSaksnotat::class))
+        register(dependencies.create(SlettSaksnotat::class))
         register(dependencies.create(TildelBeslutter::class))
         register(dependencies.create(OppdaterVilkarsvurdering::class))
         register(dependencies.create(LagreForelopigVedtak::class))
@@ -947,6 +1112,8 @@ suspend fun Application.configureEventHandlers() {
         }
         register(dependencies.create(SkrivSaksloggForRefusjonskrav::class))
         register(dependencies.create(SkrivSaksloggForSluttrapport::class))
+        register(dependencies.create(LagreSluttrapportBekreftet::class))
+        register(dependencies.create(LagreSluttrapportNyInnsendingKrevd::class))
         register(dependencies.create(SkrivSaksloggForOebsBestillingStatus::class))
         register<EventData.OebsFakturaStatusMottatt>("OebsFakturaStatusMottattNoop") { _ ->
             // Faktura er ikke koblet til saksgangen ennå. Eventen ligger i eventloggen til en handler trenger den.
