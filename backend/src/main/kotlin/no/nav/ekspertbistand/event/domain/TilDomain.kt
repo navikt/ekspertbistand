@@ -30,6 +30,7 @@ import kotlin.time.ExperimentalTime
 
 fun Refusjonsutfall.tilDomain(): RefusjonsutfallDomain = when (this) {
     Refusjonsutfall.GODKJENN -> RefusjonsutfallDomain.GODKJENN
+    Refusjonsutfall.GODKJENN_REDUSERT -> RefusjonsutfallDomain.GODKJENN_REDUSERT
 }
 
 fun ReturArsak.tilDomain(): ReturArsakDomain = when (this) {

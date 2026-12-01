@@ -3,6 +3,10 @@
 > **Endret i kort 747:** Se [`kontroll_refusjonskrav_oppgaver.md`](kontroll_refusjonskrav_oppgaver.md).
 > Kontrollen gir status `KONTROLLERT`. Godkjenning krever `KONTROLLERT`, og retur fra beslutter setter kravet tilbake til `KONTROLLERT`, ikke `MOTTATT`.
 
+Godkjenning med redusert beløp er beskrevet i
+[`godkjenn_refusjonskrav_redusert.md`](godkjenn_refusjonskrav_redusert.md).
+Full og redusert godkjenning viser samme kvitteringsside etter sending til beslutter.
+
 Trello: https://trello.com/c/VpYG6n6E/758
 Kort-ID: `6b0d694a213c59181ccade47`
 
@@ -13,7 +17,8 @@ dokumentkontrollen. Godkjenningen blir en foreløpig vurdering som går til
 beslutter, slik som foreløpig vedtak på søknaden. Beslutter godkjenner
 vurderingen eller returnerer den til saksbehandler.
 
-Dette er første del av kort 758. Redusert beløp og avslag kommer senere.
+Dette beskriver full godkjenning i kort 758. Redusert beløp er en egen utvidelse.
+Avslag kommer senere.
 
 ## Bakgrunn
 

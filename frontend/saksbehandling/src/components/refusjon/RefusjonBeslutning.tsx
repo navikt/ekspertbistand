@@ -7,6 +7,8 @@ import {
   HStack,
   LocalAlert,
   Tag,
+  Textarea,
+  TextField,
   VStack,
 } from "@navikt/ds-react";
 import {
@@ -37,13 +39,31 @@ function Opplysning({ label, verdi }: { label: string; verdi: string }) {
   );
 }
 
+function ReduserteOpplysninger({ refusjon }: { refusjon: RefusjonStatusDto }) {
+  const vurdering = refusjon.vedtak ?? refusjon.forelopigVurdering;
+  if (vurdering?.utfall !== "GODKJENN_REDUSERT") return null;
+  return (
+    <>
+      <TextField label="Korrigert beløp" value={vurdering.godkjentBelopKroner} readOnly />
+      <Textarea
+        label="Arbeidsgiver - tilpass begrunnelse"
+        description="Teksten blir synlig i brevet til arbeidsgiver."
+        value={refusjon.forelopigVurdering?.begrunnelseArbeidsgiver ?? ""}
+        readOnly
+      />
+    </>
+  );
+}
+
 /** Refusjonskravet er godkjent av beslutter. Ingen handlinger. */
 export function RefusjonGodkjent({ sak, refusjon }: Props) {
   return (
     <VStack gap="space-16" padding="space-16" paddingBlock="space-32">
       <HStack gap="space-8" justify="space-between" align="center">
         <Heading level="2" size="xsmall">
-          Refusjonskrav godkjent
+          {refusjon.vedtak?.utfall === "GODKJENN_REDUSERT"
+            ? "Refusjonskrav godkjent med redusert beløp"
+            : "Refusjonskrav godkjent"}
         </Heading>
         <Tag
           size="small"
@@ -69,7 +89,12 @@ export function RefusjonGodkjent({ sak, refusjon }: Props) {
         />
       )}
       <RefusjonVurderingKort sak={sak} refusjon={refusjon} tittelNivå="h3" />
-      <RefusjonVurderingsbrev sakId={sak.sakId} refusjonskravId={refusjon.refusjonskravId} />
+      <ReduserteOpplysninger refusjon={refusjon} />
+      <RefusjonVurderingsbrev
+        sakId={sak.sakId}
+        refusjonskravId={refusjon.refusjonskravId}
+        versjon={refusjon.vedtak?.forelopigVurderingVersjon ?? null}
+      />
     </VStack>
   );
 }
@@ -97,7 +122,12 @@ export function RefusjonTilBeslutning({ sak, refusjon }: Props) {
       )}
       {refusjon.beslutterNavn && <Opplysning label="Beslutter" verdi={refusjon.beslutterNavn} />}
       <RefusjonVurderingKort sak={sak} refusjon={refusjon} tittelNivå="h3" />
-      <RefusjonVurderingsbrev sakId={sak.sakId} refusjonskravId={refusjon.refusjonskravId} />
+      <ReduserteOpplysninger refusjon={refusjon} />
+      <RefusjonVurderingsbrev
+        sakId={sak.sakId}
+        refusjonskravId={refusjon.refusjonskravId}
+        versjon={vurdering?.versjon ?? null}
+      />
       {!erBeslutter && refusjon.kanTildeleMegSomBeslutter && (
         <VStack gap="space-8" align="start">
           {tildeling.error && (

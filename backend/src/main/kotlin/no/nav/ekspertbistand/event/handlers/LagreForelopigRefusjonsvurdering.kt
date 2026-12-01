@@ -5,6 +5,7 @@ import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventHandledResult
 import no.nav.ekspertbistand.event.EventHandler
 import no.nav.ekspertbistand.event.IdempotencyGuard.Companion.idempotencyGuard
+import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.refusjon.lagreForelopigRefusjonsvurdering
 import no.nav.ekspertbistand.saksbehandling.AktorRolle
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -13,7 +14,7 @@ import kotlin.reflect.KClass
 import kotlin.time.ExperimentalTime
 
 /**
- * Lagrer neste versjon av den foreløpige vurderingen og setter kravet til `TIL_BESLUTNING` hvis det er nyeste med `MOTTATT`.
+ * Lagrer neste versjon av den foreløpige vurderingen og setter kravet til `TIL_BESLUTNING` hvis det er nyeste med `KONTROLLERT`.
  * Publiserer én [EventData.SakOppdatert] til saksloggen når kravet ble endret.
  * Se `specifications/godkjenn_refusjonskrav.md`.
  */
@@ -43,7 +44,10 @@ class LagreForelopigRefusjonsvurdering(private val database: Database) : EventHa
                     soknadId = data.soknadId,
                     utfortAvRolle = AktorRolle.SAKSBEHANDLER,
                     utfortAvIdent = data.innstiltAvIdent,
-                    notat = "Refusjonskrav sendt til beslutter",
+                    notat = when (data.utfall) {
+                        RefusjonsutfallDomain.GODKJENN -> "Refusjonskrav sendt til beslutter"
+                        RefusjonsutfallDomain.GODKJENN_REDUSERT -> "Refusjonskrav med redusert beløp sendt til beslutter"
+                    },
                     tidspunkt = data.tidspunkt,
                 )
             },

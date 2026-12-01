@@ -5,6 +5,7 @@ import { fetchJson } from "../utils/api";
 import {
   SAKSBEHANDLING_REFUSJON_BESLUTTER_TILDELING_URL,
   SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL,
+  SAKSBEHANDLING_REFUSJON_FORHANDSVISNING_URL,
   SAKSBEHANDLING_REFUSJON_KONTROLLERT_URL,
   SAKSBEHANDLING_REFUSJON_RETUR_URL,
   SAKSBEHANDLING_REFUSJON_URL,
@@ -19,6 +20,8 @@ import { medFeilId, tilgangAvvistTekst } from "../utils/tilgangsfeil";
 import type { ReturInput } from "./useBeslutning";
 import type { ReturArsak } from "./useSak";
 import type { SakerResponse } from "./useSaker";
+import type { PdfFil } from "../components/pdf";
+import { hentPdf, useObjectUrl } from "./usePdf";
 
 export const REFUSJON_ÅRSAKER = {
   BELOP_MAA_JUSTERES: {
@@ -62,13 +65,23 @@ export function refusjonBeskjed(arsaker: RefusjonskravArsak[]): string {
 export type RefusjonskravStatus =
   "MOTTATT" | "KONTROLLERT" | "NY_INNSENDING_KREVES" | "TIL_BESLUTNING" | "GODKJENT";
 
-/** Bare godkjenning er bygd. Redusert beløp og avslag kommer senere. */
-export type Refusjonsutfall = "GODKJENN";
+export type Refusjonsutfall = "GODKJENN" | "GODKJENN_REDUSERT";
+
+export type ForelopigRefusjonsvurderingInput =
+  | { utfall: "GODKJENN" }
+  | {
+      utfall: "GODKJENN_REDUSERT";
+      godkjentBelopKroner: number;
+      begrunnelseArbeidsgiver: string;
+    };
+
+export const MAKS_BEGRUNNELSE_REFUSJON = 4000;
 
 export type ForelopigRefusjonsvurdering = {
   versjon: number;
   utfall: Refusjonsutfall;
   godkjentBelopKroner: number;
+  begrunnelseArbeidsgiver: string | null;
   innstiltAvIdent: string;
   innstiltAvNavn: string;
   sendtTidspunkt: string;
@@ -84,6 +97,7 @@ export type RefusjonRetur = {
 
 export type Refusjonsvedtak = {
   forelopigVurderingVersjon: number;
+  utfall: Refusjonsutfall;
   godkjentBelopKroner: number;
   fattetAvNavn: string;
   fattetTidspunkt: string;
@@ -151,7 +165,7 @@ function feilmelding409(kode: string | undefined): string {
     case "SLUTTRAPPORT_IKKE_BEKREFTET":
       return SLUTTRAPPORT_IKKE_BEKREFTET_TEKST;
     case "BELOP_OVER_TILSKUDD":
-      return "Beløpet i refusjonskravet er høyere enn tilskuddet, og refusjonskravet kan ikke godkjennes.";
+      return "Beløpet som skal godkjennes er høyere enn tilskuddet, eller saken mangler innvilget tilskudd.";
     case "REFUSJONSVURDERING_ENDRET":
       return "Den foreløpige vurderingen er endret. Les gjennom den nye før du tar stilling.";
     default:
@@ -310,10 +324,10 @@ export function useRefusjonKontroll(sakId: string) {
 /** Saksbehandler sender foreløpig vurdering av refusjonskravet til beslutter. */
 export function useForelopigRefusjonsvurdering(sakId: string) {
   const { utfoer, isSaving, error, erMottatt } = useRefusjonshandling(sakId);
-  const sendTilBeslutter = (krav: RefusjonStatusDto, utfall: Refusjonsutfall) =>
+  const sendTilBeslutter = (krav: RefusjonStatusDto, input: ForelopigRefusjonsvurderingInput) =>
     utfoer(krav, {
       url: SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL(sakId, krav.refusjonskravId),
-      body: { utfall },
+      body: input,
       erLagret: (lagret) => lagret.status === "TIL_BESLUTNING",
       feilmelding: (e) =>
         behandlingsfeil(
@@ -323,6 +337,65 @@ export function useForelopigRefusjonsvurdering(sakId: string) {
         ),
     });
   return { sendTilBeslutter, isSaving, error, erMottatt };
+}
+
+export function useRefusjonsvurderingForhandsvisning(sakId: string, kravId: string) {
+  const [blob, setBlob] = useState<Blob>();
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const url = useObjectUrl(blob);
+  const fil: PdfFil | undefined =
+    blob && url ? { url, innhold: blob, filnavn: "Foreløpig vurdering - refusjon" } : undefined;
+
+  const nullstill = () => {
+    controller.current?.abort();
+    controller.current = null;
+    setBlob(undefined);
+    setError(null);
+    setIsLoading(false);
+  };
+
+  const forhandsvis = async (input: ForelopigRefusjonsvurderingInput) => {
+    controller.current?.abort();
+    const abort = new AbortController();
+    controller.current = abort;
+    setBlob(undefined);
+    setError(null);
+    setIsLoading(true);
+    try {
+      const pdf = await hentPdf(SAKSBEHANDLING_REFUSJON_FORHANDSVISNING_URL(sakId, kravId), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+        signal: abort.signal,
+      });
+      if (abort.signal.aborted) return false;
+      setBlob(pdf);
+      return true;
+    } catch (e) {
+      if (!abort.signal.aborted) {
+        setError(
+          e instanceof HttpError && e.status === 503
+            ? "Kunne ikke lage brevet. Prøv igjen."
+            : behandlingsfeil(
+                e,
+                "Kunne ikke lage brevet. Prøv igjen.",
+                "Du har ikke tilgang til å forhåndsvise brevet."
+              )
+        );
+      }
+      return false;
+    } finally {
+      if (!abort.signal.aborted) {
+        setIsLoading(false);
+        controller.current = null;
+      }
+    }
+  };
+
+  return { fil, error, isLoading, forhandsvis, nullstill };
 }
 
 /** Beslutter godkjenner eller returnerer den foreløpige vurderingen av refusjonskravet. */

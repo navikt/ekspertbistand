@@ -153,6 +153,8 @@ class DokumentmalTest {
                 arbeidsgiver = VedtaksbrevData.Arbeidsgiver(navn = "Eksempel Bedrift AS", orgnr = "123456780"),
                 kravBelopKroner = 18_400,
                 godkjentBelopKroner = 18_400,
+                utfall = no.nav.ekspertbistand.refusjon.Refusjonsutfall.GODKJENN,
+                begrunnelseArbeidsgiver = null,
                 navEnhet = enhet,
                 saksbehandler = saksbehandler,
                 dato = LocalDate(2026, 11, 30),
@@ -164,6 +166,31 @@ class DokumentmalTest {
             validerHtml(rendret, medHeaderFooter = true)
             assertTrue(data.godkjentBelop in rendret, "brevet mangler beløpet")
         }
+    }
+
+    @Test
+    fun `redusert refusjonsbrev viser begge beløp og escaper begrunnelsen`() {
+        var html: String? = null
+        val service = DokumentService(StubPdfKonverterer(onConvert = { html = it }), strictRenderer)
+        val data = refusjonsvurderingsbrevData(
+            deltakerNavn = "Testdeltaker",
+            arbeidsgiver = VedtaksbrevData.Arbeidsgiver("Eksempel AS", "123456780"),
+            kravBelopKroner = 18_400,
+            godkjentBelopKroner = 15_000,
+            utfall = no.nav.ekspertbistand.refusjon.Refusjonsutfall.GODKJENN_REDUSERT,
+            begrunnelseArbeidsgiver = "Faktura <script>alert('x')</script> & utgifter.\nNy linje.",
+            navEnhet = "Nav Test",
+            saksbehandler = "Saksbehandler",
+            dato = LocalDate(2026, 12, 1),
+        )
+        kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data) }
+        val rendret = requireNotNull(html)
+        validerHtml(rendret, medHeaderFooter = true)
+        assertTrue(data.kravBelop in rendret)
+        assertTrue(data.godkjentBelop in rendret)
+        assertTrue("Godkjent med redusert beløp" in rendret)
+        assertTrue(Jsoup.parse(rendret).select("script").isEmpty())
+        assertTrue(Jsoup.parse(rendret).text().contains("Faktura <script>alert('x')</script> & utgifter."))
     }
 
     @Test

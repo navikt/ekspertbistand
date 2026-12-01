@@ -31,6 +31,8 @@ export const SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL = (sakId: string, k
   `/api/saksbehandling/v1/saker/${sakId}/refusjon/${kravId}/forelopig-vurdering`;
 export const SAKSBEHANDLING_REFUSJON_VURDERINGSBREV_URL = (sakId: string, kravId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/refusjon/${kravId}/forelopig-vurdering/brev`;
+export const SAKSBEHANDLING_REFUSJON_FORHANDSVISNING_URL = (sakId: string, kravId: string) =>
+  `/api/saksbehandling/v1/saker/${sakId}/refusjon/${kravId}/forelopig-vurdering/forhandsvisning`;
 export const SAKSBEHANDLING_REFUSJON_BESLUTTER_TILDELING_URL = (sakId: string, kravId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/refusjon/${kravId}/beslutter-tildeling`;
 export const SAKSBEHANDLING_REFUSJON_VEDTAK_URL = (sakId: string, kravId: string) =>

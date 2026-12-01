@@ -11,8 +11,6 @@ import {
   HStack,
   Label,
   LocalAlert,
-  Radio,
-  RadioGroup,
   Select,
   Tag,
   VStack,
@@ -25,7 +23,6 @@ import {
   type Refusjonsutfall,
   type RefusjonskravArsak,
   SLUTTRAPPORT_IKKE_BEKREFTET_TEKST,
-  useForelopigRefusjonsvurdering,
   useRefusjonKontroll,
   useRefusjonVurdering,
 } from "../hooks/useRefusjon";
@@ -33,108 +30,40 @@ import type { SakDetaljer } from "../hooks/useSak";
 import { useSluttrapport } from "../hooks/useSluttrapport";
 import ReturInfoKort from "./beslutning/ReturInfoKort";
 import { RefusjonGodkjent, RefusjonTilBeslutning } from "./refusjon/RefusjonBeslutning";
-import RefusjonVurderingKort from "./refusjon/RefusjonVurderingKort";
-import RefusjonVurderingsbrev from "./refusjon/RefusjonVurderingsbrev";
+import RefusjonVurderingSteg, {
+  type RedusertRefusjonSkjema,
+} from "./refusjon/RefusjonVurderingSteg";
 
 type Props = {
   sak: SakDetaljer;
   refusjon: RefusjonStatusDto;
   erTildeltSaksbehandler: boolean;
   erInnvilget: boolean;
+  onSendt: (utfall: Refusjonsutfall) => void;
 };
-
-type Steg2Props = {
-  sak: SakDetaljer;
-  refusjon: RefusjonStatusDto;
-  utfall: Refusjonsutfall | null;
-  setUtfall: (utfall: Refusjonsutfall) => void;
-  onForrige: () => void;
-};
-
-function VurderingSteg({ sak, refusjon, utfall, setUtfall, onForrige }: Steg2Props) {
-  const [utfallsfeil, setUtfallsfeil] = useState(false);
-  const { sendTilBeslutter, isSaving, error, erMottatt } = useForelopigRefusjonsvurdering(
-    sak.sakId
-  );
-
-  return (
-    <VStack gap="space-24" align="start">
-      {error && (
-        <LocalAlert status="error" role="alert">
-          <LocalAlert.Header>
-            <LocalAlert.Title>Kunne ikke sende til beslutter</LocalAlert.Title>
-          </LocalAlert.Header>
-          <LocalAlert.Content>{error}</LocalAlert.Content>
-        </LocalAlert>
-      )}
-      {erMottatt && (
-        <BodyShort role="status">
-          Vurderingen er mottatt. Venter på at lagringen bekreftes.
-        </BodyShort>
-      )}
-      <RadioGroup
-        legend="Vurdering"
-        value={utfall ?? ""}
-        onChange={(verdi: Refusjonsutfall) => {
-          setUtfall(verdi);
-          setUtfallsfeil(false);
-        }}
-        error={utfallsfeil ? "Velg vurdering." : undefined}
-        disabled={isSaving || erMottatt}
-      >
-        <Radio value="GODKJENN">Godkjenn refusjonskrav</Radio>
-        <Radio value="GODKJENN_REDUSERT" disabled>
-          Godkjenn med redusert beløp (kommer senere)
-        </Radio>
-        <Radio value="AVSLAA" disabled>
-          Avslå refusjonskrav (kommer senere)
-        </Radio>
-      </RadioGroup>
-      {utfall === "GODKJENN" && (
-        <>
-          <RefusjonVurderingKort sak={sak} refusjon={refusjon} tittelNivå="h3" />
-          <RefusjonVurderingsbrev sakId={sak.sakId} refusjonskravId={refusjon.refusjonskravId} />
-        </>
-      )}
-      <HStack gap="space-16">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={onForrige}
-          disabled={isSaving || erMottatt}
-        >
-          Forrige
-        </Button>
-        <Button
-          type="button"
-          loading={isSaving}
-          onClick={() => {
-            if (!utfall) {
-              setUtfallsfeil(true);
-              return;
-            }
-            void sendTilBeslutter(refusjon, utfall);
-          }}
-        >
-          {erMottatt ? "Hent status på nytt" : "Send til beslutter"}
-        </Button>
-      </HStack>
-    </VStack>
-  );
-}
 
 export default function Refusjonskontroll({
   sak,
   refusjon,
   erTildeltSaksbehandler,
   erInnvilget,
+  onSendt,
 }: Props) {
   const sakId = sak.sakId;
   const erKontrollert = refusjon.status === "KONTROLLERT";
   // Et kontrollert krav har allerede fått «Ja» i steg 1.
   const [valg, setValg] = useState(erKontrollert ? "ja" : "");
   const [valgtSteg, setSteg] = useState<1 | 2 | null>(null);
-  const [utfall, setUtfall] = useState<Refusjonsutfall | null>(null);
+  const [utfall, setUtfall] = useState<Refusjonsutfall | null>(
+    refusjon.sisteRetur ? (refusjon.forelopigVurdering?.utfall ?? null) : null
+  );
+  const [redusertSkjema, setRedusertSkjema] = useState<RedusertRefusjonSkjema>({
+    belop:
+      refusjon.forelopigVurdering?.utfall === "GODKJENN_REDUSERT"
+        ? String(refusjon.forelopigVurdering.godkjentBelopKroner)
+        : "",
+    begrunnelse: refusjon.forelopigVurdering?.begrunnelseArbeidsgiver ?? "",
+  });
   const [arsaker, setArsaker] = useState<RefusjonskravArsak[]>([]);
   const [arsaksfeil, setArsaksfeil] = useState(false);
   const { vurder, isSaving, error, erMottatt } = useRefusjonVurdering(sakId);
@@ -225,11 +154,14 @@ export default function Refusjonskontroll({
           </BodyShort>
         </>
       ) : steg === 2 ? (
-        <VurderingSteg
+        <RefusjonVurderingSteg
           sak={sak}
           refusjon={refusjon}
           utfall={utfall}
           setUtfall={setUtfall}
+          skjema={redusertSkjema}
+          setSkjema={setRedusertSkjema}
+          onSendt={onSendt}
           onForrige={() => setSteg(1)}
         />
       ) : (

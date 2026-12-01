@@ -1,5 +1,5 @@
 import { useKontonummer } from "../../hooks/useKontonummer";
-import type { RefusjonStatusDto } from "../../hooks/useRefusjon";
+import type { RefusjonStatusDto, Refusjonsutfall } from "../../hooks/useRefusjon";
 import type { SakDetaljer } from "../../hooks/useSak";
 import { formatKroner } from "../../utils/belop";
 import { formatKontonummer } from "../../utils/formatNummer";
@@ -10,15 +10,19 @@ type Props = {
   sak: SakDetaljer;
   refusjon: RefusjonStatusDto;
   tittelNivå: "h2" | "h3";
+  forslag?: { utfall: Refusjonsutfall; godkjentBelopKroner: number | null };
 };
 
-/** Godkjent beløp er alltid kravets beløp til redusert beløp er bygd. */
 export const refusjonÅUtbetale = (refusjon: RefusjonStatusDto) =>
   refusjon.vedtak?.godkjentBelopKroner ??
   refusjon.forelopigVurdering?.godkjentBelopKroner ??
   refusjon.belopKroner;
 
-export default function RefusjonVurderingKort({ sak, refusjon, tittelNivå }: Props) {
+export default function RefusjonVurderingKort({ sak, refusjon, tittelNivå, forslag }: Props) {
+  const redusert =
+    (forslag?.utfall ?? refusjon.vedtak?.utfall ?? refusjon.forelopigVurdering?.utfall) ===
+    "GODKJENN_REDUSERT";
+  const godkjentBelop = forslag ? forslag.godkjentBelopKroner : refusjonÅUtbetale(refusjon);
   const orgnr = sak.soknad.virksomhet.virksomhetsnummer;
   const oppslag = useKontonummer(refusjon.kontonummer ? null : orgnr);
   const kontonummer = refusjon.kontonummer ?? oppslag.kontonummer;
@@ -33,7 +37,13 @@ export default function RefusjonVurderingKort({ sak, refusjon, tittelNivå }: Pr
 
   const rader: Rad[] = [
     ...(tilskudd !== null ? [{ label: "Tilskudd", verdi: formatKroner(tilskudd) }] : []),
-    { label: "Refusjon å utbetale", verdi: formatKroner(refusjonÅUtbetale(refusjon)) },
+    ...(redusert
+      ? [{ label: "Beløp i refusjonskravet", verdi: formatKroner(refusjon.belopKroner) }]
+      : []),
+    {
+      label: redusert ? "Korrigert beløp" : "Refusjon å utbetale",
+      verdi: godkjentBelop === null ? "Ikke oppgitt" : formatKroner(godkjentBelop),
+    },
     { label: "Kontonummer", verdi: kontotekst },
     { label: "Deltaker", verdi: sak.soknad.ansatt.navn },
     { label: "Arbeidsgiver", verdi: sak.soknad.virksomhet.virksomhetsnavn },
@@ -41,8 +51,10 @@ export default function RefusjonVurderingKort({ sak, refusjon, tittelNivå }: Pr
 
   return (
     <VurderingKort
-      utfall="INNVILGE"
-      tittel="Vurdering - godkjenn refusjonskrav"
+      utfall={redusert ? "INNVILGE_REDUSERT" : "INNVILGE"}
+      tittel={
+        redusert ? "Vurdering - godkjenn med redusert beløp" : "Vurdering - godkjenn refusjonskrav"
+      }
       tittelNivå={tittelNivå}
       rader={rader}
     />

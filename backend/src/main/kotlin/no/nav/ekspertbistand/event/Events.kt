@@ -504,10 +504,21 @@ sealed interface EventData {
         val innstiltAvIdent: String,
         val innstiltAvNavn: String,
         val tidspunkt: Instant,
+        val begrunnelseArbeidsgiver: String?,
     ) : EventData {
         init {
             require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
             require(godkjentBelop <= innvilgetBelop) { "godkjentBelop kan ikke være over innvilget beløp" }
+            when (utfall) {
+                RefusjonsutfallDomain.GODKJENN -> {
+                    require(godkjentBelop == kravBelop)
+                    require(begrunnelseArbeidsgiver == null)
+                }
+                RefusjonsutfallDomain.GODKJENN_REDUSERT -> {
+                    require(godkjentBelop < kravBelop)
+                    require(!begrunnelseArbeidsgiver.isNullOrBlank() && begrunnelseArbeidsgiver.length <= 4000)
+                }
+            }
             require(innstiltAvIdent.isNotBlank() && innstiltAvNavn.isNotBlank())
         }
 
@@ -561,6 +572,7 @@ sealed interface EventData {
         val fattetAvIdent: String,
         val fattetAvNavn: String,
         val tidspunkt: Instant,
+        val utfall: RefusjonsutfallDomain,
     ) : EventData {
         init {
             require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }

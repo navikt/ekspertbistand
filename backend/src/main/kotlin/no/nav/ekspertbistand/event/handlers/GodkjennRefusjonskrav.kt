@@ -5,6 +5,7 @@ import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventHandledResult
 import no.nav.ekspertbistand.event.EventHandler
 import no.nav.ekspertbistand.event.IdempotencyGuard.Companion.idempotencyGuard
+import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.refusjon.godkjennRefusjonskrav
 import no.nav.ekspertbistand.saksbehandling.AktorRolle
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -43,7 +44,10 @@ class GodkjennRefusjonskrav(private val database: Database) : EventHandler<Event
                     soknadId = data.soknadId,
                     utfortAvRolle = AktorRolle.BESLUTTER,
                     utfortAvIdent = data.fattetAvIdent,
-                    notat = "Refusjonskrav godkjent",
+                    notat = when (data.utfall) {
+                        RefusjonsutfallDomain.GODKJENN -> "Refusjonskrav godkjent"
+                        RefusjonsutfallDomain.GODKJENN_REDUSERT -> "Refusjonskrav godkjent med redusert beløp"
+                    },
                     tidspunkt = data.tidspunkt,
                 )
             },

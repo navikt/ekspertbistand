@@ -225,6 +225,7 @@ data class ForelopigRefusjonsvurderingDto(
     val versjon: Int,
     val utfall: Refusjonsutfall,
     val godkjentBelopKroner: Long,
+    val begrunnelseArbeidsgiver: String?,
     val innstiltAvIdent: String,
     val innstiltAvNavn: String,
     val sendtTidspunkt: Instant,
@@ -244,6 +245,7 @@ data class RefusjonReturDto(
 @Serializable
 data class RefusjonsvedtakDto(
     val forelopigVurderingVersjon: Int,
+    val utfall: Refusjonsutfall,
     val godkjentBelopKroner: Long,
     val fattetAvNavn: String,
     val fattetTidspunkt: Instant,

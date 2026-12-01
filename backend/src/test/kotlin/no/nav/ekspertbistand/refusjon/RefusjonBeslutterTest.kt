@@ -10,6 +10,7 @@ import no.nav.ekspertbistand.event.handlers.GodkjennRefusjonskrav
 import no.nav.ekspertbistand.event.handlers.LagreForelopigRefusjonsvurdering
 import no.nav.ekspertbistand.event.handlers.ReturnerRefusjonsvurdering
 import no.nav.ekspertbistand.event.handlers.TildelRefusjonBeslutter
+import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.infrastruktur.UgyldigInputException
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
 import no.nav.ekspertbistand.sak.LagretSak
@@ -85,7 +86,7 @@ class RefusjonBeslutterTest {
             publiserForelopigRefusjonsvurdering(
                 sakId = sak.sakId,
                 kravId = kravId,
-                utfall = Refusjonsutfall.GODKJENN,
+                request = ForelopigRefusjonsvurderingRequest(Refusjonsutfall.GODKJENN),
                 navIdent = ident,
                 navn = "Saksbehandler",
                 tidspunkt = Clock.System.now(),
@@ -151,6 +152,7 @@ class RefusjonBeslutterTest {
         transaction(database) {
             val vedtak = assertNotNull(hentRefusjonsvedtak(kravId))
             assertEquals(1, vedtak.forelopigVurderingVersjon)
+            assertEquals(Refusjonsutfall.GODKJENN, vedtak.utfall)
             assertEquals(50_000, vedtak.godkjentBelopOre)
         }
         assertEquals(REFUSJONSKRAV_ENDRET, godkjenn(database, sak, kravId, 1, beslutter).kode)
@@ -229,5 +231,112 @@ class RefusjonBeslutterTest {
             validerRefusjonRetur(RefusjonReturRequest(1, setOf(ReturArsak.ANNET), "x".repeat(1001)))
         }
         assertEquals("ok", validerRefusjonRetur(RefusjonReturRequest(1, setOf(ReturArsak.ANNET), " ok ")).forklaring)
+    }
+
+    @Test
+    fun `redusert vurdering krever positivt beløp og begrunnelse`() {
+        val gyldig = ForelopigRefusjonsvurderingRequest(Refusjonsutfall.GODKJENN_REDUSERT, 300, " Fordi. ")
+        listOf(null, 0L, -1L, Long.MAX_VALUE).forEach { belop ->
+            assertFailsWith<UgyldigInputException> {
+                validerForelopigRefusjonsvurdering(gyldig.copy(godkjentBelopKroner = belop))
+            }
+        }
+        listOf(null, "", "   ", "x".repeat(4001)).forEach { begrunnelse ->
+            assertFailsWith<UgyldigInputException> {
+                validerForelopigRefusjonsvurdering(gyldig.copy(begrunnelseArbeidsgiver = begrunnelse))
+            }
+        }
+        assertEquals("Fordi.", validerForelopigRefusjonsvurdering(gyldig).begrunnelseArbeidsgiver)
+        assertEquals(4000, validerForelopigRefusjonsvurdering(
+            gyldig.copy(begrunnelseArbeidsgiver = "x".repeat(4000)),
+        ).begrunnelseArbeidsgiver?.length)
+        assertFailsWith<UgyldigInputException> {
+            validerForelopigRefusjonsvurdering(gyldig.copy(utfall = Refusjonsutfall.GODKJENN))
+        }
+        assertEquals(ForelopigRefusjonsvurderingRequest(Refusjonsutfall.GODKJENN),
+            validerForelopigRefusjonsvurdering(ForelopigRefusjonsvurderingRequest(Refusjonsutfall.GODKJENN)))
+    }
+
+    @Test
+    fun `redusert beløp må være under kravet og innenfor tilskuddet`() = testApplicationWithDatabase { db ->
+        val database = db.config.jdbcDatabase
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
+        val antallEventer = transaction(database) { QueuedEvents.selectAll().count() }
+        fun forbered(belop: Long) = transaction(database) {
+            forberedForelopigRefusjonsvurdering(
+                sak.sakId, kravId,
+                ForelopigRefusjonsvurderingRequest(Refusjonsutfall.GODKJENN_REDUSERT, belop, "Dokumenterte utgifter."),
+                saksbehandler, "Saksbehandler", Clock.System.now(),
+            )
+        }
+        listOf(500L, 501L).forEach { belop ->
+            assertFailsWith<UgyldigInputException> { forbered(belop) }
+        }
+        transaction(database) {
+            RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[belopOre] = 150_000 }
+        }
+        assertEquals(BELOP_OVER_TILSKUDD, assertIs<ForberedtRefusjonsvurdering.Avvist>(forbered(1001)).resultat.kode)
+        assertEquals(100_000, assertIs<ForberedtRefusjonsvurdering.Klar>(forbered(1000)).data.godkjentBelop)
+        assertEquals(RefusjonskravStatuskode.KONTROLLERT, status(database, kravId))
+        transaction(database) { assertEquals(antallEventer, QueuedEvents.selectAll().count()) }
+    }
+
+    @Test
+    fun `redusert vurdering bevares gjennom retur og nytt vedtak`() = testApplicationWithDatabase { db ->
+        val database = db.config.jdbcDatabase
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
+        suspend fun send(belop: Long, begrunnelse: String, eventId: Long) {
+            assertEquals(HttpStatusCode.Accepted, transaction(database) {
+                publiserForelopigRefusjonsvurdering(
+                    sak.sakId, kravId,
+                    ForelopigRefusjonsvurderingRequest(Refusjonsutfall.GODKJENN_REDUSERT, belop, begrunnelse),
+                    saksbehandler, "Saksbehandler", Clock.System.now(),
+                )
+            }.status)
+            val event = sisteEvent<EventData.RefusjonskravSendtTilBeslutter>(database)
+            assertEquals(RefusjonsutfallDomain.GODKJENN_REDUSERT, event.utfall)
+            assertEquals(belop * 100, event.godkjentBelop)
+            assertEquals(begrunnelse, event.begrunnelseArbeidsgiver)
+            assertIs<EventHandledResult.Success>(
+                LagreForelopigRefusjonsvurdering(database).handle(Event(eventId, event)),
+            )
+        }
+        send(300, "Første begrunnelse.", 500L)
+        assertEquals(HttpStatusCode.Accepted, tildel(database, sak, kravId, beslutter).status)
+        TildelRefusjonBeslutter(database).handle(Event(501L, sisteEvent<EventData.RefusjonskravTildeltBeslutter>(database)))
+        returner(database, sak, kravId, 1, beslutter)
+        ReturnerRefusjonsvurdering(database).handle(Event(502L, sisteEvent<EventData.RefusjonskravReturnert>(database)))
+        transaction(database) {
+            assertEquals("Første begrunnelse.", hentSisteForelopigRefusjonsvurdering(kravId)?.begrunnelseArbeidsgiver)
+        }
+        send(250, "Ny begrunnelse.", 503L)
+        assertEquals(REFUSJONSVURDERING_ENDRET, godkjenn(database, sak, kravId, 1, beslutter).kode)
+        assertEquals(HttpStatusCode.Accepted, godkjenn(database, sak, kravId, 2, beslutter).status)
+        val event = sisteEvent<EventData.RefusjonskravGodkjent>(database)
+        assertEquals(25_000, event.godkjentBelop)
+        assertEquals(RefusjonsutfallDomain.GODKJENN_REDUSERT, event.utfall)
+        val handler = GodkjennRefusjonskrav(database)
+        assertIs<EventHandledResult.Success>(handler.handle(Event(504L, event)))
+        assertIs<EventHandledResult.Success>(handler.handle(Event(504L, event)))
+        transaction(database) {
+            val vurdering = assertNotNull(hentSisteForelopigRefusjonsvurdering(kravId))
+            assertEquals(Refusjonsutfall.GODKJENN_REDUSERT, vurdering.utfall)
+            assertEquals("Ny begrunnelse.", vurdering.begrunnelseArbeidsgiver)
+            val vedtak = assertNotNull(hentRefusjonsvedtak(kravId))
+            assertEquals(Refusjonsutfall.GODKJENN_REDUSERT, vedtak.utfall)
+            assertEquals(25_000, vedtak.godkjentBelopOre)
+            assertEquals("GODKJENN_REDUSERT", RefusjonsvedtakTable.selectAll().single()[RefusjonsvedtakTable.utfall])
+        }
+        assertEquals(RefusjonskravStatuskode.GODKJENT, status(database, kravId))
+    }
+
+    @Test
+    fun `reduserte eventer avviser feil beløp og begrunnelse`() {
+        val event = no.nav.ekspertbistand.event.TestEventData.refusjonskravSendtTilBeslutter
+        assertFailsWith<IllegalArgumentException> { event.copy(godkjentBelop = event.kravBelop + 1) }
+        assertFailsWith<IllegalArgumentException> { event.copy(utfall = RefusjonsutfallDomain.GODKJENN_REDUSERT) }
+        assertFailsWith<IllegalArgumentException> {
+            event.copy(utfall = RefusjonsutfallDomain.GODKJENN_REDUSERT, godkjentBelop = 100, begrunnelseArbeidsgiver = " ")
+        }
     }
 }

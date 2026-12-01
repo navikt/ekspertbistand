@@ -32,7 +32,9 @@ Dokumentkontrollen og oppgavene følger fortsatt
 | Skisse 1358-22587 | Etter sending vises en kvittering med valgt vurdering og lenke tilbake til listen. |
 | Skisse 1358-22074 | Ved senere åpning av saken vises den sendte vurderingen med låste felt og brevforhåndsvisning. |
 
-### Forslag som skal avklares ved gjennomgang
+### Godkjente valg
+
+Bruker godkjente spesifikasjonen 2026-12-01.
 
 - Behold `GODKJENT` som status etter beslutning. Bruk
   `GODKJENN_REDUSERT` som utfall på vurderingen og vedtaket, ikke en ny
@@ -49,6 +51,8 @@ Dokumentkontrollen og oppgavene følger fortsatt
   Skissene veksler mellom «foreløpig vedtak» og «foreløpig vurdering».
 - Kvitteringen lover ikke at arbeidsgiver blir varslet. Varsling er
   fortsatt utenfor denne endringen, selv om skisse 1358-22587 omtaler det.
+- Full og redusert godkjenning viser samme kvitteringsside etter sending
+  til beslutter, med vurderingsteksten som hører til valgt utfall.
 
 ## Skisser og Aksel
 
@@ -106,7 +110,12 @@ ingen vurdering eller event.
   «Hent status på nytt» følger eksisterende asynkrone flyt.
 - Etter retur fra beslutter fylles siste beløp og begrunnelse inn igjen,
   men de kan endres før ny forhåndsvisning og innsending.
-- Full godkjenning beholder eksisterende oppførsel.
+- Full godkjenning bruker samme kvitteringsside som redusert godkjenning.
+  Resten av oppførselen beholdes.
+- Ved full godkjenning av et krav over tilskuddet vises en forklaring som
+  peker til redusert godkjenning. Vurderingskortet og brevet vises ikke,
+  og sending er deaktivert. Manglende tilskuddsbeløp stopper også full
+  godkjenning med en forklaring.
 
 ### API og validering
 
@@ -144,8 +153,9 @@ Utvid eksisterende `POST …/refusjon/{refusjonskravId}/forelopig-vurdering`:
   Konverteringen mellom dem skal være uttømmende.
 - `RefusjonskravSendtTilBeslutter` bærer korrigert beløp, opprinnelig
   krav, tilskudd og begrunnelse. Beløp i eventer og database er i øre.
-- Nytt begrunnelsesfelt må kunne mangle i historiske fullgodkjenninger.
-  Det er påkrevd for nye eventer med redusert utfall.
+- Eventfeltene er eksplisitte. Begrunnelsen er null ved full godkjenning
+  og påkrevd ved redusert godkjenning. Bruker avklarte 2026-12-01 at
+  branchen ikke er deployet og ikke trenger bakoverkompatibilitet.
 - Legg til nullable `begrunnelse_arbeidsgiver` i
   `forelopig_refusjonsvurdering` gjennom en ny migrering.
   Ikke endre tidligere migreringer.
@@ -169,7 +179,9 @@ Utvid eksisterende `POST …/refusjon/{refusjonskravId}/forelopig-vurdering`:
   eller returnere.
 - Status-DTO-en må eksponere redusert utfall og begrunnelse på den
   foreløpige vurderingen. Etter godkjenning skal visningen fortsatt
-  vise det korrigerte beløpet og den godkjente vurderingen.
+  vise det korrigerte beløpet og den godkjente vurderingen. Vedtaks-DTO-en
+  eksponerer vedtakets eget utfall, som godkjentvisningen og brevet
+  bruker sammen med vedtakets beløp.
 - Arbeidsgivers eksisterende statusvisning fortsetter å vise
   `GODKJENT`. Ny detaljvisning til arbeidsgiver er ikke med her.
 
@@ -194,8 +206,8 @@ Utvid eksisterende `POST …/refusjon/{refusjonskravId}/forelopig-vurdering`:
   over tilskuddet og gyldig reduksjon. Krav over tilskuddet kan reduseres
   til et gyldig beløp.
 - Begrunnelse: manglende, blank, 4000 tegn og 4001 tegn.
-- Historiske eventer uten begrunnelse kan fortsatt deserialiseres.
-  Nye reduserte eventer krever gyldig begrunnelse og beløp.
+- Eventer krever eksplisitte felt. Reduserte eventer krever gyldig
+  begrunnelse og beløp.
 - Full godkjenning, dokumentkontroll, oppgaveprioritet og retur virker
   som før. Ingen nye oppgavetyper eller statuser.
 - Hendelser og projeksjoner bevarer beløp og begrunnelse gjennom sending,

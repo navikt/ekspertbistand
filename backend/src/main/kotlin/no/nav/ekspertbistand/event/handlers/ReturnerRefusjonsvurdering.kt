@@ -13,7 +13,7 @@ import kotlin.reflect.KClass
 import kotlin.time.ExperimentalTime
 
 /**
- * Lagrer returen og setter kravet tilbake til `MOTTATT`. Saksloggen får ikke forklaringen.
+ * Lagrer returen og setter kravet tilbake til `KONTROLLERT`. Saksloggen får ikke forklaringen.
  * Publiserer én [EventData.SakOppdatert] til saksloggen når kravet ble endret.
  * Se `specifications/godkjenn_refusjonskrav.md`.
  */

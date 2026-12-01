@@ -41,6 +41,7 @@ object ForelopigRefusjonsvurderingTable : Table("forelopig_refusjonsvurdering") 
     val utfall = text("utfall")
     /** I øre. */
     val godkjentBelop = long("godkjent_belop")
+    val begrunnelseArbeidsgiver = text("begrunnelse_arbeidsgiver").nullable()
     val innstiltAvIdent = text("innstilt_av_ident")
     val innstiltAvNavn = text("innstilt_av_navn")
     val sendtTidspunkt = timestamp("sendt_tidspunkt")
@@ -87,6 +88,7 @@ data class ForelopigRefusjonsvurdering(
     val versjon: Int,
     val utfall: Refusjonsutfall,
     val godkjentBelopOre: Long,
+    val begrunnelseArbeidsgiver: String?,
     val innstiltAvIdent: String,
     val innstiltAvNavn: String,
     val sendtTidspunkt: Instant,
@@ -104,6 +106,7 @@ data class RefusjonRetur(
 @OptIn(ExperimentalTime::class)
 data class Refusjonsvedtak(
     val forelopigVurderingVersjon: Int,
+    val utfall: Refusjonsutfall,
     val godkjentBelopOre: Long,
     val fattetAvNavn: String,
     val fattetTidspunkt: Instant,
@@ -213,6 +216,7 @@ fun hentSisteForelopigRefusjonsvurderinger(kravIder: Collection<UUID>): Map<UUID
                 versjon = rad[ForelopigRefusjonsvurderingTable.versjon],
                 utfall = Refusjonsutfall.valueOf(rad[ForelopigRefusjonsvurderingTable.utfall]),
                 godkjentBelopOre = rad[ForelopigRefusjonsvurderingTable.godkjentBelop],
+                begrunnelseArbeidsgiver = rad[ForelopigRefusjonsvurderingTable.begrunnelseArbeidsgiver],
                 innstiltAvIdent = rad[ForelopigRefusjonsvurderingTable.innstiltAvIdent],
                 innstiltAvNavn = rad[ForelopigRefusjonsvurderingTable.innstiltAvNavn],
                 sendtTidspunkt = rad[ForelopigRefusjonsvurderingTable.sendtTidspunkt],
@@ -273,6 +277,7 @@ fun hentRefusjonsvedtak(kravId: UUID): Refusjonsvedtak? =
         )
         .select(
             ForelopigRefusjonsvurderingTable.versjon,
+            RefusjonsvedtakTable.utfall,
             RefusjonsvedtakTable.godkjentBelop,
             RefusjonsvedtakTable.fattetAvNavn,
             RefusjonsvedtakTable.fattetTidspunkt,
@@ -282,6 +287,7 @@ fun hentRefusjonsvedtak(kravId: UUID): Refusjonsvedtak? =
         ?.let {
             Refusjonsvedtak(
                 forelopigVurderingVersjon = it[ForelopigRefusjonsvurderingTable.versjon],
+                utfall = Refusjonsutfall.valueOf(it[RefusjonsvedtakTable.utfall]),
                 godkjentBelopOre = it[RefusjonsvedtakTable.godkjentBelop],
                 fattetAvNavn = it[RefusjonsvedtakTable.fattetAvNavn],
                 fattetTidspunkt = it[RefusjonsvedtakTable.fattetTidspunkt],
@@ -320,6 +326,7 @@ fun lagreForelopigRefusjonsvurdering(
         it[ForelopigRefusjonsvurderingTable.eventId] = eventId
         it[utfall] = data.utfall.name
         it[godkjentBelop] = data.godkjentBelop
+        it[begrunnelseArbeidsgiver] = data.begrunnelseArbeidsgiver
         it[innstiltAvIdent] = data.innstiltAvIdent
         it[innstiltAvNavn] = data.innstiltAvNavn
         it[sendtTidspunkt] = data.tidspunkt

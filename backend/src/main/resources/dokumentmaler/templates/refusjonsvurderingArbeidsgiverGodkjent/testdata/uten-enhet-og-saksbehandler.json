@@ -9,6 +9,8 @@
   },
   "kravBelop": "18 400",
   "godkjentBelop": "18 400",
+  "redusert": false,
+  "begrunnelseArbeidsgiver": null,
   "navEnhet": null,
   "saksbehandler": null
 }

@@ -259,11 +259,20 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
 
 - `forelopig_refusjonsvurdering`: én rad per innsending til beslutter, med `versjon` per krav,
   `utfall`, `godkjent_belop` (øre) og hvem som sendte.
+- V47 legger til `begrunnelse_arbeidsgiver TEXT`. Den er null ved `GODKJENN` og påkrevd
+  med 1 til 4000 tegn etter trimming ved `GODKJENN_REDUSERT`. Migreringen åpner også
+  for `GODKJENN_REDUSERT` i utfallsreglene på vurderingen og vedtaket.
 - `refusjonsvedtak`: beslutters godkjenning, én rad per krav. Peker på vurderingsversjonen som ble
-  godkjent.
+  godkjent, og beholder utfall og godkjent beløp fra denne.
+  Lesemodellen og API-et eksponerer vedtakets eget utfall. Godkjentvisningen og brevet bruker
+  vedtakets utfall og beløp, ikke utfallet fra den foreløpige vurderingen.
 - `refusjon_retur`: én rad per retur, med `aarsaker` (`ReturArsak`) og `forklaring`.
 - Alle tre peker på `refusjonskrav` og skrives av eventhandlere. Se
-  [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md).
+  [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md) og
+  [`godkjenn_refusjonskrav_redusert.md`](godkjenn_refusjonskrav_redusert.md).
+- `RefusjonskravSendtTilBeslutter` inneholder beløpsgrunnlaget, utfallet og begrunnelsen.
+  `RefusjonskravGodkjent` inneholder godkjent beløp og utfall, slik at handlerne ikke
+  trenger å slå opp utfallet i projeksjoner.
 
 ### `vedlegg`
 

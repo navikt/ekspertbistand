@@ -2,10 +2,11 @@ package no.nav.ekspertbistand.event.domain
 
 import kotlinx.serialization.Serializable
 
-/** Utfallet saksbehandler sender til beslutter for et refusjonskrav. Bare godkjenning finnes nå. */
+/** Utfallet saksbehandler sender til beslutter for et refusjonskrav. */
 @Serializable
 enum class RefusjonsutfallDomain {
     GODKJENN,
+    GODKJENN_REDUSERT,
 }
 
 /** Beslutters årsak til å returnere en foreløpig vurdering. */

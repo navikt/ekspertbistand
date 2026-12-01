@@ -16,6 +16,8 @@
     },
     "kravBelop": { "type": "string" },
     "godkjentBelop": { "type": "string" },
+    "redusert": { "type": "boolean" },
+    "begrunnelseArbeidsgiver": { "type": ["string", "null"] },
     "navEnhet": { "type": ["string", "null"] },
     "saksbehandler": { "type": ["string", "null"] }
   },

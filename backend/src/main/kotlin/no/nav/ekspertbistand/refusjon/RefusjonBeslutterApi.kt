@@ -60,7 +60,42 @@ const val BELOP_OVER_TILSKUDD = "BELOP_OVER_TILSKUDD"
 const val IKKE_TILDELT_BESLUTTER = "IKKE_TILDELT_BESLUTTER"
 
 @Serializable
-data class ForelopigRefusjonsvurderingRequest(val utfall: Refusjonsutfall)
+data class ForelopigRefusjonsvurderingRequest(
+    val utfall: Refusjonsutfall,
+    val godkjentBelopKroner: Long? = null,
+    val begrunnelseArbeidsgiver: String? = null,
+)
+
+const val MAKS_BEGRUNNELSE_REFUSJON = 4000
+
+internal fun validerForelopigRefusjonsvurdering(
+    request: ForelopigRefusjonsvurderingRequest,
+): ForelopigRefusjonsvurderingRequest {
+    val begrunnelse = request.begrunnelseArbeidsgiver?.trim()
+    when (request.utfall) {
+        Refusjonsutfall.GODKJENN -> {
+            if (request.godkjentBelopKroner != null) {
+                throw UgyldigInputException("godkjentBelopKroner", "skal ikke settes ved full godkjenning")
+            }
+            if (request.begrunnelseArbeidsgiver != null) {
+                throw UgyldigInputException("begrunnelseArbeidsgiver", "skal ikke settes ved full godkjenning")
+            }
+        }
+        Refusjonsutfall.GODKJENN_REDUSERT -> {
+            val belop = request.godkjentBelopKroner
+            if (belop == null || belop <= 0 || belop > Long.MAX_VALUE / 100) {
+                throw UgyldigInputException("godkjentBelopKroner", "må være et positivt heltall i kroner")
+            }
+            if (begrunnelse.isNullOrEmpty()) {
+                throw UgyldigInputException("begrunnelseArbeidsgiver", "påkrevd")
+            }
+            if (begrunnelse.length > MAKS_BEGRUNNELSE_REFUSJON) {
+                throw UgyldigInputException("begrunnelseArbeidsgiver", "for lang (over $MAKS_BEGRUNNELSE_REFUSJON tegn)")
+            }
+        }
+    }
+    return request.copy(begrunnelseArbeidsgiver = begrunnelse)
+}
 
 @Serializable
 data class RefusjonsvedtakRequest(val forelopigVurderingVersjon: Int)
@@ -119,7 +154,7 @@ suspend fun Application.configureRefusjonBeslutterApiV1() {
                         publiserForelopigRefusjonsvurdering(
                             sakId = kall.sakId,
                             kravId = kall.kravId,
-                            utfall = request.utfall,
+                            request = request,
                             navIdent = kall.principal.navIdent,
                             navn = kall.principal.navn,
                             tidspunkt = Clock.System.now(),
@@ -262,43 +297,82 @@ private fun laasInnvilgetSak(sakId: UUID): Pair<ResultRow?, RefusjonBeslutterRes
 internal fun JdbcTransaction.publiserForelopigRefusjonsvurdering(
     sakId: UUID,
     kravId: UUID,
-    utfall: Refusjonsutfall,
+    request: ForelopigRefusjonsvurderingRequest,
     navIdent: String,
     navn: String,
     tidspunkt: Instant,
 ): RefusjonBeslutterResultat {
-    val (sak, avslag) = laasInnvilgetSak(sakId)
-    if (sak == null) return checkNotNull(avslag)
-    if (sak[SakTable.saksbehandlerIdent] != navIdent) {
-        return resultat(HttpStatusCode.Forbidden, IKKE_TILDELT_SAK, "Du er ikke tildelt saken")
+    return when (val forberedt = forberedForelopigRefusjonsvurdering(sakId, kravId, request, navIdent, navn, tidspunkt)) {
+        is ForberedtRefusjonsvurdering.Avvist -> forberedt.resultat
+        is ForberedtRefusjonsvurdering.Klar -> {
+            publishEventQueue(forberedt.data)
+            resultat(HttpStatusCode.Accepted, "SENDT_TIL_BESLUTTER", "Refusjonskravet er sendt til beslutter")
+        }
     }
-    val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return kravIkkeFunnet
-    if (!krav.erNyeste || krav.status != RefusjonskravStatuskode.KONTROLLERT) return kravEndret
-    if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) {
-        return resultat(
-            HttpStatusCode.Conflict, SLUTTRAPPORT_IKKE_BEKREFTET,
-            "Sluttrapporten må være bekreftet før refusjonskravet kan godkjennes",
+}
+
+internal sealed interface ForberedtRefusjonsvurdering {
+    data class Avvist(val resultat: RefusjonBeslutterResultat) : ForberedtRefusjonsvurdering
+    data class Klar(val data: EventData.RefusjonskravSendtTilBeslutter) : ForberedtRefusjonsvurdering
+}
+
+/** Felles kontroll for innsending og PDF-forhåndsvisning. Publiserer ingen event. */
+@OptIn(ExperimentalTime::class)
+internal fun JdbcTransaction.forberedForelopigRefusjonsvurdering(
+    sakId: UUID,
+    kravId: UUID,
+    request: ForelopigRefusjonsvurderingRequest,
+    navIdent: String,
+    navn: String,
+    tidspunkt: Instant,
+): ForberedtRefusjonsvurdering {
+    val gyldig = validerForelopigRefusjonsvurdering(request)
+    val (sak, avslag) = laasInnvilgetSak(sakId)
+    if (sak == null) return ForberedtRefusjonsvurdering.Avvist(checkNotNull(avslag))
+    if (sak[SakTable.saksbehandlerIdent] != navIdent) {
+        return ForberedtRefusjonsvurdering.Avvist(
+            resultat(HttpStatusCode.Forbidden, IKKE_TILDELT_SAK, "Du er ikke tildelt saken"),
         )
     }
-    val innvilgetBelopOre = hentInnvilgetBelopKroner(sakId)?.toLong()?.times(100)
-    if (innvilgetBelopOre == null || krav.belopOre > innvilgetBelopOre) {
-        return resultat(HttpStatusCode.Conflict, BELOP_OVER_TILSKUDD, "Beløpet er høyere enn innvilget tilskudd")
+    val krav = hentRefusjonskravBeslutning(sakId, kravId)
+        ?: return ForberedtRefusjonsvurdering.Avvist(kravIkkeFunnet)
+    if (!krav.erNyeste || krav.status != RefusjonskravStatuskode.KONTROLLERT) {
+        return ForberedtRefusjonsvurdering.Avvist(kravEndret)
     }
-    publishEventQueue(
+    if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) {
+        return ForberedtRefusjonsvurdering.Avvist(resultat(
+            HttpStatusCode.Conflict, SLUTTRAPPORT_IKKE_BEKREFTET,
+            "Sluttrapporten må være bekreftet før refusjonskravet kan godkjennes",
+        ))
+    }
+    val godkjentBelopOre = when (gyldig.utfall) {
+        Refusjonsutfall.GODKJENN -> krav.belopOre
+        Refusjonsutfall.GODKJENN_REDUSERT -> checkNotNull(gyldig.godkjentBelopKroner) * 100
+    }
+    if (gyldig.utfall == Refusjonsutfall.GODKJENN_REDUSERT && godkjentBelopOre >= krav.belopOre) {
+        throw UgyldigInputException("godkjentBelopKroner", "må være lavere enn beløpet i refusjonskravet")
+    }
+    val innvilgetBelopOre = hentInnvilgetBelopKroner(sakId)?.toLong()?.times(100)
+    if (innvilgetBelopOre == null || godkjentBelopOre > innvilgetBelopOre) {
+        return ForberedtRefusjonsvurdering.Avvist(
+            resultat(HttpStatusCode.Conflict, BELOP_OVER_TILSKUDD, "Beløpet er høyere enn innvilget tilskudd"),
+        )
+    }
+    return ForberedtRefusjonsvurdering.Klar(
         EventData.RefusjonskravSendtTilBeslutter(
             refusjonskravId = kravId.toString(),
             sakId = sakId.toString(),
             soknadId = sak[SakTable.soknadId].toString(),
-            utfall = utfall.tilDomain(),
+            utfall = gyldig.utfall.tilDomain(),
             kravBelop = krav.belopOre,
-            godkjentBelop = krav.belopOre,
+            godkjentBelop = godkjentBelopOre,
             innvilgetBelop = innvilgetBelopOre,
+            begrunnelseArbeidsgiver = gyldig.begrunnelseArbeidsgiver,
             innstiltAvIdent = navIdent,
             innstiltAvNavn = navn,
             tidspunkt = tidspunkt,
         )
     )
-    return resultat(HttpStatusCode.Accepted, "SENDT_TIL_BESLUTTER", "Refusjonskravet er sendt til beslutter")
 }
 
 /** Låser saken, sjekker [refusjonBeslutterTildelingHindring] og publiserer tildelingen. */
@@ -363,6 +437,7 @@ internal fun JdbcTransaction.publiserRefusjonsvedtak(
             soknadId = sak[SakTable.soknadId].toString(),
             forelopigVurderingVersjon = vurdering.versjon,
             godkjentBelop = vurdering.godkjentBelopOre,
+            utfall = vurdering.utfall.tilDomain(),
             fattetAvIdent = navIdent,
             fattetAvNavn = navn,
             tidspunkt = tidspunkt,
