@@ -15,6 +15,7 @@ import no.nav.ekspertbistand.saksbehandling.refusjonsvurderingsbrevData
 import no.nav.ekspertbistand.saksbehandling.tolkSoknadssum
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrevData
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
@@ -158,13 +159,18 @@ class DokumentmalTest {
                 navEnhet = enhet,
                 saksbehandler = saksbehandler,
                 dato = LocalDate(2026, 11, 30),
+                fattet = false,
             )
 
-            kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data) }
-
-            val rendret = requireNotNull(html)
-            validerHtml(rendret, medHeaderFooter = true)
-            assertTrue(data.godkjentBelop in rendret, "brevet mangler beløpet")
+            listOf(false, true).forEach { fattet ->
+                kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data.copy(fattet = fattet)) }
+                val rendret = requireNotNull(html)
+                validerHtml(rendret, medHeaderFooter = true)
+                val tittel = if (fattet) "Vedtak - refusjon" else "Foreløpig vurdering - refusjon"
+                assertEquals(tittel, Jsoup.parse(rendret).select("h1").text())
+                assertTrue(data.godkjentBelop in rendret, "brevet mangler beløpet")
+                assertTrue("Utkast. Teksten i brevet er ikke ferdig." in rendret)
+            }
         }
     }
 
@@ -182,6 +188,7 @@ class DokumentmalTest {
             navEnhet = "Nav Test",
             saksbehandler = "Saksbehandler",
             dato = LocalDate(2026, 12, 1),
+            fattet = false,
         )
         kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data) }
         val rendret = requireNotNull(html)

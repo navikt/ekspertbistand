@@ -606,6 +606,7 @@ class SakDokumentApiTest {
             LagreForelopigRefusjonsvurdering(db.config.jdbcDatabase).handle(Event(600L, event))
             val lagret = oppsett.client.get("$url/brev") { bearerAuth(gyldigToken) }
             assertPdfResponse(lagret, "attachment", "forelopig-vurdering-refusjon.pdf", stubPdf)
+            assertTrue("<h1>Foreløpig vurdering - refusjon</h1>" in brevHtml.last())
             assertTrue("Dokumenterte utgifter." in brevHtml.last())
             assertTrue("15\u00a0000" in brevHtml.last())
             val metadata = oppsett.client.get("/api/saksbehandling/v1/saker/${sak.sakId}/refusjon") {
@@ -643,7 +644,9 @@ class SakDokumentApiTest {
             assertEquals(Refusjonsutfall.GODKJENN_REDUSERT, vedtak.utfall)
             assertEquals(15000, vedtak.godkjentBelopKroner)
             val godkjentBrev = oppsett.client.get("$url/brev") { bearerAuth(gyldigToken) }
-            assertPdfResponse(godkjentBrev, "attachment", "forelopig-vurdering-refusjon.pdf", stubPdf)
+            assertPdfResponse(godkjentBrev, "attachment", "vedtak-refusjon.pdf", stubPdf)
+            assertTrue("<h1>Vedtak - refusjon</h1>" in brevHtml.last())
+            assertTrue("Utkast. Teksten i brevet er ikke ferdig." in brevHtml.last())
             assertTrue("Dokumenterte utgifter." in brevHtml.last())
             assertTrue("15\u00a0000" in brevHtml.last())
         }

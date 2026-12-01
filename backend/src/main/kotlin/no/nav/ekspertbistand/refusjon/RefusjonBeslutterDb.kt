@@ -1,7 +1,9 @@
 package no.nav.ekspertbistand.refusjon
 
 import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.saksbehandling.KildeTilBehandling
 import no.nav.ekspertbistand.saksbehandling.ReturArsak
+import no.nav.ekspertbistand.saksbehandling.SakTable
 import no.nav.ekspertbistand.vedlegg.SluttrapportStatus
 import no.nav.ekspertbistand.vedlegg.SluttrapportTable
 import org.jetbrains.exposed.v1.core.JoinType
@@ -110,6 +112,16 @@ data class Refusjonsvedtak(
     val godkjentBelopOre: Long,
     val fattetAvNavn: String,
     val fattetTidspunkt: Instant,
+)
+
+@OptIn(ExperimentalTime::class)
+data class RefusjonsvedtakArbeidsgiver(
+    val utfall: Refusjonsutfall,
+    val godkjentBelopOre: Long,
+    val fattetTidspunkt: Instant,
+    val kravBelopOre: Long,
+    val begrunnelseArbeidsgiver: String?,
+    val saksbehandlerNavn: String,
 )
 
 /** Det beslutterhandlingene trenger å vite om et refusjonskrav. */
@@ -293,6 +305,48 @@ fun hentRefusjonsvedtak(kravId: UUID): Refusjonsvedtak? =
                 fattetTidspunkt = it[RefusjonsvedtakTable.fattetTidspunkt],
             )
         }
+
+/** Leser bare endelig vedtak og den vurderingen vedtaket peker på. Må kalles i en transaksjon. */
+@OptIn(ExperimentalTime::class)
+fun hentRefusjonsvedtakForArbeidsgiver(soknadId: UUID): RefusjonsvedtakArbeidsgiver? {
+    val sak = SakTable.select(SakTable.sakId, SakTable.kildeTilBehandling)
+        .where { SakTable.soknadId eq soknadId }
+        .singleOrNull()
+        ?: return null
+    if (sak[SakTable.kildeTilBehandling] != KildeTilBehandling.EKSPERTBISTAND.name) return null
+    val krav = hentNyesteRefusjonskrav(sak[SakTable.sakId]) ?: return null
+    if (krav[RefusjonskravTable.status] != RefusjonskravStatuskode.GODKJENT.name) return null
+    val kravId = krav[RefusjonskravTable.id].value
+    return RefusjonsvedtakTable
+        .join(
+            ForelopigRefusjonsvurderingTable,
+            JoinType.INNER,
+            RefusjonsvedtakTable.forelopigRefusjonsvurderingId,
+            ForelopigRefusjonsvurderingTable.id,
+        )
+        .select(
+            RefusjonsvedtakTable.utfall,
+            RefusjonsvedtakTable.godkjentBelop,
+            RefusjonsvedtakTable.fattetTidspunkt,
+            ForelopigRefusjonsvurderingTable.begrunnelseArbeidsgiver,
+            ForelopigRefusjonsvurderingTable.innstiltAvNavn,
+        )
+        .where {
+            (RefusjonsvedtakTable.refusjonskravId eq kravId) and
+                (ForelopigRefusjonsvurderingTable.refusjonskravId eq kravId)
+        }
+        .singleOrNull()
+        ?.let {
+            RefusjonsvedtakArbeidsgiver(
+                utfall = Refusjonsutfall.valueOf(it[RefusjonsvedtakTable.utfall]),
+                godkjentBelopOre = it[RefusjonsvedtakTable.godkjentBelop],
+                fattetTidspunkt = it[RefusjonsvedtakTable.fattetTidspunkt],
+                kravBelopOre = krav[RefusjonskravTable.belopOre],
+                begrunnelseArbeidsgiver = it[ForelopigRefusjonsvurderingTable.begrunnelseArbeidsgiver],
+                saksbehandlerNavn = it[ForelopigRefusjonsvurderingTable.innstiltAvNavn],
+            )
+        }
+}
 
 /** Status på nyeste sluttrapport for saken, eller null uten sluttrapport. Må kalles i en pågående transaksjon. */
 fun hentNyesteSluttrapportStatus(sakId: UUID): SluttrapportStatus? =

@@ -333,6 +333,9 @@ test("beslutter kan godkjenne refusjonskrav", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Foreløpig vurdering sendt til beslutter", exact: true })
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Foreløpig vurdering - refusjon.pdf" })
+  ).toHaveAttribute("href", /fattet=false$/);
   await page.getByRole("button", { name: "Tildel meg som beslutter" }).click();
   await expect(
     page.getByRole("heading", { name: "Foreløpig vurdering til godkjenning" })
@@ -341,6 +344,13 @@ test("beslutter kan godkjenne refusjonskrav", async ({ page }) => {
   expect(uu.violations).toEqual([]);
   await page.getByRole("button", { name: "Godkjenn", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Refusjonskrav godkjent" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Vedtak - refusjon.pdf" })).toHaveAttribute(
+    "href",
+    /fattet=true$/
+  );
+  await expect(page.getByRole("link", { name: "Foreløpig vurdering - refusjon.pdf" })).toHaveCount(
+    0
+  );
   await expect(page.getByRole("tab", { name: "Refusjon", exact: true })).toBeVisible();
 });
 
@@ -355,11 +365,34 @@ test("beslutter kan sende refusjonskrav i retur", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "I retur av beslutter" })).toBeVisible();
   await expect(page.getByText("Beløpet må sjekkes.")).toBeVisible();
   await expect(kontrollvalg(page)).toHaveCount(0);
+
+  const returkort = page.locator('.aksel-base-alert[data-color="info"]').filter({
+    has: page.getByRole("heading", { name: "I retur av beslutter" }),
+  });
+  await expect(returkort).toHaveCount(1);
+  for (const width of [375, 768, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 1080 });
+    await expect
+      .poll(async () =>
+        returkort.evaluate((kort) => {
+          const forelder = kort.parentElement;
+          if (!forelder) throw new Error("Returkortet mangler en forelder.");
+          const stil = getComputedStyle(forelder);
+          const tilgjengeligBredde =
+            forelder.clientWidth -
+            Number.parseFloat(stil.paddingLeft) -
+            Number.parseFloat(stil.paddingRight);
+          return Math.abs(kort.getBoundingClientRect().width - tilgjengeligBredde);
+        })
+      )
+      .toBeLessThanOrEqual(1);
+  }
 });
 
 test("viser godkjent refusjonskrav uten skjema", async ({ page }) => {
   await openMockedPage(page, "/oversikt/9c2f7a10-0000-4000-8000-000000002032?fane=refusjon");
   await expect(page.getByRole("heading", { name: "Refusjonskrav godkjent" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Vedtak - refusjon.pdf" })).toBeVisible();
   await expect(page.getByText("Bea Beslutter").first()).toBeVisible();
   await expect(kontrollvalg(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send til beslutter" })).toHaveCount(0);

@@ -94,6 +94,7 @@ export function RefusjonGodkjent({ sak, refusjon }: Props) {
         sakId={sak.sakId}
         refusjonskravId={refusjon.refusjonskravId}
         versjon={refusjon.vedtak?.forelopigVurderingVersjon ?? null}
+        fattet={true}
       />
     </VStack>
   );
@@ -127,6 +128,7 @@ export function RefusjonTilBeslutning({ sak, refusjon }: Props) {
         sakId={sak.sakId}
         refusjonskravId={refusjon.refusjonskravId}
         versjon={vurdering?.versjon ?? null}
+        fattet={false}
       />
       {!erBeslutter && refusjon.kanTildeleMegSomBeslutter && (
         <VStack gap="space-8" align="start">

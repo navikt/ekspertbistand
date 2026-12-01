@@ -10,7 +10,7 @@ export default function ReturInfoKort({
   retur: Pick<Retur, "aarsaker" | "forklaring" | "returnertAvNavn">;
 }) {
   return (
-    <InfoCard data-color="info" size="small">
+    <InfoCard data-color="info" size="small" style={{ width: "100%" }}>
       <InfoCard.Header icon={<ArrowUndoIcon aria-hidden />}>
         <InfoCard.Title as="h2">I retur av beslutter</InfoCard.Title>
       </InfoCard.Header>

@@ -5,11 +5,12 @@ import kotlinx.serialization.Serializable
 import no.nav.ekspertbistand.refusjon.Refusjonsutfall
 
 /**
- * Payload til brevet på foreløpig vurdering av refusjonskrav (mal `refusjonsvurderingArbeidsgiverGodkjent`).
+ * Payload til foreløpig vurdering og vedtak om refusjon (mal `refusjonsvurderingArbeidsgiverGodkjent`).
  * Brevet er et utkast. Bare forhåndsvisning, ingen journalføring. Se `specifications/godkjenn_refusjonskrav.md`.
  */
 @Serializable
 data class RefusjonsvurderingsbrevData(
+    val fattet: Boolean,
     val dato: String,
     val deltaker: VedtaksbrevData.Deltaker,
     val arbeidsgiver: VedtaksbrevData.Arbeidsgiver,
@@ -31,7 +32,9 @@ fun refusjonsvurderingsbrevData(
     navEnhet: String?,
     saksbehandler: String?,
     dato: LocalDate,
+    fattet: Boolean,
 ) = RefusjonsvurderingsbrevData(
+    fattet = fattet,
     dato = dato.somBrevdato(),
     deltaker = VedtaksbrevData.Deltaker(navn = deltakerNavn),
     arbeidsgiver = arbeidsgiver,

@@ -339,6 +339,9 @@ export function useForelopigRefusjonsvurdering(sakId: string) {
   return { sendTilBeslutter, isSaving, error, erMottatt };
 }
 
+export const refusjonsbrevFilnavn = (fattet: boolean) =>
+  fattet ? "Vedtak - refusjon.pdf" : "Foreløpig vurdering - refusjon.pdf";
+
 export function useRefusjonsvurderingForhandsvisning(sakId: string, kravId: string) {
   const [blob, setBlob] = useState<Blob>();
   const [error, setError] = useState<string | null>(null);
@@ -347,7 +350,7 @@ export function useRefusjonsvurderingForhandsvisning(sakId: string, kravId: stri
   useEffect(() => () => controller.current?.abort(), []);
   const url = useObjectUrl(blob);
   const fil: PdfFil | undefined =
-    blob && url ? { url, innhold: blob, filnavn: "Foreløpig vurdering - refusjon" } : undefined;
+    blob && url ? { url, innhold: blob, filnavn: refusjonsbrevFilnavn(false) } : undefined;
 
   const nullstill = () => {
     controller.current?.abort();

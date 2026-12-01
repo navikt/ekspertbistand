@@ -55,7 +55,7 @@ vedlegg.
 | Avklaring i samtalen, 2026-11-30 | Beslutterdelen (tildeling, godkjenning og retur) bygges i samme omgang. |
 | Avklaring i samtalen, 2026-11-30 | Beslutningen skal se ut og virke som for søknaden. |
 | Avklaring i samtalen, 2026-11-30 | Steg 2 viser alle tre valgene. «Godkjenn med redusert beløp» og «Avslå» er deaktivert til de er bygd. |
-| Avklaring i samtalen, 2026-11-30 | Arbeidsgiver ser godkjent krav som en grønn tag på kortet «Refusjonskrav sendt inn». Ingen skisse. |
+| Oppdatert avklaring i samtalen | Arbeidsgiver ser et eget kort «Dere har fått godkjent refusjonskrav» med beløp, vedtaksdato og tydelig merket brevutkast. |
 
 ### Valg i spesifikasjonen
 
@@ -280,12 +280,15 @@ Handlere:
 ### Arbeidsgiver
 
 - `TIL_BESLUTNING` vises som `MOTTATT`.
-- `GODKJENT` vises på kortet «Refusjonskrav sendt inn»
-  (`v2/components/RefusjonskravSendtInnKort.tsx`) med en grønn `Tag`
-  «Godkjent» (`data-color="success"`, `size="small"`) i headeren, ved
-  tittelen. Tittel, ikon og innhold er ellers som før.
-- Ingen egen rad for godkjent beløp, fordi det er lik kravets beløp i dette
-  kortet. Raden kommer med redusert beløp.
+- `GODKJENT` gir sidestatus «Refusjonskrav godkjent» og et eget kort
+  «Dere har fått godkjent refusjonskrav» over innsendingskortet.
+- Godkjenningskortet viser vedtaksdato, endelig beløp og dagens brevutkast.
+  Brevet hentes ved åpning og er tydelig merket som utkast.
+  PDF-lenken heter «Vedtak - refusjon.pdf», og brevoverskriften er
+  «Vedtak - refusjon». Det samme gjelder i saksbehandling etter godkjenning.
+  Se `godkjenn_refusjonskrav_redusert.md` for API og tilgang.
+- «Refusjonskrav sendt inn» beholder opprinnelig beløp og vedlegg,
+  uten Godkjent-tag.
 - Ingen varsel. Det kommer med kort 752.
 
 ### Observerbarhet
@@ -359,6 +362,6 @@ Handlere:
 - [ ] Beslutter kan godkjenne. Kravet blir `GODKJENT` med godkjent beløp.
 - [ ] Beslutter kan returnere. Kravet blir `MOTTATT`, og saksbehandler ser returen.
 - [ ] Den som sendte vurderingen kan ikke tildeles eller godkjenne.
-- [ ] Arbeidsgiver ser grønn tag «Godkjent» på «Refusjonskrav sendt inn», uten Nav-ansattes navn eller ident.
+- [ ] Arbeidsgiver ser eget godkjenningskort med vedtaksdato, endelig beløp og tydelig merket brevutkast. JSON-responsen inneholder ikke Nav-ansattes navn eller ident.
 - [ ] Tester dekker tilgang, statuser, sluttrapportsjekk, beløpsgrense, versjon, habilitet, retur og reprosessering.
-- [ ] Ingen utbetaling, brev eller varsel utløses.
+- [ ] Ingen utbetaling, journalføring eller varsel utløses. Brevutkastet rendres på forespørsel.

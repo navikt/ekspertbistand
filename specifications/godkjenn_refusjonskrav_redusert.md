@@ -182,8 +182,22 @@ Utvid eksisterende `POST …/refusjon/{refusjonskravId}/forelopig-vurdering`:
   vise det korrigerte beløpet og den godkjente vurderingen. Vedtaks-DTO-en
   eksponerer vedtakets eget utfall, som godkjentvisningen og brevet
   bruker sammen med vedtakets beløp.
-- Arbeidsgivers eksisterende statusvisning fortsetter å vise
-  `GODKJENT`. Ny detaljvisning til arbeidsgiver er ikke med her.
+- Arbeidsgivers v2-visning viser «Refusjonskrav godkjent» etter beslutters
+  godkjenning, med endelig godkjent beløp i stedet for reservert tilskudd.
+- Et eget kort, «Dere har fått godkjent refusjonskrav», ligger over
+  «Refusjonskrav sendt inn». Godkjenningskortet viser vedtaksdato, godkjent
+  beløp og dagens brevutkast. Redusert godkjenning forklares i kortet.
+  Innsendingskortet beholder opprinnelig beløp og vedlegg, uten Godkjent-tag.
+- Brevet lastes først når kortet åpnes. Etter godkjenning heter PDF-lenken
+  «Vedtak - refusjon.pdf», både i saksbehandling og hos arbeidsgiver.
+  Overskriften i brevet er da «Vedtak - refusjon». Før godkjenning brukes
+  «Foreløpig vurdering - refusjon». Kortet og PDF-en beholder utkastmerkingen
+  siden brevteksten ikke er ferdig. Ingen løfter om utbetalingstidspunkt.
+- `GET /api/soknad/v1/{id}/refusjon/vedtak` henter endelig utfall, beløp
+  og vedtaksdato. `GET …/refusjon/vedtak/brevutkast-pdf` rendrer utkastet
+  fra vedtaket og vurderingen vedtaket peker på. Begge krever innlogging,
+  gyldig arbeidsgivertilgang til søknaden og Altinn-tilgang til virksomheten.
+  Bare godkjent, nyeste refusjonskrav fra ny løsning vises. Rutene er av i prod.
 
 ## Berørte filer
 

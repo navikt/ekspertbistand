@@ -8,6 +8,8 @@ import { renderSkjema } from "../../test/skjemaV2";
 import {
   EKSPERTBISTAND_API_PATH,
   EKSPERTBISTAND_REFUSJON_PATH,
+  EKSPERTBISTAND_REFUSJON_BREVUTKAST_PATH,
+  EKSPERTBISTAND_REFUSJON_VEDTAK_PATH,
   EKSPERTBISTAND_REFUSJON_VEDLEGG_PATH,
   EKSPERTBISTAND_SLUTTRAPPORT_PATH,
 } from "../utils/constants";
@@ -284,28 +286,157 @@ describe("VedtakPage", () => {
     }
   );
 
-  it("viser grønn tag Godkjent på kortet når refusjonskravet er godkjent", async () => {
+  it.each([
+    ["GODKJENN", 22400, "22 400 kr"],
+    ["GODKJENN_REDUSERT", 18000, "18 000 kr"],
+  ] as const)(
+    "viser eget godkjenningskort med endelig beløp for %s og henter brev først ved åpning",
+    async (utfall, godkjentBelopKroner, formatertBelop) => {
+      const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+      const hentPdf = vi.fn(
+        () => new HttpResponse("%PDF-mock", { headers: { "Content-Type": "application/pdf" } })
+      );
+      server.use(
+        http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
+          HttpResponse.json({ ...refusjon, status: "GODKJENT" })
+        ),
+        http.get(EKSPERTBISTAND_SLUTTRAPPORT_PATH(id), () =>
+          HttpResponse.json({ ...sluttrapport, status: "BEKREFTET" })
+        ),
+        http.get(EKSPERTBISTAND_REFUSJON_VEDTAK_PATH(id), () =>
+          HttpResponse.json({ utfall, godkjentBelopKroner, vedtaksdato: "2026-11-26" })
+        ),
+        http.get(EKSPERTBISTAND_REFUSJON_BREVUTKAST_PATH(id), hentPdf)
+      );
+      const { unmount } = renderSkjema(vedtakssiden(id));
+
+      await ventPaVedtak("Refusjonskrav godkjent");
+      const kort = await screen.findByRole("region", {
+        name: "Dere har fått godkjent refusjonskrav",
+      });
+      expect(
+        screen.getByRole("heading", {
+          name: `${formatertBelop.replace(" ", "\u00a0")} godkjent i refusjon`,
+        })
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/satt av til ekspertbistand/)).not.toBeInTheDocument();
+      expect(within(kort).getByText("26. nov. 2026")).toBeVisible();
+      await screen.findByRole("region", { name: "Sluttrapport sendt inn" });
+      expect(
+        screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))
+      ).toEqual([
+        "Dere har fått godkjent refusjonskrav",
+        "Refusjonskrav sendt inn",
+        "Sluttrapport sendt inn",
+        "Vedtak om godkjent søknad",
+        "Søknad sendt inn",
+      ]);
+      const innsendtKort = screen.getByRole("region", { name: "Refusjonskrav sendt inn" });
+      expect(within(innsendtKort).queryByText("Godkjent", { exact: true })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Søk refusjon" })).not.toBeInTheDocument();
+      expect(hentPdf).not.toHaveBeenCalled();
+
+      const knapp = within(kort).getByRole("button", { expanded: false });
+      await userEvent.click(knapp);
+      expect(
+        within(kort).getByText("Brevet er et utkast. Endelig brevtekst er ikke klar.")
+      ).toBeVisible();
+      expect(within(kort).getByText(formatertBelop)).toBeVisible();
+      if (utfall === "GODKJENN_REDUSERT") {
+        expect(
+          within(kort).getByText("Refusjonskravet er godkjent med redusert beløp.")
+        ).toBeVisible();
+      } else {
+        expect(
+          within(kort).queryByText("Refusjonskravet er godkjent med redusert beløp.")
+        ).not.toBeInTheDocument();
+      }
+      expect(
+        await within(kort).findByRole("link", { name: "Vedtak - refusjon.pdf" })
+      ).toHaveAttribute("download", "Vedtak - refusjon.pdf");
+      expect(hentPdf).toHaveBeenCalledTimes(1);
+      await userEvent.click(knapp);
+      await userEvent.click(knapp);
+      expect(hentPdf).toHaveBeenCalledTimes(1);
+
+      await userEvent.click(within(innsendtKort).getByRole("button", { expanded: false }));
+      expect(within(innsendtKort).getByText("22 400 kr")).toBeVisible();
+      unmount();
+      expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:vedtaksbrev");
+    }
+  );
+
+  it.each([403, 404, 500, 204])(
+    "viser feil %s uten å bruke kravbeløpet som vedtaksbeløp",
+    async (status) => {
+      const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+      server.use(
+        http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
+          HttpResponse.json({ ...refusjon, status: "GODKJENT" })
+        ),
+        http.get(EKSPERTBISTAND_REFUSJON_VEDTAK_PATH(id), () => new HttpResponse(null, { status }))
+      );
+      renderSkjema(vedtakssiden(id));
+      await ventPaVedtak("Refusjonskrav godkjent");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Kunne ikke hente refusjonsvedtaket. Prøv å laste siden på nytt."
+      );
+      expect(
+        screen.queryByRole("region", { name: "Dere har fått godkjent refusjonskrav" })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: /godkjent i refusjon/ })
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/satt av til ekspertbistand/)).not.toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Refusjonskrav sendt inn" })).toBeInTheDocument();
+    }
+  );
+
+  it("viser feil ved PDF-henting og beholder godkjenningsstatusen", async () => {
     const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
     server.use(
       http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
         HttpResponse.json({ ...refusjon, status: "GODKJENT" })
+      ),
+      http.get(EKSPERTBISTAND_REFUSJON_VEDTAK_PATH(id), () =>
+        HttpResponse.json({
+          utfall: "GODKJENN",
+          godkjentBelopKroner: 22400,
+          vedtaksdato: "2026-11-26",
+        })
+      ),
+      http.get(
+        EKSPERTBISTAND_REFUSJON_BREVUTKAST_PATH(id),
+        () => new HttpResponse(null, { status: 503 })
       )
+    );
+    renderSkjema(vedtakssiden(id));
+    const kort = await screen.findByRole("region", {
+      name: "Dere har fått godkjent refusjonskrav",
+    });
+    await userEvent.click(within(kort).getByRole("button", { expanded: false }));
+    expect(
+      await within(kort).findByText("Kunne ikke hente brevutkastet. Prøv å laste siden på nytt.")
+    ).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Refusjonskrav godkjent" })).toBeInTheDocument();
+    expect(within(kort).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("henter ikke refusjonsvedtak før kravet er godkjent", async () => {
+    const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+    const hentVedtak = vi.fn(() => new HttpResponse(null, { status: 404 }));
+    server.use(
+      http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () => HttpResponse.json(refusjon)),
+      http.get(EKSPERTBISTAND_REFUSJON_VEDTAK_PATH(id), hentVedtak)
     );
     renderSkjema(vedtakssiden(id));
 
     const kort = await screen.findByRole("region", { name: "Refusjonskrav sendt inn" });
-    expect(within(kort).getByText("Godkjent", { exact: true })).toBeVisible();
-    expect(within(kort).getByRole("button", { expanded: false })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Søk refusjon" })).not.toBeInTheDocument();
-  });
-
-  it("viser ikke tag Godkjent før refusjonskravet er godkjent", async () => {
-    const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
-    server.use(http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () => HttpResponse.json(refusjon)));
-    renderSkjema(vedtakssiden(id));
-
-    const kort = await screen.findByRole("region", { name: "Refusjonskrav sendt inn" });
     expect(within(kort).queryByText("Godkjent", { exact: true })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Dere har fått godkjent refusjonskrav" })
+    ).not.toBeInTheDocument();
+    expect(hentVedtak).not.toHaveBeenCalled();
   });
 
   it("viser plassholdere når refusjonen mangler dato og vedlegg", async () => {

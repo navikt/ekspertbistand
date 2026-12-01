@@ -66,6 +66,7 @@ private val log = LoggerFactory.getLogger("SakDokumentApi")
  * GET  …/refusjon/{refusjonskravId}/forelopig-vurdering/brev lager et utkast til brevet for nyeste krav.
  *     Et `KONTROLLERT` krav gir brevet slik det blir når saksbehandler godkjenner. Ellers brukes siste
  *     lagrede vurdering. 404 for andre statuser.
+ *     Etter godkjenning får brevet overskriften «Vedtak - refusjon» og vedtaksdato.
  */
 @OptIn(ExperimentalTime::class)
 suspend fun Application.configureSakDokumentApiV1() {
@@ -88,7 +89,8 @@ suspend fun Application.configureSakDokumentApiV1() {
             respond(HttpStatusCode.ServiceUnavailable, mapOf("message" to "kunne ikke lage brev"))
             return
         }
-        svarMedPdf("forelopig-vurdering-refusjon.pdf", pdf, inline)
+        val filnavn = if (data.fattet) "vedtak-refusjon.pdf" else "forelopig-vurdering-refusjon.pdf"
+        svarMedPdf(filnavn, pdf, inline)
         dokumentHentet("forelopig_refusjonsvurdering", if (inline) "forhandsvisning" else "nedlasting")
     }
 
@@ -239,7 +241,8 @@ suspend fun Application.configureSakDokumentApiV1() {
                             utfall = vedtak?.utfall ?: vurdering?.utfall ?: Refusjonsutfall.GODKJENN,
                             begrunnelseArbeidsgiver = vurdering?.begrunnelseArbeidsgiver,
                             innstiltAvIdent = vurdering?.innstiltAvIdent ?: principal.navIdent,
-                            tidspunkt = vurdering?.sendtTidspunkt ?: Clock.System.now(),
+                            tidspunkt = vedtak?.fattetTidspunkt ?: vurdering?.sendtTidspunkt ?: Clock.System.now(),
+                            fattet = vedtak != null,
                         )
                     } ?: return@get call.respond(
                         HttpStatusCode.NotFound,
@@ -291,6 +294,7 @@ suspend fun Application.configureSakDokumentApiV1() {
                             begrunnelseArbeidsgiver = vurdering.begrunnelseArbeidsgiver,
                             innstiltAvIdent = principal.navIdent,
                             tidspunkt = vurdering.tidspunkt,
+                            fattet = false,
                         )
                     } ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke søknad"))
                     call.svarMedRefusjonsvurderingsbrev(data, sak.sakId, inline = true)
@@ -426,6 +430,7 @@ private fun JdbcTransaction.hentRefusjonsvurderingsbrevData(
     begrunnelseArbeidsgiver: String?,
     innstiltAvIdent: String,
     tidspunkt: Instant,
+    fattet: Boolean,
 ): RefusjonsvurderingsbrevData? {
     val soknad = findSoknadById(sak.soknadId, filterForArbeidsgiver = false) ?: return null
     return refusjonsvurderingsbrevData(
@@ -441,6 +446,7 @@ private fun JdbcTransaction.hentRefusjonsvurderingsbrevData(
         navEnhet = principal.enhetsnavn(sak.behandlendeEnhet),
         saksbehandler = hentSaksbehandlerNavn(sak.sakId, innstiltAvIdent),
         dato = tidspunkt.toLocalDateTime(OSLO).date,
+        fattet = fattet,
     )
 }
 

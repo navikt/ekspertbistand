@@ -210,6 +210,7 @@ export default function RefusjonVurderingSteg({
           sakId={sak.sakId}
           refusjonskravId={refusjon.refusjonskravId}
           versjon={null}
+          fattet={false}
         />
       )}
       <HStack gap="space-16">
