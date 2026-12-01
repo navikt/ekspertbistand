@@ -11,9 +11,11 @@ import no.nav.ekspertbistand.mocks.StubPdfKonverterer
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.Mottaker
 import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
+import no.nav.ekspertbistand.saksbehandling.refusjonsvurderingsbrevData
 import no.nav.ekspertbistand.saksbehandling.tolkSoknadssum
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrevData
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
@@ -141,6 +143,62 @@ class DokumentmalTest {
                 }
             }
         }
+
+    @Test
+    fun `brev på refusjonsvurdering rendrer gyldig HTML fra ekte payload`() {
+        listOf("Nav Test" to "Saksbehandler NN", null to null).forEach { (enhet, saksbehandler) ->
+            var html: String? = null
+            val service = DokumentService(StubPdfKonverterer(onConvert = { h -> html = h }), strictRenderer)
+            val data = refusjonsvurderingsbrevData(
+                deltakerNavn = "Ola Testdeltaker",
+                arbeidsgiver = VedtaksbrevData.Arbeidsgiver(navn = "Eksempel Bedrift AS", orgnr = "123456780"),
+                kravBelopKroner = 18_400,
+                godkjentBelopKroner = 18_400,
+                utfall = no.nav.ekspertbistand.refusjon.Refusjonsutfall.GODKJENN,
+                begrunnelseArbeidsgiver = null,
+                navEnhet = enhet,
+                saksbehandler = saksbehandler,
+                dato = LocalDate(2026, 11, 30),
+                fattet = false,
+            )
+
+            listOf(false, true).forEach { fattet ->
+                kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data.copy(fattet = fattet)) }
+                val rendret = requireNotNull(html)
+                validerHtml(rendret, medHeaderFooter = true)
+                val tittel = if (fattet) "Vedtak - refusjon" else "Foreløpig vurdering - refusjon"
+                assertEquals(tittel, Jsoup.parse(rendret).select("h1").text())
+                assertTrue(data.godkjentBelop in rendret, "brevet mangler beløpet")
+                assertTrue("Utkast. Teksten i brevet er ikke ferdig." in rendret)
+            }
+        }
+    }
+
+    @Test
+    fun `redusert refusjonsbrev viser begge beløp og escaper begrunnelsen`() {
+        var html: String? = null
+        val service = DokumentService(StubPdfKonverterer(onConvert = { html = it }), strictRenderer)
+        val data = refusjonsvurderingsbrevData(
+            deltakerNavn = "Testdeltaker",
+            arbeidsgiver = VedtaksbrevData.Arbeidsgiver("Eksempel AS", "123456780"),
+            kravBelopKroner = 18_400,
+            godkjentBelopKroner = 15_000,
+            utfall = no.nav.ekspertbistand.refusjon.Refusjonsutfall.GODKJENN_REDUSERT,
+            begrunnelseArbeidsgiver = "Faktura <script>alert('x')</script> & utgifter.\nNy linje.",
+            navEnhet = "Nav Test",
+            saksbehandler = "Saksbehandler",
+            dato = LocalDate(2026, 12, 1),
+            fattet = false,
+        )
+        kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data) }
+        val rendret = requireNotNull(html)
+        validerHtml(rendret, medHeaderFooter = true)
+        assertTrue(data.kravBelop in rendret)
+        assertTrue(data.godkjentBelop in rendret)
+        assertTrue("Godkjent med redusert beløp" in rendret)
+        assertTrue(Jsoup.parse(rendret).select("script").isEmpty())
+        assertTrue(Jsoup.parse(rendret).text().contains("Faktura <script>alert('x')</script> & utgifter."))
+    }
 
     @Test
     fun `tilskuddsbrev uten deltaker rendrer gyldig HTML uten deltakerrad`() {

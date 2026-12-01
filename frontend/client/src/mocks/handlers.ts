@@ -36,7 +36,7 @@ const refusjonStore = new Map<
   string,
   {
     belopKroner: number;
-    status: "MOTTATT" | "NY_INNSENDING_KREVES";
+    status: "MOTTATT" | "NY_INNSENDING_KREVES" | "GODKJENT";
     vurdertTidspunkt: string | null;
     begrunnelse: string | null;
     opprettet: string;

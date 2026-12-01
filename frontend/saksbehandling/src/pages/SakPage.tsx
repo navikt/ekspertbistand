@@ -37,6 +37,7 @@ import KolonneSeparator from "../components/KolonneSeparator";
 import PanelKnapp from "../components/PanelKnapp";
 import Refusjonskontroll from "../components/Refusjonskontroll";
 import RefusjonskravVisning from "../components/RefusjonskravVisning";
+import RefusjonKvittering from "../components/refusjon/RefusjonKvittering";
 import { SaksloggInnhold } from "../components/Sakslogg";
 import Saksnotater from "../components/Saksnotater";
 import Sluttrapportkontroll from "../components/Sluttrapportkontroll";
@@ -63,7 +64,7 @@ import { useBeslutning } from "../hooks/useBeslutning";
 import { useForelopigVedtak } from "../hooks/useForelopigVedtak";
 import { useSaksnotater } from "../hooks/useSaksnotater";
 import { type Kostnadssted, useForelopigVedtakOppsett } from "../hooks/useForelopigVedtakOppsett";
-import { useRefusjon } from "../hooks/useRefusjon";
+import { type Refusjonsutfall, useRefusjon } from "../hooks/useRefusjon";
 import { type ForelopigVedtak, type SakDetaljer, useSak } from "../hooks/useSak";
 import { useSluttrapport } from "../hooks/useSluttrapport";
 import { type Vilkår, useVilkår } from "../hooks/useVilkår";
@@ -113,7 +114,9 @@ type SaksFane = "soknad" | "sluttrapport" | "refusjon";
 
 const tilSaksFane = (verdi: string | null): SaksFane =>
   verdi === "sluttrapport" || verdi === "refusjon" ? verdi : "soknad";
-type Kvitteringstype = "forelopig-vedtak" | "vedtak";
+type Kvitteringstilstand = { sakId: string } & (
+  { type: "forelopig-vedtak" | "vedtak" } | { type: "refusjon"; utfall: Refusjonsutfall }
+);
 
 const nyttSkjema = (
   sakId: string,
@@ -484,9 +487,7 @@ export default function SakPage() {
   } = useSluttrapport(sakId ?? "", saksFane === "sluttrapport");
   // Holdes her, fordi fanepanelene avmonteres når de ikke vises.
   const [skjema, setSkjema] = useState<ForelopigVedtakSkjemaTilstand | null>(null);
-  const [kvittering, setKvittering] = useState<{ sakId: string; type: Kvitteringstype } | null>(
-    null
-  );
+  const [kvittering, setKvittering] = useState<Kvitteringstilstand | null>(null);
 
   const startdato = sak?.soknad.behovForBistand.startdato ?? "";
   const returnertVedtak = sak?.oppgavetype === "SOKNAD_RETUR" ? sak.forelopigVedtak : null;
@@ -537,7 +538,9 @@ export default function SakPage() {
           sak.foreslattKostnadssted,
           returnertVedtak
         );
-  const visKvittering = kvittering?.sakId === sak.sakId && sak.forelopigVedtak !== null;
+  const visRefusjonKvittering = kvittering?.sakId === sak.sakId && kvittering.type === "refusjon";
+  const visKvittering =
+    kvittering?.sakId === sak.sakId && (visRefusjonKvittering || sak.forelopigVedtak !== null);
   const fane: Fane =
     valgtFane?.sakId === sak.sakId
       ? valgtFane.fane
@@ -705,7 +708,9 @@ export default function SakPage() {
         )}
       </Box>
 
-      {visKvittering && sak.forelopigVedtak ? (
+      {visRefusjonKvittering ? (
+        <RefusjonKvittering sak={sak} utfall={kvittering.utfall} />
+      ) : visKvittering && sak.forelopigVedtak ? (
         <div>
           {kvittering?.type === "vedtak" ? (
             <VedtakKvittering sak={sak} vedtak={sak.forelopigVedtak} />
@@ -904,13 +909,16 @@ export default function SakPage() {
                     kontroll={
                       refusjon && !refusjonError ? (
                         <Refusjonskontroll
-                          key={`${sak.sakId}:${refusjon.refusjonskravId}`}
-                          sakId={sak.sakId}
+                          key={`${sak.sakId}:${refusjon.refusjonskravId}:${refusjon.status}`}
+                          sak={sak}
                           refusjon={refusjon}
                           erTildeltSaksbehandler={
                             !!innloggetAnsatt && sak.saksbehandlerIdent === innloggetAnsatt.id
                           }
                           erInnvilget={sak.status === "INNVILGET"}
+                          onSendt={(utfall) =>
+                            setKvittering({ sakId: sak.sakId, type: "refusjon", utfall })
+                          }
                         />
                       ) : undefined
                     }

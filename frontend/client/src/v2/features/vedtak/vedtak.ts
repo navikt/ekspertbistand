@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchBlob, fetchJson } from "../../../utils/api";
+import { fetchJson } from "../../../utils/api";
 import { HttpError } from "../../../utils/http";
 import { EKSPERTBISTAND_API_PATH } from "../../utils/constants";
 
@@ -29,8 +29,4 @@ export async function fetchVedtak(url: string): Promise<Vedtaksbrev | null> {
     if (error instanceof HttpError && error.status === 404) return null;
     throw error;
   }
-}
-
-export async function fetchVedtaksbrevPdf(id: string): Promise<Blob> {
-  return fetchBlob(`${vedtakUrl(id)}/brev-pdf`);
 }

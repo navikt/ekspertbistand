@@ -20,6 +20,7 @@ import no.nav.ekspertbistand.infrastruktur.defaultJson
 import no.nav.ekspertbistand.saksbehandling.Adressebeskyttelse
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.Mottaker
+import no.nav.ekspertbistand.saksbehandling.RefusjonsvurderingsbrevData
 import no.nav.ekspertbistand.saksbehandling.SLADDET_NAVN
 import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
 import no.nav.ekspertbistand.saksbehandling.somBrevdato
@@ -105,6 +106,11 @@ class DokumentService(
     ): ByteArray {
         val json = defaultJson.encodeToJsonElement(data).jsonObject
         return renderPdf(vedtaksbrevMal(utfall, mottaker), json)
+    }
+
+    suspend fun genererRefusjonsvurderingsbrevPdf(data: RefusjonsvurderingsbrevData): ByteArray {
+        val json = defaultJson.encodeToJsonElement(data).jsonObject
+        return renderPdf("refusjonsvurderingArbeidsgiverGodkjent", json)
     }
 
     private suspend fun renderPdf(templateName: String, data: JsonObject): ByteArray {

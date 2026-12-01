@@ -77,6 +77,28 @@ class RefusjonStatusApiTest {
             assertEquals(null, mottatt.begrunnelse)
         }
 
+    @Test
+    fun `arbeidsgiver ser kontrollert krav som mottatt uten intern dato`() =
+        testApplicationWithDatabase { testDb ->
+            val database = testDb.config.jdbcDatabase
+            konfigurer(database, tilgangTil(orgnrMedTilgang))
+            val soknadId = UUID.randomUUID()
+            transaction(database) { insertDummySoknad(soknadId, orgnrMedTilgang) }
+            val kravId = RefusjonDb(database).lagreRefusjonskrav(
+                soknadId, orgnrMedTilgang, "42", 100_000,
+                listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
+            )
+            transaction(database) { RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
+                it[status] = RefusjonskravStatuskode.KONTROLLERT.name
+                it[vurdertAvIdent] = "Z123456"
+                it[vurdertAvNavn] = "Saksbehandler NN"
+                it[vurdertTidspunkt] = kotlin.time.Instant.parse("2026-04-03T08:00:00Z")
+            } }
+            val dto = client.get("/api/soknad/v1/$soknadId/refusjon") { bearerAuth("faketoken") }.body<RefusjonStatusDto>()
+            assertEquals(RefusjonskravStatuskode.MOTTATT, dto.status)
+            assertEquals(null, dto.vurdertTidspunkt)
+        }
+
     private fun tilgangTil(orgnr: String) = AltinnTilgangerClientResponse(
         isError = false,
         hierarki = emptyList(),

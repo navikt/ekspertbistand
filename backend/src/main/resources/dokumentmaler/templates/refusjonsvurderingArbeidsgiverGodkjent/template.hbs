@@ -1,0 +1,31 @@
+{{> felles/vedtakHodeArbeidsgiver}}
+
+<h1>{{#if fattet}}Vedtak - refusjon{{else}}Foreløpig vurdering - refusjon{{/if}}</h1>
+
+<p>Utkast. Teksten i brevet er ikke ferdig.</p>
+
+<table>
+    <tr>
+        <td class="td02">Tiltaket:</td>
+        <td>Ekspertbistand</td>
+    </tr>
+    <tr>
+        <td class="td02">Deltakeren:</td>
+        <td>{{deltaker.navn}}</td>
+    </tr>
+    <tr>
+        <td class="td02">Refusjonskravet:</td>
+        <td>{{kravBelop}} kroner</td>
+    </tr>
+    <tr>
+        <td class="td02">Godkjent beløp:</td>
+        <td>{{godkjentBelop}} kroner</td>
+    </tr>
+</table>
+
+{{#if redusert}}
+<h2>Godkjent med redusert beløp</h2>
+<p style="white-space: pre-wrap">{{begrunnelseArbeidsgiver}}</p>
+{{/if}}
+
+{{> felles/vedtakHilsen}}
