@@ -259,7 +259,7 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
 
 - `forelopig_refusjonsvurdering`: én rad per innsending til beslutter, med `versjon` per krav,
   `utfall`, `godkjent_belop` (øre) og hvem som sendte.
-- V47 legger til `begrunnelse_arbeidsgiver TEXT`. Den er null ved `GODKJENN` og påkrevd
+- V45 inkluderer `begrunnelse_arbeidsgiver TEXT`. Den er null ved `GODKJENN` og påkrevd
   med 1 til 4000 tegn etter trimming ved `GODKJENN_REDUSERT`. Migreringen åpner også
   for `GODKJENN_REDUSERT` i utfallsreglene på vurderingen og vedtaket.
 - `refusjonsvedtak`: beslutters godkjenning, én rad per krav. Peker på vurderingsversjonen som ble

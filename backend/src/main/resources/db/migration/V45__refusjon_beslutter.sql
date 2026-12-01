@@ -7,7 +7,7 @@ ALTER TABLE refusjonskrav
     ADD CONSTRAINT chk_refusjonskrav_beslutter
         CHECK ((beslutter_ident IS NULL) = (beslutter_navn IS NULL)),
     ADD CONSTRAINT chk_refusjonskrav_status
-        CHECK (status IN ('MOTTATT', 'NY_INNSENDING_KREVES', 'TIL_BESLUTNING', 'GODKJENT'));
+        CHECK (status IN ('MOTTATT', 'KONTROLLERT', 'NY_INNSENDING_KREVES', 'TIL_BESLUTNING', 'GODKJENT'));
 
 CREATE TABLE forelopig_refusjonsvurdering
 (
@@ -17,11 +17,16 @@ CREATE TABLE forelopig_refusjonsvurdering
     event_id          BIGINT      NOT NULL UNIQUE,
     utfall            TEXT        NOT NULL,
     godkjent_belop    BIGINT      NOT NULL,
+    begrunnelse_arbeidsgiver TEXT,
     innstilt_av_ident TEXT        NOT NULL,
     innstilt_av_navn  TEXT        NOT NULL,
     sendt_tidspunkt   TIMESTAMPTZ NOT NULL,
     CONSTRAINT uq_forelopig_refusjonsvurdering_versjon UNIQUE (refusjonskrav_id, versjon),
-    CONSTRAINT chk_forelopig_refusjonsvurdering_utfall CHECK (utfall IN ('GODKJENN')),
+    CONSTRAINT chk_forelopig_refusjonsvurdering_utfall CHECK (utfall IN ('GODKJENN', 'GODKJENN_REDUSERT')),
+    CONSTRAINT chk_forelopig_refusjonsvurdering_begrunnelse
+        CHECK ((utfall = 'GODKJENN' AND begrunnelse_arbeidsgiver IS NULL)
+            OR (utfall = 'GODKJENN_REDUSERT' AND begrunnelse_arbeidsgiver IS NOT NULL
+                AND char_length(trim(begrunnelse_arbeidsgiver)) BETWEEN 1 AND 4000)),
     CONSTRAINT chk_forelopig_refusjonsvurdering_belop CHECK (godkjent_belop > 0)
 );
 
@@ -36,7 +41,7 @@ CREATE TABLE refusjonsvedtak
     fattet_av_navn                  TEXT        NOT NULL,
     fattet_tidspunkt                TIMESTAMPTZ NOT NULL,
     event_id                        BIGINT      NOT NULL UNIQUE,
-    CONSTRAINT chk_refusjonsvedtak_utfall CHECK (utfall IN ('GODKJENN')),
+    CONSTRAINT chk_refusjonsvedtak_utfall CHECK (utfall IN ('GODKJENN', 'GODKJENN_REDUSERT')),
     CONSTRAINT chk_refusjonsvedtak_belop CHECK (godkjent_belop > 0)
 );
 

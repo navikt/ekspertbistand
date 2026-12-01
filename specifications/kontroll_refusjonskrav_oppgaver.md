@@ -127,10 +127,11 @@ fra `MOTTATT` til `KONTROLLERT` med `vurdert_*`. Saksloggen får
 `LagreRefusjonskravNyInnsendingKrevd` godtar `MOTTATT` og `KONTROLLERT`.
 Retur-handleren setter `KONTROLLERT`.
 
-### Lagring (V46)
+### Lagring (V45)
 
-Bytter `chk_refusjonskrav_status` til en CHECK som også tar med
-`KONTROLLERT`. Ingen nye kolonner. `lock_timeout` som i V45.
+V45 oppretter `chk_refusjonskrav_status` med `KONTROLLERT` sammen med
+besluttermodellen. Dokumentkontrollen trenger ingen nye kolonner.
+Migreringen bruker `lock_timeout = '3s'`.
 
 ### Oppgaver
 
@@ -168,7 +169,7 @@ Bytter `chk_refusjonskrav_status` til en CHECK som også tar med
 ## Berørte filer
 
 - Backend
-  - `db/migration/V46__refusjonskrav_kontrollert.sql`
+  - `db/migration/V45__refusjon_beslutter.sql`
   - `refusjon/RefusjonskravVurdering.kt`, `refusjon/RefusjonApi.kt`
   - `refusjon/RefusjonBeslutterApi.kt`, `refusjon/RefusjonBeslutterDb.kt`
   - `saksbehandling/RefusjonskravVurderingApi.kt`
