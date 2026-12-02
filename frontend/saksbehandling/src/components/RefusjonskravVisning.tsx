@@ -12,6 +12,7 @@ import { useKontonummer } from "../hooks/useKontonummer";
 import type { RefusjonStatusDto } from "../hooks/useRefusjon";
 import { formatKroner } from "../utils/belop";
 import { SAKSBEHANDLING_REFUSJON_VEDLEGG_URL } from "../utils/constants";
+import { formatKontonummer } from "../utils/formatNummer";
 import type { HttpError } from "../utils/http";
 import { PdfForhandsvisningListe } from "./pdf";
 
@@ -24,12 +25,6 @@ type RefusjonskravVisningProps = {
   error?: HttpError;
   isLoading: boolean;
 };
-
-function formatKontonummer(kontonummer: string) {
-  return /^\d{11}$/.test(kontonummer)
-    ? `${kontonummer.slice(0, 4)} ${kontonummer.slice(4, 6)} ${kontonummer.slice(6)}`
-    : kontonummer;
-}
 
 function Utbetalingsgrunnlag({
   innvilgetBelop,

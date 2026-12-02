@@ -251,7 +251,28 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
   `vurdert_av_ident TEXT`, `vurdert_av_navn TEXT` og
   `vurdert_tidspunkt TIMESTAMPTZ`. Beskjeden er forhåndsdefinert, ikke fritekst.
   Se [`ny_innsending_refusjonskrav.md`](ny_innsending_refusjonskrav.md).
+- V45 legger til `beslutter_ident`, `beslutter_navn` og `beslutter_tildeling_event_id`. Beslutteren
+  lagres på kravet, ikke på saken. Se [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md).
 - Tabellnavnet beholdes (`refusjonskrav`) for å unngå kodeendringer i `RefusjonskravTable`.
+
+### `forelopig_refusjonsvurdering`, `refusjonsvedtak` og `refusjon_retur` (V45)
+
+- `forelopig_refusjonsvurdering`: én rad per innsending til beslutter, med `versjon` per krav,
+  `utfall`, `godkjent_belop` (øre) og hvem som sendte.
+- V45 inkluderer `begrunnelse_arbeidsgiver TEXT`. Den er null ved `GODKJENN` og påkrevd
+  med 1 til 4000 tegn etter trimming ved `GODKJENN_REDUSERT`. Migreringen åpner også
+  for `GODKJENN_REDUSERT` i utfallsreglene på vurderingen og vedtaket.
+- `refusjonsvedtak`: beslutters godkjenning, én rad per krav. Peker på vurderingsversjonen som ble
+  godkjent, og beholder utfall og godkjent beløp fra denne.
+  Lesemodellen og API-et eksponerer vedtakets eget utfall. Godkjentvisningen og brevet bruker
+  vedtakets utfall og beløp, ikke utfallet fra den foreløpige vurderingen.
+- `refusjon_retur`: én rad per retur, med `aarsaker` (`ReturArsak`) og `forklaring`.
+- Alle tre peker på `refusjonskrav` og skrives av eventhandlere. Se
+  [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md) og
+  [`godkjenn_refusjonskrav_redusert.md`](godkjenn_refusjonskrav_redusert.md).
+- `RefusjonskravSendtTilBeslutter` inneholder beløpsgrunnlaget, utfallet og begrunnelsen.
+  `RefusjonskravGodkjent` inneholder godkjent beløp og utfall, slik at handlerne ikke
+  trenger å slå opp utfallet i projeksjoner.
 
 ### `vedlegg`
 
@@ -294,6 +315,21 @@ Oppgavetypen lagres ikke. Backend utleder den av `sak.status` og om saken har en
 | `UNDER_BEHANDLING` med retur | `SOKNAD_RETUR` | `SAKSBEHANDLER` |
 | `TIL_BESLUTNING` | `SOKNAD_BESLUTTER` | `BESLUTTER` |
 | `INNVILGET`, `AVSLATT`, `AVSLUTTET` | Ingen | Ingen |
+| `INNVILGET` med ventende sluttrapport eller refusjonskrav | `SLUTTRAPPORT`, `REFUSJON` eller `REFUSJON_RETUR` (se under) | `SAKSBEHANDLER` |
+| `INNVILGET` med nyeste refusjonskrav `TIL_BESLUTNING` | `REFUSJON_BESLUTTER` | `BESLUTTER` |
+
+En innvilget sak har høyst én saksbehandleroppgave
+(`saksbehandleroppgaveForInnsendinger`). Nyeste sluttrapport og nyeste krav avgjør:
+
+| Sluttrapport | Refusjonskrav | Oppgave |
+|---|---|---|
+| `MOTTATT` | ingen, `NY_INNSENDING_KREVES` eller `KONTROLLERT` | `SLUTTRAPPORT` |
+| `MOTTATT` | `MOTTATT` | den som kom først, sluttrapporten ved likt tidspunkt |
+| ingen, `NY_INNSENDING_KREVES` eller `BEKREFTET` | `MOTTATT` | `REFUSJON` |
+| `BEKREFTET` | `KONTROLLERT` | `REFUSJON`, eller `REFUSJON_RETUR` med rad i `refusjon_retur` |
+| ingen eller `NY_INNSENDING_KREVES` | `KONTROLLERT` | ingen |
+
+Se [`kontroll_refusjonskrav_oppgaver.md`](kontroll_refusjonskrav_oppgaver.md).
 
 Saksbehandler kan bare tildeles saker med oppgavetype som har rollen
 `SAKSBEHANDLER`. Andre statuser gir 409 `SAK_UGYLDIG_STATUS`.
@@ -351,9 +387,16 @@ Rollen aktøren hadde ved handlingen. Alltid satt.
 
 ### `Refusjonsstatus` (`refusjonskrav.status`)
 
-`RefusjonskravStatuskode` har `MOTTATT` og `NY_INNSENDING_KREVES`.
-Ingen rad betyr at kravet ikke er mottatt. Dokumentkontroll krever
-bekreftet sluttrapport og endrer ikke sakens status.
+`RefusjonskravStatuskode` har `MOTTATT`, `KONTROLLERT`, `NY_INNSENDING_KREVES`, `TIL_BESLUTNING`
+og `GODKJENT`.
+Ingen rad betyr at kravet ikke er mottatt. Dokumentkontroll og godkjenning endrer ikke sakens
+status, som blir stående `INNVILGET`.
+
+Flyt: `MOTTATT` → (dokumentkontroll, «Ja») `KONTROLLERT` → (saksbehandler godkjenner, krever
+bekreftet sluttrapport) `TIL_BESLUTNING` → beslutter godkjenner → `GODKJENT`, **eller** beslutter
+returnerer → `KONTROLLERT` (+ rad i `refusjon_retur`). `MOTTATT` eller `KONTROLLERT` →
+`NY_INNSENDING_KREVES` ved dokumentkontroll. Arbeidsgiver ser `KONTROLLERT` og `TIL_BESLUTNING`
+som `MOTTATT`.
 
 ### `Sluttrapportstatus` (`sluttrapport.status`)
 

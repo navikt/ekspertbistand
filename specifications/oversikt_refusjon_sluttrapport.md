@@ -1,5 +1,8 @@
 # Refusjon og sluttrapport i saksoversikten
 
+> **Endret i kort 747:** Se [`kontroll_refusjonskrav_oppgaver.md`](kontroll_refusjonskrav_oppgaver.md).
+> En sak har nå høyst én saksbehandleroppgave i oversikten, ikke én rad per innsending.
+
 ## Mål
 
 Når arbeidsgiver sender inn refusjonskrav eller sluttrapport på en innvilget sak,

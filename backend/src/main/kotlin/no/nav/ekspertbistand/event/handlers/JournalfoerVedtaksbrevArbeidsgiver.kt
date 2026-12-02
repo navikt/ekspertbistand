@@ -1,7 +1,5 @@
 package no.nav.ekspertbistand.event.handlers
 
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import no.nav.ekspertbistand.dokarkiv.AvsenderMottaker
 import no.nav.ekspertbistand.dokarkiv.Bruker
 import no.nav.ekspertbistand.dokarkiv.DokArkivClient
@@ -24,13 +22,10 @@ import no.nav.ekspertbistand.event.publishEventQueue
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.saksbehandling.AktorRolle
 import no.nav.ekspertbistand.saksbehandling.Mottaker
-import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
 import no.nav.ekspertbistand.saksbehandling.hentVedtakUtfallForEvent
-import no.nav.ekspertbistand.saksbehandling.saksbehandlerForBrev
 import no.nav.ekspertbistand.saksbehandling.sladdVedAdressebeskyttelse
-import no.nav.ekspertbistand.saksbehandling.tolkSoknadssum
 import no.nav.ekspertbistand.saksbehandling.vedtakKanFattes
-import no.nav.ekspertbistand.saksbehandling.vedtaksbrevData
+import no.nav.ekspertbistand.saksbehandling.vedtaksbrev
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import kotlin.reflect.KClass
@@ -38,7 +33,6 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
 private const val journalfoertSubtask = "vedtaksbrev_arbeidsgiver_journalfoert"
-private val OSLO = TimeZone.of("Europe/Oslo")
 
 /**
  * Journalfører vedtaksbrevet til arbeidsgiver i arbeidsgivermappa (orgnr), for alle utfall. Se
@@ -85,28 +79,7 @@ class JournalfoerVedtaksbrevArbeidsgiver @OptIn(ExperimentalTime::class) constru
         }
 
         val utfall = data.vedtak.utfall.tilForelopigUtfall()
-        val brevdata = vedtaksbrevData(
-            deltakerNavn = data.soknad.ansatt.navn,
-            arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
-                navn = data.soknad.virksomhet.virksomhetsnavn,
-                orgnr = data.soknad.virksomhet.virksomhetsnummer,
-            ),
-            soknadssum = tolkSoknadssum(data.soknad.behovForBistand.estimertKostnad),
-            utfall = utfall,
-            belop = data.vedtak.innvilgetBelop,
-            begrunnelseDeltaker = data.vedtak.begrunnelseDeltaker,
-            begrunnelseArbeidsgiver = data.vedtak.begrunnelseArbeidsgiver,
-            tiltaksperiodeFra = data.vedtak.tiltaksperiodeFra,
-            tiltaksperiodeTil = data.vedtak.tiltaksperiodeTil,
-            mottaker = Mottaker.ARBEIDSGIVER,
-            navEnhet = data.sak.behandlendeEnhetNavn,
-            saksbehandler = saksbehandlerForBrev(
-                data.sak.saksbehandlerIdent,
-                data.sak.saksbehandlerNavn,
-                data.vedtak.innstiltAvIdent,
-            ),
-            dato = data.tidspunkt.toLocalDateTime(OSLO).date,
-        )
+        val brevdata = data.vedtaksbrev(Mottaker.ARBEIDSGIVER)
 
         val pdf = try {
             dokumentService.genererVedtaksbrevPdf(

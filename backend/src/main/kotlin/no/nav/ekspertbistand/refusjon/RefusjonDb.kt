@@ -41,6 +41,9 @@ object RefusjonskravTable : UUIDTable("refusjonskrav") {
     val vurdertAvIdent = text("vurdert_av_ident").nullable()
     val vurdertAvNavn = text("vurdert_av_navn").nullable()
     val vurdertTidspunkt = timestamp("vurdert_tidspunkt").nullable()
+    val beslutterIdent = text("beslutter_ident").nullable()
+    val beslutterNavn = text("beslutter_navn").nullable()
+    val beslutterTildelingEventId = long("beslutter_tildeling_event_id").nullable()
 }
 
 fun hentNyesteRefusjonskrav(sakId: UUID): ResultRow? = RefusjonskravTable

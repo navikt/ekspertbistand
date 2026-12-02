@@ -16,6 +16,8 @@ import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.SoknadDomainV2
 import no.nav.ekspertbistand.event.domain.VedleggDomain
 import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
+import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
+import no.nav.ekspertbistand.event.domain.ReturArsakDomain
 import no.nav.ekspertbistand.event.domain.VedtakDomain
 import no.nav.ekspertbistand.event.domain.VedtaksbrevDomain
 import no.nav.ekspertbistand.event.domain.tilSaksstatus
@@ -456,6 +458,162 @@ sealed interface EventData {
     }
 
     /**
+     * Saksbehandler har kontrollert vedleggene, og refusjonskravet kan behandles. Ikke et vedtak.
+     * Se `specifications/kontroll_refusjonskrav_oppgaver.md`. Konsument: [LagreRefusjonskravKontrollert].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravKontrollert")
+    data class RefusjonskravKontrollert(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val kontrollertAvIdent: String,
+        val kontrollertAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(kontrollertAvIdent.isNotBlank() && kontrollertAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Saksbehandler har godkjent refusjonskravet foreløpig og sendt det til beslutter.
+     *
+     * Beløpene er i øre: [kravBelop] er kravets beløp, [godkjentBelop] er det saksbehandler godkjenner
+     * (alltid lik [kravBelop] så langt) og [innvilgetBelop] er innvilget tilskudd på søknaden.
+     * Identer, navn og beløp skal ikke logges utenfor teamLog. Se `specifications/godkjenn_refusjonskrav.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [LagreForelopigRefusjonsvurdering].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravSendtTilBeslutter")
+    data class RefusjonskravSendtTilBeslutter(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val utfall: RefusjonsutfallDomain,
+        val kravBelop: Long,
+        val godkjentBelop: Long,
+        val innvilgetBelop: Long,
+        val innstiltAvIdent: String,
+        val innstiltAvNavn: String,
+        val tidspunkt: Instant,
+        val begrunnelseArbeidsgiver: String?,
+    ) : EventData {
+        init {
+            require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
+            require(godkjentBelop <= innvilgetBelop) { "godkjentBelop kan ikke være over innvilget beløp" }
+            when (utfall) {
+                RefusjonsutfallDomain.GODKJENN -> {
+                    require(godkjentBelop == kravBelop)
+                    require(begrunnelseArbeidsgiver == null)
+                }
+                RefusjonsutfallDomain.GODKJENN_REDUSERT -> {
+                    require(godkjentBelop < kravBelop)
+                    require(!begrunnelseArbeidsgiver.isNullOrBlank() && begrunnelseArbeidsgiver.length <= 4000)
+                }
+            }
+            require(innstiltAvIdent.isNotBlank() && innstiltAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Beslutter har tildelt seg et refusjonskrav som venter på beslutning. Beslutteren lagres på kravet,
+     * ikke på saken. Se `specifications/godkjenn_refusjonskrav.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [TildelRefusjonBeslutter].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravTildeltBeslutter")
+    data class RefusjonskravTildeltBeslutter(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val beslutterIdent: String,
+        val beslutterNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(beslutterIdent.isNotBlank() && beslutterNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Beslutter har godkjent refusjonskravet. [godkjentBelop] er i øre og er beløpet som skal
+     * utbetales, slik at utbetalingen ikke trenger å lese projeksjoner.
+     * Se `specifications/godkjenn_refusjonskrav.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [GodkjennRefusjonskrav].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravGodkjent")
+    data class RefusjonskravGodkjent(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val forelopigVurderingVersjon: Int,
+        val godkjentBelop: Long,
+        val fattetAvIdent: String,
+        val fattetAvNavn: String,
+        val tidspunkt: Instant,
+        val utfall: RefusjonsutfallDomain,
+    ) : EventData {
+        init {
+            require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
+            require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Beslutter har returnert den foreløpige vurderingen av refusjonskravet til saksbehandler.
+     * [forklaring] er fritekst og skal ikke logges. Se `specifications/godkjenn_refusjonskrav.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [ReturnerRefusjonsvurdering].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravReturnert")
+    data class RefusjonskravReturnert(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val forelopigVurderingVersjon: Int,
+        val aarsaker: Set<ReturArsakDomain>,
+        val forklaring: String,
+        val returnertAvIdent: String,
+        val returnertAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(aarsaker.isNotEmpty()) { "aarsaker kan ikke være tom" }
+            require(forklaring.isNotBlank()) { "forklaring kan ikke være blank" }
+            require(returnertAvIdent.isNotBlank() && returnertAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
      * Arbeidsgiver har sendt inn en sluttrapport. En sak kan få flere sluttrapporter, og hver
      * innsending gir én event.
      *
@@ -795,7 +953,8 @@ sealed interface EventData {
      * Konsumenter: [no.nav.ekspertbistand.event.handlers.FattVedtak],
      * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet],
      * [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
-     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver] og
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver],
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker] og
      * [no.nav.ekspertbistand.event.handlers.PubliserDeltakelseTilTiltakshistorikk].
      */
     @OptIn(ExperimentalTime::class)
@@ -893,6 +1052,61 @@ sealed interface EventData {
         val adressebeskyttelse: SakDomain.Adressebeskyttelse?,
         val journalpostId: String,
         val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Vedtaksbrevet til deltakeren er journalført som utgående og ferdigstilt på personmappen. Kvitterer hvilket
+     * brev ([utfall]) som ble journalført, og hva det sa.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker]. [vedtaksbrev] er brevet
+     * slik det ble journalført, uten sladding, og rendres med malen for [utfall] og
+     * [no.nav.ekspertbistand.saksbehandling.Mottaker.DELTAKER]. Se `specifications/vedtaksbrev_deltaker.md`.
+     *
+     * Eventen har deltakers navn og begrunnelsen til deltakeren, som kan ha helseopplysninger. Ingenting av dette
+     * skal logges utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.DistribuerVedtaksbrevDeltaker].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("vedtaksbrevDeltakerJournalfoert")
+    data class VedtaksbrevDeltakerJournalfoert(
+        val sakId: String,
+        val soknadId: String,
+        val utfall: VedtakDomain.Utfall,
+        val vedtaksbrev: VedtaksbrevDomain,
+        val journalpostId: String,
+        val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Vedtaksbrevet til deltakeren er sendt med dokdist, med distribusjonstype `VEDTAK`. Kvitterer at dokdist tok
+     * imot bestillingen, ikke at deltakeren har fått eller lest brevet.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.DistribuerVedtaksbrevDeltaker]. [bestillingsId] er fra
+     * dokdist, også når dokdist svarer 409 fordi journalposten allerede er distribuert.
+     * Se `specifications/vedtaksbrev_deltaker.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("vedtaksbrevDeltakerDistribuert")
+    data class VedtaksbrevDeltakerDistribuert(
+        val sakId: String,
+        val soknadId: String,
+        val journalpostId: String,
+        val bestillingsId: String,
         val tidspunkt: Instant,
     ) : EventData {
         override val aggregateRootId: String get() = soknadId
@@ -1108,6 +1322,12 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(PubliserDeltakelseTilTiltakshistorikk::class))
         register(dependencies.create(SettSoknadStatusVedtakFattet::class))
         register(dependencies.create(JournalfoerVedtaksbrevArbeidsgiver::class))
+        register(dependencies.create(JournalfoerVedtaksbrevDeltaker::class))
+        register(dependencies.create(DistribuerVedtaksbrevDeltaker::class))
+        register<EventData.VedtaksbrevDeltakerDistribuert>("VedtaksbrevDeltakerDistribuertNoop") { _ ->
+            // VedtaksbrevDeltakerDistribuert lagrer bestillingsId fra dokdist i eventloggen. Ingen konsumenter per nå.
+            EventHandledResult.Success()
+        }
         register(dependencies.create(ReturnerForelopigVedtak::class))
         register<EventData.TilskuddsbrevVist>("TilskuddsbrevVistNoop") { event ->
             // TilskuddsbrevVist brukes kun i projection builder for bruksmetrikk per nå
@@ -1141,6 +1361,11 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(LagreSluttrapportBekreftet::class))
         register(dependencies.create(LagreSluttrapportNyInnsendingKrevd::class))
         register(dependencies.create(LagreRefusjonskravNyInnsendingKrevd::class))
+        register(dependencies.create(LagreRefusjonskravKontrollert::class))
+        register(dependencies.create(LagreForelopigRefusjonsvurdering::class))
+        register(dependencies.create(TildelRefusjonBeslutter::class))
+        register(dependencies.create(GodkjennRefusjonskrav::class))
+        register(dependencies.create(ReturnerRefusjonsvurdering::class))
         register(dependencies.create(SkrivSaksloggForOebsBestillingStatus::class))
         register<EventData.OebsFakturaStatusMottatt>("OebsFakturaStatusMottattNoop") { _ ->
             // Faktura er ikke koblet til saksgangen ennå. Eventen ligger i eventloggen til en handler trenger den.

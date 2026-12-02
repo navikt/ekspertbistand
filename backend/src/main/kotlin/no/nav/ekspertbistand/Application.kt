@@ -62,6 +62,8 @@ import no.nav.ekspertbistand.skjerming.SkjermedePersonerPipKlient
 import no.nav.ekspertbistand.tiltakshistorikk.startTiltakshistorikk
 import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
+import no.nav.ekspertbistand.refusjon.configureRefusjonBeslutterApiV1
+import no.nav.ekspertbistand.refusjon.configureRefusjonsvedtakArbeidsgiverApiV1
 import no.nav.ekspertbistand.saksbehandling.configureBeslutterApiV1
 import no.nav.ekspertbistand.saksbehandling.configureForelopigVedtakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksfilterApiV1
@@ -169,6 +171,7 @@ fun main() {
                 configureVedleggApiV1()
                 configureVedtaksbrevApiV1()
                 configureRefusjonApiV1()
+                configureRefusjonsvedtakArbeidsgiverApiV1()
             },
         )
         configureOrganisasjonerApiV1()
@@ -185,6 +188,7 @@ fun main() {
                 configureForelopigVedtakApiV1()
                 configureSluttrapportVurderingApiV1()
                 configureRefusjonskravVurderingApiV1()
+                configureRefusjonBeslutterApiV1()
                 configureSaksnotatApiV1()
                 configureBeslutterApiV1()
                 configureSaksfilterApiV1()
