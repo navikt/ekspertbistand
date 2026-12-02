@@ -953,8 +953,9 @@ sealed interface EventData {
      * Konsumenter: [no.nav.ekspertbistand.event.handlers.FattVedtak],
      * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet],
      * [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
-     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver] og
-     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker].
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver],
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker] og
+     * [no.nav.ekspertbistand.event.handlers.PubliserDeltakelseTilTiltakshistorikk].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -1318,6 +1319,7 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(LagreForelopigVedtak::class))
         register(dependencies.create(FattVedtak::class))
         register(dependencies.create(BestillTilsagnIOebs::class))
+        register(dependencies.create(PubliserDeltakelseTilTiltakshistorikk::class))
         register(dependencies.create(SettSoknadStatusVedtakFattet::class))
         register(dependencies.create(JournalfoerVedtaksbrevArbeidsgiver::class))
         register(dependencies.create(JournalfoerVedtaksbrevDeltaker::class))

@@ -1,15 +1,11 @@
 package no.nav.ekspertbistand.oebs.integration
 
+import no.nav.ekspertbistand.infrastruktur.kafkaProducerProperties
 import no.nav.ekspertbistand.infrastruktur.logger
-import org.apache.kafka.clients.CommonClientConfigs
 import org.apache.kafka.clients.producer.KafkaProducer
 import org.apache.kafka.clients.producer.Producer
-import org.apache.kafka.clients.producer.ProducerConfig
 import org.apache.kafka.clients.producer.ProducerRecord
 import org.apache.kafka.clients.producer.RecordMetadata
-import org.apache.kafka.common.config.SslConfigs
-import org.apache.kafka.common.serialization.StringSerializer
-import java.lang.System.getenv
 
 /**
  * Full topic-navn = `<namespace>.<metadata.name>` = `fager.ekspertbistand.bestillinger-v1`.
@@ -47,23 +43,4 @@ class TiltaksokonomiProducer(
     }
 
     override fun close() = producer.close()
-}
-
-internal fun kafkaProducerProperties(): Map<String, Any?> = buildMap {
-    put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, getenv("KAFKA_BROKERS") ?: "localhost:9092")
-    put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer::class.java.canonicalName)
-    put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer::class.java.canonicalName)
-    // At-least-once uten duplikater ved retries.
-    put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true)
-    put(ProducerConfig.ACKS_CONFIG, "all")
-    put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, 1)
-    if (!getenv("KAFKA_KEYSTORE_PATH").isNullOrBlank()) {
-        put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, "SSL")
-        put(SslConfigs.SSL_KEYSTORE_TYPE_CONFIG, "PKCS12")
-        put(SslConfigs.SSL_KEYSTORE_LOCATION_CONFIG, getenv("KAFKA_KEYSTORE_PATH"))
-        put(SslConfigs.SSL_KEYSTORE_PASSWORD_CONFIG, getenv("KAFKA_CREDSTORE_PASSWORD"))
-        put(SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, "PKCS12")
-        put(SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG, getenv("KAFKA_TRUSTSTORE_PATH"))
-        put(SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG, getenv("KAFKA_CREDSTORE_PASSWORD"))
-    }
 }

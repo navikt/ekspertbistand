@@ -6,9 +6,11 @@ import org.apache.kafka.clients.consumer.ConsumerConfig
 import org.apache.kafka.clients.consumer.ConsumerRecord
 import org.apache.kafka.clients.consumer.ConsumerRecords
 import org.apache.kafka.clients.consumer.KafkaConsumer
+import org.apache.kafka.clients.producer.ProducerConfig
 import org.apache.kafka.common.TopicPartition
 import org.apache.kafka.common.config.SslConfigs
 import org.apache.kafka.common.serialization.StringDeserializer
+import org.apache.kafka.common.serialization.StringSerializer
 import java.lang.System.getenv
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
@@ -100,6 +102,25 @@ internal fun kafkaConsumerProperties(config: KafkaConsumerConfig): Map<String, A
     put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false")
     put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer::class.java.canonicalName)
     put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer::class.java.canonicalName)
+    if (!getenv("KAFKA_KEYSTORE_PATH").isNullOrBlank()) {
+        put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, "SSL")
+        put(SslConfigs.SSL_KEYSTORE_TYPE_CONFIG, "PKCS12")
+        put(SslConfigs.SSL_KEYSTORE_LOCATION_CONFIG, getenv("KAFKA_KEYSTORE_PATH"))
+        put(SslConfigs.SSL_KEYSTORE_PASSWORD_CONFIG, getenv("KAFKA_CREDSTORE_PASSWORD"))
+        put(SslConfigs.SSL_TRUSTSTORE_TYPE_CONFIG, "PKCS12")
+        put(SslConfigs.SSL_TRUSTSTORE_LOCATION_CONFIG, getenv("KAFKA_TRUSTSTORE_PATH"))
+        put(SslConfigs.SSL_TRUSTSTORE_PASSWORD_CONFIG, getenv("KAFKA_CREDSTORE_PASSWORD"))
+    }
+}
+
+fun kafkaProducerProperties(): Map<String, Any?> = buildMap {
+    put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, getenv("KAFKA_BROKERS") ?: "localhost:9092")
+    put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer::class.java.canonicalName)
+    put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer::class.java.canonicalName)
+    // At-least-once uten duplikater ved retries.
+    put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true)
+    put(ProducerConfig.ACKS_CONFIG, "all")
+    put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, 1)
     if (!getenv("KAFKA_KEYSTORE_PATH").isNullOrBlank()) {
         put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, "SSL")
         put(SslConfigs.SSL_KEYSTORE_TYPE_CONFIG, "PKCS12")

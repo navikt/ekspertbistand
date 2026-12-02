@@ -158,6 +158,47 @@ class RetentionTest {
     }
 
     @Test
+    fun `beholder aggregat med uferdig tiltakshistorikk-melding`() = medDatabase { db ->
+        val soknadId = UUID.randomUUID()
+        transaction(db) {
+            settInnSoknad(soknadId)
+            settInnSakMedVedtak(soknadId, saksnummer = "2025/1000010")
+            settInnEvent(1, soknadId.toString(), ellevaarSiden)
+            settProjeksjonsposisjon(10)
+            settInnTiltakshistorikkDeltakelse(soknadId, outboxStatus = "PENDING")
+        }
+
+        assertEquals(0, AggregateRetention(db).slettGamleAggregater(clock))
+        transaction(db) { assertEquals(1, antall("soknad")) }
+    }
+
+    @Test
+    fun `sender tombstone til tiltakshistorikken naar aggregatet slettes`() = medDatabase { db ->
+        val soknadId = UUID.randomUUID()
+        transaction(db) {
+            settInnSoknad(soknadId)
+            settInnSakMedVedtak(soknadId, saksnummer = "2025/1000011")
+            settInnEvent(1, soknadId.toString(), ellevaarSiden)
+            settProjeksjonsposisjon(10)
+            settInnTiltakshistorikkDeltakelse(soknadId, outboxStatus = "PUBLISHED")
+        }
+        val sakId = transaction(db) {
+            exec("SELECT sak_id FROM sak WHERE soknad_id = '$soknadId'") { rs -> rs.next(); rs.getString(1) }
+        }
+
+        assertEquals(1, AggregateRetention(db).slettGamleAggregater(clock))
+
+        transaction(db) {
+            assertEquals(0, antall("sak"))
+            assertEquals(0, antall("tiltakshistorikk_deltakelse"))
+            val outbox = exec("SELECT sak_id, melding_json, status FROM tiltakshistorikk_outbox") { rs ->
+                buildList { while (rs.next()) add(Triple(rs.getString(1), rs.getString(2), rs.getString(3))) }
+            }
+            assertEquals(listOf(Triple(sakId, null, "PENDING")), outbox)
+        }
+    }
+
+    @Test
     fun `arbeidsgiver ser ikke soknad eller tilsagn etter fristen`() = medDatabase { db ->
         val aktiv = UUID.randomUUID()
         val utlopt = UUID.randomUUID()
@@ -226,6 +267,24 @@ class RetentionTest {
             SELECT f.sak_id, f.id, 'AVSLATT', 'Z2', 'N', now(), 1002
             FROM forelopig_vedtak f JOIN sak s ON s.sak_id = f.sak_id WHERE s.soknad_id = ?::uuid
             """.trimIndent(),
+            soknadId,
+        )
+    }
+
+    private fun JdbcTransaction.settInnTiltakshistorikkDeltakelse(soknadId: UUID, outboxStatus: String) {
+        sql(
+            """
+            INSERT INTO tiltakshistorikk_deltakelse (sak_id, status, start_dato, slutt_dato, melding_json, oppdatert)
+            SELECT sak_id, 'AVSLUTTET', '2025-01-01', '2025-01-31', '{}', now() FROM sak WHERE soknad_id = ?::uuid
+            """.trimIndent(),
+            soknadId,
+        )
+        sql(
+            """
+            INSERT INTO tiltakshistorikk_outbox (sak_id, melding_json, status)
+            SELECT sak_id, '{}', ? FROM sak WHERE soknad_id = ?::uuid
+            """.trimIndent(),
+            outboxStatus,
             soknadId,
         )
     }
