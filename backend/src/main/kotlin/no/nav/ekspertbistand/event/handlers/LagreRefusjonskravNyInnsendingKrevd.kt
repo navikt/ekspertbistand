@@ -56,7 +56,7 @@ class LagreRefusjonskravNyInnsendingKrevd(private val database: Database) :
                 if (krav == null || krav[RefusjonskravTable.sakId] != sakId) {
                     return@transaction unrecoverableError("Refusjonskravet finnes ikke på saken")
                 }
-                if (krav[RefusjonskravTable.status] == RefusjonskravStatuskode.MOTTATT.name &&
+                if (krav[RefusjonskravTable.status] in VURDERBARE_STATUSER &&
                     hentNyesteRefusjonskrav(sakId)?.get(RefusjonskravTable.id)?.value == kravId
                 ) {
                     RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
@@ -88,3 +88,5 @@ class LagreRefusjonskravNyInnsendingKrevd(private val database: Database) :
         }
     }
 }
+
+private val VURDERBARE_STATUSER = setOf(RefusjonskravStatuskode.MOTTATT.name, RefusjonskravStatuskode.KONTROLLERT.name)

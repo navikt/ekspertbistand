@@ -27,6 +27,7 @@ import {
   brukVirksomhetstypefilter,
   virksomhetstypeVisning,
 } from "../hooks/useVirksomhetstypefilter";
+import { useRefusjonBeslutterTildeling } from "../hooks/useRefusjon";
 import { useTildeling } from "../hooks/useTildeling";
 import { useInnloggetAnsatt } from "../tilgang/useTilgang";
 import classes from "../components/AppLayout.module.css";
@@ -57,6 +58,8 @@ const oppgavetypeTekst: Record<Oppgavetype, string> = {
   SOKNAD_RETUR: "Søknad - retur",
   SOKNAD_BESLUTTER: "Søknad - beslutter",
   REFUSJON: "Refusjon",
+  REFUSJON_RETUR: "Refusjon - retur",
+  REFUSJON_BESLUTTER: "Refusjon - beslutter",
   SLUTTRAPPORT: "Sluttrapport",
 };
 
@@ -68,6 +71,8 @@ const oppgavemerke: Record<
   SOKNAD_RETUR: { tekst: "SØ", farge: "warning" },
   SOKNAD_BESLUTTER: { tekst: "SØ", farge: "warning" },
   REFUSJON: { tekst: "R", farge: "meta-purple" },
+  REFUSJON_RETUR: { tekst: "R", farge: "meta-purple" },
+  REFUSJON_BESLUTTER: { tekst: "R", farge: "meta-purple" },
   SLUTTRAPPORT: { tekst: "SR", farge: "meta-lime" },
 };
 
@@ -153,7 +158,12 @@ function erAvsluttet(sak: SakListeElement) {
 
 const sakLenke = (sak: Pick<SakListeElement, "sakId" | "oppgavetype">) => {
   const sti = `${OVERSIKT_PATH}/${sak.sakId}`;
-  if (sak.oppgavetype === "REFUSJON") return `${sti}?fane=refusjon`;
+  if (
+    sak.oppgavetype === "REFUSJON" ||
+    sak.oppgavetype === "REFUSJON_RETUR" ||
+    sak.oppgavetype === "REFUSJON_BESLUTTER"
+  )
+    return `${sti}?fane=refusjon`;
   if (sak.oppgavetype === "SLUTTRAPPORT") return `${sti}?fane=sluttrapport`;
   return sti;
 };
@@ -162,14 +172,21 @@ function TildelMegKnapp({
   sakId,
   lenke,
   rolle,
+  oppgavetype,
   onError,
 }: {
   sakId: string;
   lenke: string;
   rolle: Tildelingsrolle;
+  oppgavetype: Oppgavetype | null;
   onError: (e: Error) => void;
 }) {
-  const { tildelMeg, isSaving } = useTildeling(sakId, { rolle, onError });
+  const sak = useTildeling(sakId, { rolle, onError });
+  const refusjonskrav = useRefusjonBeslutterTildeling(sakId, { onError });
+  // Beslutter for refusjon tildeles kravet, ikke saken.
+  const erRefusjonsbeslutter = rolle === "beslutter" && oppgavetype === "REFUSJON_BESLUTTER";
+  const isSaving = erRefusjonsbeslutter ? refusjonskrav.isSaving : sak.isSaving;
+  const tildelMeg = () => (erRefusjonsbeslutter ? refusjonskrav.tildelMeg() : sak.tildelMeg());
   const navigate = useNavigate();
 
   return (
@@ -342,6 +359,7 @@ export default function OversiktPage() {
                                 sakId={sak.sakId}
                                 lenke={sakLenke(sak)}
                                 rolle="saksbehandler"
+                                oppgavetype={sak.oppgavetype}
                                 onError={setTildelingsfeil}
                               />
                             ) : (
@@ -354,6 +372,7 @@ export default function OversiktPage() {
                                 sakId={sak.sakId}
                                 lenke={sakLenke(sak)}
                                 rolle="beslutter"
+                                oppgavetype={sak.oppgavetype}
                                 onError={setTildelingsfeil}
                               />
                             ) : (

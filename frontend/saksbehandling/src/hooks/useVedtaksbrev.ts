@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
 import useSWR from "swr";
 import type { PdfFil } from "../components/pdf";
 import {
   SAKSBEHANDLING_FORELOPIG_VEDTAK_BREV_URL,
   SAKSBEHANDLING_FORELOPIG_VEDTAK_FORHANDSVISNING_URL,
 } from "../utils/constants";
-import { HttpError, parseErrorPayload } from "../utils/http";
+import { HttpError } from "../utils/http";
+import { hentPdf, useObjectUrl } from "./usePdf";
 import type { ForelopigVedtakInput } from "./useForelopigVedtak";
 
 export type Mottaker = "deltaker" | "arbeidsgiver";
@@ -20,23 +20,6 @@ const VENT_FOR_NYTT_FORSOK_MS = 300;
 
 type ForhandsvisningNokkel = [url: string, mottaker: Mottaker, body: string];
 type LagretNokkel = [url: string, versjon: number];
-
-async function hentPdf(url: string, init?: RequestInit): Promise<Blob> {
-  const response = await fetch(url, {
-    ...init,
-    headers: { ...init?.headers, Accept: "application/pdf" },
-  });
-  if (!response.ok) {
-    const { message, begrunnelse, kode, feilId } = await parseErrorPayload(response);
-    throw new HttpError(message ?? `Kunne ikke lage brev (${response.status}).`, {
-      status: response.status,
-      begrunnelse,
-      kode,
-      feilId,
-    });
-  }
-  return response.blob();
-}
 
 const hentForhandsvisning = ([url, mottaker, body]: ForhandsvisningNokkel) =>
   hentPdf(`${url}?mottaker=${mottaker}`, {
@@ -54,20 +37,6 @@ async function hentLagret([url]: LagretNokkel): Promise<Blob> {
       await new Promise((resolve) => setTimeout(resolve, VENT_FOR_NYTT_FORSOK_MS * 2 ** forsok));
     }
   }
-}
-
-/** Lager en object URL for [blob] og frigjør den når blob-en byttes eller komponenten forsvinner. */
-function useObjectUrl(blob: Blob | undefined) {
-  const [url, setUrl] = useState<{ blob: Blob; url: string }>();
-
-  useEffect(() => {
-    if (!blob) return;
-    const objectUrl = URL.createObjectURL(blob);
-    setUrl({ blob, url: objectUrl });
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [blob]);
-
-  return url && url.blob === blob ? url.url : undefined;
 }
 
 const utenRevalidering = {

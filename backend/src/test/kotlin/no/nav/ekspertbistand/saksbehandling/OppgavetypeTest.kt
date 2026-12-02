@@ -62,6 +62,8 @@ class OppgavetypeTest {
                 Oppgavetype.SOKNAD_RETUR to Role.SAKSBEHANDLER,
                 Oppgavetype.SOKNAD_BESLUTTER to Role.BESLUTTER,
                 Oppgavetype.REFUSJON to Role.SAKSBEHANDLER,
+                Oppgavetype.REFUSJON_RETUR to Role.SAKSBEHANDLER,
+                Oppgavetype.REFUSJON_BESLUTTER to Role.BESLUTTER,
                 Oppgavetype.SLUTTRAPPORT to Role.SAKSBEHANDLER,
             ),
             Oppgavetype.entries.associateWith { it.rolle },
@@ -70,22 +72,120 @@ class OppgavetypeTest {
 
     private val refusjonMottatt = Instant.parse("2026-11-01T10:00:00Z")
     private val sluttrapportMottatt = Instant.parse("2026-11-02T10:00:00Z")
-    private val innsendinger = MottatteInnsendinger(refusjonMottatt, sluttrapportMottatt)
+    private val krav = Refusjonsinnsending(mottatt = refusjonMottatt, kontrollert = false, harRetur = false)
+    private val innsendinger = MottatteInnsendinger(
+        refusjonskrav = krav,
+        sluttrapport = sluttrapportMottatt,
+        sluttrapportBekreftet = false,
+        refusjonTilBeslutning = null,
+    )
+
+    private fun oppgaverForInnsendinger(innsendinger: MottatteInnsendinger) =
+        oppgaver(Saksstatus.INNVILGET, KildeTilBehandling.EKSPERTBISTAND, harRetur = false, innsendinger)
 
     @Test
-    fun `innvilget sak fra ny løsning får én oppgave per innsending, refusjon først`() {
+    fun `bare én innsending gir én oppgave for den`() {
         assertEquals(
-            listOf(Oppgave(Oppgavetype.REFUSJON, refusjonMottatt), Oppgave(Oppgavetype.SLUTTRAPPORT, sluttrapportMottatt)),
-            oppgaver(Saksstatus.INNVILGET, KildeTilBehandling.EKSPERTBISTAND, harRetur = false, innsendinger),
+            listOf(Oppgave(Oppgavetype.REFUSJON, refusjonMottatt)),
+            oppgaverForInnsendinger(innsendinger.copy(sluttrapport = null)),
         )
+        assertEquals(
+            listOf(Oppgave(Oppgavetype.SLUTTRAPPORT, sluttrapportMottatt)),
+            oppgaverForInnsendinger(innsendinger.copy(refusjonskrav = null)),
+        )
+    }
+
+    @Test
+    fun `begge mottatt gir én oppgave for den som kom først`() {
+        assertEquals(listOf(Oppgave(Oppgavetype.REFUSJON, refusjonMottatt)), oppgaverForInnsendinger(innsendinger))
+        val kravSist = krav.copy(mottatt = Instant.parse("2026-11-03T10:00:00Z"))
+        assertEquals(
+            listOf(Oppgave(Oppgavetype.SLUTTRAPPORT, sluttrapportMottatt)),
+            oppgaverForInnsendinger(innsendinger.copy(refusjonskrav = kravSist)),
+        )
+    }
+
+    @Test
+    fun `like tidspunkter gir sluttrapporten`() {
+        assertEquals(
+            listOf(Oppgave(Oppgavetype.SLUTTRAPPORT, sluttrapportMottatt)),
+            oppgaverForInnsendinger(innsendinger.copy(refusjonskrav = krav.copy(mottatt = sluttrapportMottatt))),
+        )
+    }
+
+    @Test
+    fun `kontrollert krav venter på bekreftet sluttrapport`() {
+        val kontrollert = krav.copy(kontrollert = true)
+        assertEquals(
+            emptyList(),
+            oppgaverForInnsendinger(innsendinger.copy(refusjonskrav = kontrollert, sluttrapport = null)),
+        )
+        assertEquals(
+            listOf(Oppgave(Oppgavetype.SLUTTRAPPORT, sluttrapportMottatt)),
+            oppgaverForInnsendinger(innsendinger.copy(refusjonskrav = kontrollert)),
+        )
+        assertEquals(
+            listOf(Oppgave(Oppgavetype.REFUSJON, refusjonMottatt)),
+            oppgaverForInnsendinger(
+                innsendinger.copy(refusjonskrav = kontrollert, sluttrapport = null, sluttrapportBekreftet = true),
+            ),
+        )
+    }
+
+    @Test
+    fun `kontrollert krav med retur og bekreftet sluttrapport gir REFUSJON_RETUR`() {
+        assertEquals(
+            listOf(Oppgave(Oppgavetype.REFUSJON_RETUR, refusjonMottatt)),
+            oppgaverForInnsendinger(
+                innsendinger.copy(
+                    refusjonskrav = krav.copy(kontrollert = true, harRetur = true),
+                    sluttrapport = null,
+                    sluttrapportBekreftet = true,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `retur på søknaden påvirker ikke refusjonsoppgaven`() {
         assertEquals(
             listOf(Oppgave(Oppgavetype.REFUSJON, refusjonMottatt)),
             oppgaver(Saksstatus.INNVILGET, KildeTilBehandling.EKSPERTBISTAND, harRetur = true, innsendinger.copy(sluttrapport = null)),
         )
-        assertEquals(
-            listOf(Oppgave(Oppgavetype.SLUTTRAPPORT, sluttrapportMottatt)),
-            oppgaver(Saksstatus.INNVILGET, KildeTilBehandling.EKSPERTBISTAND, harRetur = false, innsendinger.copy(refusjonskrav = null)),
+    }
+
+    @Test
+    fun `refusjonskrav til beslutning gir REFUSJON_BESLUTTER, ikke REFUSJON`() {
+        val tilBeslutning = RefusjonTilBeslutning(
+            mottatt = refusjonMottatt,
+            beslutterIdent = null,
+            beslutterNavn = null,
+            innstiltAvIdent = "A1",
         )
+        assertEquals(
+            listOf(Oppgave(Oppgavetype.SLUTTRAPPORT, sluttrapportMottatt), Oppgave(Oppgavetype.REFUSJON_BESLUTTER, refusjonMottatt)),
+            oppgaver(
+                Saksstatus.INNVILGET, KildeTilBehandling.EKSPERTBISTAND, harRetur = false,
+                innsendinger.copy(refusjonskrav = null, refusjonTilBeslutning = tilBeslutning),
+            ),
+        )
+        assertEquals(
+            emptyList(),
+            oppgaver(
+                Saksstatus.INNVILGET, KildeTilBehandling.ARENA, harRetur = false,
+                MottatteInnsendinger(
+                    refusjonskrav = null,
+                    sluttrapport = null,
+                    sluttrapportBekreftet = true,
+                    refusjonTilBeslutning = tilBeslutning,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `refusjon til beslutning gjelder ikke søknaden`() {
+        assertFalse(Oppgavetype.REFUSJON_BESLUTTER.gjelderSoknad)
     }
 
     @Test
@@ -126,5 +226,7 @@ class OppgavetypeTest {
         assertFalse(harOppgaveFor(null, begge))
         assertTrue(harOppgaveFor(Oppgavetype.REFUSJON, saksbehandler))
         assertFalse(harOppgaveFor(Oppgavetype.SLUTTRAPPORT, beslutter))
+        assertTrue(harOppgaveFor(Oppgavetype.REFUSJON_BESLUTTER, beslutter))
+        assertFalse(harOppgaveFor(Oppgavetype.REFUSJON_BESLUTTER, saksbehandler))
     }
 }

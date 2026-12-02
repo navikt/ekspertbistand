@@ -11,7 +11,13 @@ export type KildeTilBehandling = "EKSPERTBISTAND" | "ARENA";
 
 /** Null på saken betyr at den ikke har noen oppgave. */
 export type Oppgavetype =
-  "SOKNAD" | "SOKNAD_RETUR" | "SOKNAD_BESLUTTER" | "REFUSJON" | "SLUTTRAPPORT";
+  | "SOKNAD"
+  | "SOKNAD_RETUR"
+  | "SOKNAD_BESLUTTER"
+  | "REFUSJON"
+  | "REFUSJON_RETUR"
+  | "REFUSJON_BESLUTTER"
+  | "SLUTTRAPPORT";
 
 export type Tildelingsrolle = "saksbehandler" | "beslutter";
 
@@ -21,9 +27,11 @@ export const rolleForOppgave = (oppgavetype: Oppgavetype | null): Tildelingsroll
     case "SOKNAD":
     case "SOKNAD_RETUR":
     case "REFUSJON":
+    case "REFUSJON_RETUR":
     case "SLUTTRAPPORT":
       return "saksbehandler";
     case "SOKNAD_BESLUTTER":
+    case "REFUSJON_BESLUTTER":
       return "beslutter";
     default:
       return null;
@@ -40,6 +48,7 @@ export type SakInfo = {
   saksbehandlerIdent: string | null;
   saksbehandlerNavn: string | null;
   kanTildeleMeg: boolean;
+  /** For `REFUSJON_BESLUTTER`-rader i lista gjelder beslutterfeltene refusjonskravet. */
   beslutterIdent: string | null;
   beslutterNavn: string | null;
   kanTildeleMegSomBeslutter: boolean;

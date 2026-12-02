@@ -20,28 +20,69 @@ import {
   REFUSJON_ÅRSAKER,
   REFUSJON_ÅRSAKSREKKEFØLGE,
   type RefusjonStatusDto,
+  type Refusjonsutfall,
   type RefusjonskravArsak,
+  SLUTTRAPPORT_IKKE_BEKREFTET_TEKST,
+  useRefusjonKontroll,
   useRefusjonVurdering,
 } from "../hooks/useRefusjon";
+import type { SakDetaljer } from "../hooks/useSak";
+import { useSluttrapport } from "../hooks/useSluttrapport";
+import ReturInfoKort from "./beslutning/ReturInfoKort";
+import { RefusjonGodkjent, RefusjonTilBeslutning } from "./refusjon/RefusjonBeslutning";
+import RefusjonVurderingSteg, {
+  type RedusertRefusjonSkjema,
+} from "./refusjon/RefusjonVurderingSteg";
 
 type Props = {
-  sakId: string;
+  sak: SakDetaljer;
   refusjon: RefusjonStatusDto;
   erTildeltSaksbehandler: boolean;
   erInnvilget: boolean;
+  onSendt: (utfall: Refusjonsutfall) => void;
 };
 
 export default function Refusjonskontroll({
-  sakId,
+  sak,
   refusjon,
   erTildeltSaksbehandler,
   erInnvilget,
+  onSendt,
 }: Props) {
-  const [valg, setValg] = useState("");
+  const sakId = sak.sakId;
+  const erKontrollert = refusjon.status === "KONTROLLERT";
+  // Et kontrollert krav har allerede fått «Ja» i steg 1.
+  const [valg, setValg] = useState(erKontrollert ? "ja" : "");
+  const [valgtSteg, setSteg] = useState<1 | 2 | null>(null);
+  const [utfall, setUtfall] = useState<Refusjonsutfall | null>(
+    refusjon.sisteRetur ? (refusjon.forelopigVurdering?.utfall ?? null) : null
+  );
+  const [redusertSkjema, setRedusertSkjema] = useState<RedusertRefusjonSkjema>({
+    belop:
+      refusjon.forelopigVurdering?.utfall === "GODKJENN_REDUSERT"
+        ? String(refusjon.forelopigVurdering.godkjentBelopKroner)
+        : "",
+    begrunnelse: refusjon.forelopigVurdering?.begrunnelseArbeidsgiver ?? "",
+  });
   const [arsaker, setArsaker] = useState<RefusjonskravArsak[]>([]);
   const [arsaksfeil, setArsaksfeil] = useState(false);
   const { vurder, isSaving, error, erMottatt } = useRefusjonVurdering(sakId);
-  const kanVurdere = erTildeltSaksbehandler && erInnvilget;
+  const kontroll = useRefusjonKontroll(sakId);
+  const kanVurdere =
+    erTildeltSaksbehandler && erInnvilget && (refusjon.status === "MOTTATT" || erKontrollert);
+  const sluttrapport = useSluttrapport(sakId, kanVurdere && erKontrollert && sak.harSluttrapport);
+  const sluttrapportBekreftet = sluttrapport.sluttrapport?.status === "BEKREFTET";
+  // Et kontrollert krav åpner på steg 2 når sluttrapporten er bekreftet.
+  const steg = valgtSteg ?? (erKontrollert && sluttrapportBekreftet ? 2 : 1);
+  const lagrer = isSaving || kontroll.isSaving;
+
+  if (refusjon.status === "TIL_BESLUTNING") {
+    return <RefusjonTilBeslutning sak={sak} refusjon={refusjon} />;
+  }
+
+  if (refusjon.status === "GODKJENT") {
+    return <RefusjonGodkjent sak={sak} refusjon={refusjon} />;
+  }
 
   if (refusjon.status === "NY_INNSENDING_KREVES") {
     const tidspunkt = refusjon.vurdertTidspunkt
@@ -89,8 +130,18 @@ export default function Refusjonskontroll({
     );
   }
 
+  const neste = () => {
+    if (erKontrollert) {
+      setSteg(2);
+      return;
+    }
+    void kontroll.kontroller(refusjon);
+  };
+  const venterPåSluttrapport = erKontrollert && !sluttrapportBekreftet && !sluttrapport.isLoading;
+
   return (
     <VStack gap="space-24" align="start" padding="space-16" paddingBlock="space-32">
+      {refusjon.sisteRetur && <ReturInfoKort retur={refusjon.sisteRetur} />}
       {!kanVurdere ? (
         <>
           <Heading level="2" size="xsmall">
@@ -102,6 +153,17 @@ export default function Refusjonskontroll({
               : "Saken må være innvilget før refusjonskravet kan vurderes."}
           </BodyShort>
         </>
+      ) : steg === 2 ? (
+        <RefusjonVurderingSteg
+          sak={sak}
+          refusjon={refusjon}
+          utfall={utfall}
+          setUtfall={setUtfall}
+          skjema={redusertSkjema}
+          setSkjema={setRedusertSkjema}
+          onSendt={onSendt}
+          onForrige={() => setSteg(1)}
+        />
       ) : (
         <>
           {error && (
@@ -112,7 +174,24 @@ export default function Refusjonskontroll({
               <LocalAlert.Content>{error}</LocalAlert.Content>
             </LocalAlert>
           )}
-          {erMottatt ? (
+          {kontroll.error && (
+            <LocalAlert status="error" role="alert">
+              <LocalAlert.Header>
+                <LocalAlert.Title>Kunne ikke lagre kontrollen</LocalAlert.Title>
+              </LocalAlert.Header>
+              <LocalAlert.Content>{kontroll.error}</LocalAlert.Content>
+            </LocalAlert>
+          )}
+          {kontroll.erMottatt ? (
+            <>
+              <BodyShort role="status">
+                Kontrollen er mottatt. Venter på at lagringen bekreftes.
+              </BodyShort>
+              <Button type="button" loading={kontroll.isSaving} onClick={neste}>
+                Hent status på nytt
+              </Button>
+            </>
+          ) : erMottatt ? (
             <BodyShort role="status">
               Vurderingen er mottatt. Venter på at lagringen bekreftes.
             </BodyShort>
@@ -126,16 +205,39 @@ export default function Refusjonskontroll({
                   setArsaker([]);
                   setArsaksfeil(false);
                 }}
-                disabled={isSaving}
+                disabled={lagrer}
               >
                 <option value="">Velg</option>
                 <option value="ja">Ja</option>
                 <option value="nei">Nei, arbeidsgiver må sende inn refusjonskravet på nytt</option>
               </Select>
-              {valg === "ja" && (
-                <BodyShort>
-                  Videre behandling av refusjonskravet er ikke tilgjengelig ennå.
-                </BodyShort>
+              {valg === "ja" && venterPåSluttrapport && sluttrapport.error && (
+                <LocalAlert status="warning" role="alert">
+                  <LocalAlert.Header>
+                    <LocalAlert.Title>Kunne ikke sjekke sluttrapporten</LocalAlert.Title>
+                  </LocalAlert.Header>
+                  <LocalAlert.Content>Last siden på nytt og prøv igjen.</LocalAlert.Content>
+                </LocalAlert>
+              )}
+              {valg === "ja" && venterPåSluttrapport && !sluttrapport.error && (
+                <LocalAlert status="warning">
+                  <LocalAlert.Header>
+                    <LocalAlert.Title>{SLUTTRAPPORT_IKKE_BEKREFTET_TEKST}</LocalAlert.Title>
+                  </LocalAlert.Header>
+                  <LocalAlert.Content>
+                    Refusjonskravet er kontrollert. Det kan godkjennes når sluttrapporten er
+                    bekreftet.
+                  </LocalAlert.Content>
+                </LocalAlert>
+              )}
+              {valg === "ja" && !venterPåSluttrapport && (
+                <Button
+                  type="button"
+                  loading={kontroll.isSaving || sluttrapport.isLoading}
+                  onClick={neste}
+                >
+                  Neste
+                </Button>
               )}
               {valg === "nei" && (
                 <>

@@ -22,7 +22,8 @@ export default function Tildeling({ sak, onFeil }: Props) {
   const beslutter = useTildeling(sak.sakId, { rolle: "beslutter", onError: onFeil });
 
   const rolle = rolleForOppgave(sak.oppgavetype);
-  if (!rolle) return null;
+  // Beslutter for refusjonskravet tildeles i refusjonsfanen. Saken har søknadens beslutter.
+  if (!rolle || sak.oppgavetype === "REFUSJON_BESLUTTER") return null;
 
   const erBeslutter = rolle === "beslutter";
   const { tildelMeg, frigjoer, isSaving } = erBeslutter ? beslutter : saksbehandler;

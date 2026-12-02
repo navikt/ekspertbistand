@@ -11,6 +11,7 @@ import no.nav.ekspertbistand.arena.EKSPERTBISTAND_TILTAKSKODE
 import no.nav.ekspertbistand.arena.TilsagnData
 import no.nav.ekspertbistand.arena.TiltaksgjennomforingEndret
 import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.VedtakDomain
 import no.nav.ekspertbistand.event.domain.tilDomain
@@ -194,6 +195,12 @@ private enum class Beslutning { GODKJENN, RETURNER }
 private enum class ArenaHendelse { AVLYST, TILSKUDDSBREV }
 
 /**
+ * Hvor langt refusjonskravet drives etter innsending. Begge bekrefter sluttrapporten og sender kravet til
+ * beslutter. [GODKJENT] tildeler også beslutter og godkjenner kravet. Se `specifications/godkjenn_refusjonskrav.md`.
+ */
+private enum class LokalRefusjon { TIL_BESLUTNING, GODKJENT }
+
+/**
  * Søknad som drives fram med de samme eventene som saksbehandlingen publiserer. Uten [saksbehandler] blir
  * saken stående ledig, uten [forslag] under behandling, og uten [beslutning] til beslutning. [arena] publiseres
  * etter behandlingen.
@@ -211,6 +218,7 @@ private data class LokalSak(
     val beskyttelse: LokalBeskyttelse? = null,
     val arena: ArenaHendelse? = null,
     val medInnsendinger: Boolean = false,
+    val refusjon: LokalRefusjon? = null,
 )
 
 private val ola = lokaleAnsatte.single { it.navIdent == "A123456" }
@@ -371,6 +379,32 @@ private val lokaleSaker = listOf(
         beslutter = kari,
         beslutning = Beslutning.GODKJENN,
     ),
+    LokalSak(
+        soknadId = UUID.fromString("a1000000-0000-4000-8000-000000000017"),
+        virksomhet = lokaleVirksomheter[6],
+        ansattNavn = "Torill Tilbeslutning",
+        ansattFnr = "01019012317",
+        estimertKostnad = 18000,
+        saksbehandler = ola,
+        forslag = ForelopigUtfall.INNVILGE,
+        beslutter = kari,
+        beslutning = Beslutning.GODKJENN,
+        medInnsendinger = true,
+        refusjon = LokalRefusjon.TIL_BESLUTNING,
+    ),
+    LokalSak(
+        soknadId = UUID.fromString("a1000000-0000-4000-8000-000000000018"),
+        virksomhet = lokaleVirksomheter[0],
+        ansattNavn = "Gunnar Godkjent",
+        ansattFnr = "01019012318",
+        estimertKostnad = 24000,
+        saksbehandler = ola,
+        forslag = ForelopigUtfall.INNVILGE,
+        beslutter = kari,
+        beslutning = Beslutning.GODKJENN,
+        medInnsendinger = true,
+        refusjon = LokalRefusjon.GODKJENT,
+    ),
 )
 
 internal fun lokalBeskyttelse(fnr: String?) = lokaleSaker.find { it.ansattFnr == fnr }?.beskyttelse
@@ -436,8 +470,8 @@ internal fun CoroutineScope.behandleLokaleSaker(database: Database) = launch {
             arenaeventer(sak).forEach { publishEventQueue(it) }
             if (sak.medInnsendinger) {
                 lagreLokaleInnsendinger(
+                    sak = sak,
                     sakId = sakId,
-                    soknadId = sak.soknadId,
                     belopOre = sak.estimertKostnad.toLong() * 100,
                     innvilgetBelopKroner = sak.estimertKostnad,
                 )
@@ -450,19 +484,21 @@ internal fun CoroutineScope.behandleLokaleSaker(database: Database) = launch {
  * Som en ekte innsending: bruker de samme transaksjonshjelperne som API-et, slik at lokale data også får
  * hendelser og sakslogg.
  */
+@OptIn(ExperimentalTime::class)
 private fun JdbcTransaction.lagreLokaleInnsendinger(
+    sak: LokalSak,
     sakId: UUID,
-    soknadId: UUID,
     belopOre: Long,
     innvilgetBelopKroner: Int,
 ) {
+    val soknadId = sak.soknadId
     val soknad = checkNotNull(findSoknadById(soknadId, filterForArbeidsgiver = false)) {
         "Fant ikke søknad for lokal innsending"
     }
     val innsendtAv = checkNotNull(soknad.opprettetAv) { "Søknaden mangler opprettetAv" }
     val virksomhetsnummer = soknad.virksomhet.virksomhetsnummer
 
-    registrerRefusjonskrav(
+    val refusjonskravId = registrerRefusjonskrav(
         sakId = sakId,
         soknadId = soknadId,
         virksomhetsnummer = virksomhetsnummer,
@@ -477,7 +513,7 @@ private fun JdbcTransaction.lagreLokaleInnsendinger(
         ),
     )
 
-    registrerSluttrapport(
+    val sluttrapportId = registrerSluttrapport(
         sakId = sakId,
         soknadId = soknadId,
         virksomhetsnummer = virksomhetsnummer,
@@ -485,6 +521,83 @@ private fun JdbcTransaction.lagreLokaleInnsendinger(
         filnavn = "sluttrapport.pdf",
         innhold = enkelPdf("Lokalt testvedlegg: sluttrapport.pdf"),
     )
+
+    refusjonsbeslutningseventer(sak, sakId.toString(), refusjonskravId.toString(), sluttrapportId.toString(), belopOre)
+        .forEach { publishEventQueue(it) }
+}
+
+/** Driver refusjonskravet fram til [LokalSak.refusjon] med de samme eventene som API-ene publiserer. */
+@OptIn(ExperimentalTime::class)
+private fun refusjonsbeslutningseventer(
+    sak: LokalSak,
+    sakId: String,
+    refusjonskravId: String,
+    sluttrapportId: String,
+    belopOre: Long,
+): List<EventData> {
+    val refusjon = sak.refusjon ?: return emptyList()
+    val saksbehandler = checkNotNull(sak.saksbehandler) { "Lokal refusjon krever saksbehandler" }
+    val beslutter = checkNotNull(sak.beslutter) { "Lokal refusjon krever beslutter" }
+    val soknadId = sak.soknadId.toString()
+    var tidspunkt: Instant = Clock.System.now() + 1.seconds
+    fun neste() = tidspunkt.also { tidspunkt += 1.seconds }
+
+    val eventer = mutableListOf<EventData>(
+        EventData.RefusjonskravKontrollert(
+            refusjonskravId = refusjonskravId,
+            sakId = sakId,
+            soknadId = soknadId,
+            kontrollertAvIdent = saksbehandler.navIdent,
+            kontrollertAvNavn = saksbehandler.navn,
+            tidspunkt = neste(),
+        ),
+        EventData.SluttrapportBekreftet(
+            sluttrapportId = sluttrapportId,
+            sakId = sakId,
+            soknadId = soknadId,
+            vurdertAvIdent = saksbehandler.navIdent,
+            vurdertAvNavn = saksbehandler.navn,
+            tidspunkt = neste(),
+        ),
+        EventData.RefusjonskravSendtTilBeslutter(
+            refusjonskravId = refusjonskravId,
+            sakId = sakId,
+            soknadId = soknadId,
+            utfall = RefusjonsutfallDomain.GODKJENN,
+            kravBelop = belopOre,
+            godkjentBelop = belopOre,
+            innvilgetBelop = belopOre,
+            begrunnelseArbeidsgiver = null,
+            innstiltAvIdent = saksbehandler.navIdent,
+            innstiltAvNavn = saksbehandler.navn,
+            tidspunkt = neste(),
+        ),
+    )
+    when (refusjon) {
+        LokalRefusjon.TIL_BESLUTNING -> Unit
+        LokalRefusjon.GODKJENT -> {
+            eventer += EventData.RefusjonskravTildeltBeslutter(
+                refusjonskravId = refusjonskravId,
+                sakId = sakId,
+                soknadId = soknadId,
+                beslutterIdent = beslutter.navIdent,
+                beslutterNavn = beslutter.navn,
+                tidspunkt = neste(),
+            )
+            eventer += EventData.RefusjonskravGodkjent(
+                refusjonskravId = refusjonskravId,
+                sakId = sakId,
+                soknadId = soknadId,
+                forelopigVurderingVersjon = 1,
+                godkjentBelop = belopOre,
+                utfall = RefusjonsutfallDomain.GODKJENN,
+                fattetAvIdent = beslutter.navIdent,
+                fattetAvNavn = beslutter.navn,
+                tidspunkt = neste(),
+            )
+        }
+    }
+    return eventer
 }
 
 private fun arenaeventer(sak: LokalSak): List<EventData> {

@@ -19,6 +19,7 @@ import no.nav.ekspertbistand.entraproxy.EntraBerikelseCache
 import no.nav.ekspertbistand.entraproxy.EntraProxyClient
 import no.nav.ekspertbistand.event.*
 import no.nav.ekspertbistand.event.QueuedEvent.Companion.tilQueuedEvent
+import no.nav.ekspertbistand.event.handlers.LagreRefusjonskravKontrollert
 import no.nav.ekspertbistand.event.handlers.LagreRefusjonskravNyInnsendingKrevd
 import no.nav.ekspertbistand.infrastruktur.*
 import no.nav.ekspertbistand.mocks.mockEntraProxyFull
@@ -76,6 +77,15 @@ class RefusjonskravVurderingTest {
 
     private fun publiser(database: Database, sak: LagretSak, kravId: UUID) = transaction(database) {
         publiserRefusjonskravVurdering(sak.sakId, kravId, arsaker, ident, "Saksbehandler", Clock.System.now())
+    }
+
+    private fun kontroller(database: Database, sak: LagretSak, kravId: UUID) = transaction(database) {
+        publiserRefusjonskravKontroll(sak.sakId, kravId, ident, "Saksbehandler", Clock.System.now())
+    }
+
+    private fun kontroll(database: Database): EventData.RefusjonskravKontrollert = transaction(database) {
+        QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }
+            .filterIsInstance<EventData.RefusjonskravKontrollert>().last()
     }
 
     private fun vurdering(database: Database): EventData.RefusjonskravNyInnsendingKrevd = transaction(database) {
@@ -137,6 +147,40 @@ class RefusjonskravVurderingTest {
         }
         assertEquals(REFUSJONSKRAV_IKKE_NYESTE, publiser(database, sak, kravId).kode)
         assertFailsWith<RefusjonskravFinnesAlleredeException> { sendInn(database, sak) }
+    }
+
+    @Test
+    fun `kontroll lagres av handler, kan ikke gjentas og hindrer ikke ny innsending`() = testApplicationWithDatabase { db ->
+        val database = db.config.jdbcDatabase
+        val (sak, kravId) = opprett(database, sluttrapport = null)
+        assertEquals("KONTROLL_MOTTATT", kontroller(database, sak, kravId).kode)
+        val event = kontroll(database)
+        assertEquals(sak.soknadId.toString(), event.aggregateRootId)
+
+        val handler = LagreRefusjonskravKontrollert(database)
+        assertIs<EventHandledResult.Success>(handler.handle(Event(100L, event)))
+        assertIs<EventHandledResult.Success>(handler.handle(Event(100L, event)))
+        assertIs<EventHandledResult.Success>(handler.handle(Event(101L, event)))
+        val lagret = assertNotNull(RefusjonDb(database).finnRefusjonskravStatusForSak(sak.sakId))
+        assertEquals(RefusjonskravStatuskode.KONTROLLERT, lagret.status)
+        assertEquals(ident, lagret.vurdertAvIdent)
+        assertNull(lagret.begrunnelse)
+        transaction(database) {
+            assertEquals(true, hentMottatteInnsendinger(listOf(sak.sakId))[sak.sakId]?.refusjonskrav?.kontrollert)
+            assertEquals(listOf("Refusjonskrav kontrollert"), QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }
+                .filterIsInstance<EventData.SakOppdatert>().map { it.notat })
+        }
+        assertEquals(REFUSJONSKRAV_ALLEREDE_VURDERT, kontroller(database, sak, kravId).kode)
+
+        assertEquals(HttpStatusCode.Accepted, publiser(database, sak, kravId).status)
+        assertIs<EventHandledResult.Success>(
+            LagreRefusjonskravNyInnsendingKrevd(database).handle(Event(102L, vurdering(database)))
+        )
+        assertEquals(
+            RefusjonskravStatuskode.NY_INNSENDING_KREVES,
+            RefusjonDb(database).finnRefusjonskravStatusForSak(sak.sakId)?.status,
+        )
+        assertEquals(REFUSJONSKRAV_ALLEREDE_VURDERT, kontroller(database, sak, kravId).kode)
     }
 
     @Test
@@ -300,6 +344,25 @@ class RefusjonskravVurderingTest {
             bearerAuth("test-token"); contentType(ContentType.Application.Json); setBody(vurderingJson)
         }.status)
         assertEquals(ident, vurdering(db.config.jdbcDatabase).vurdertAvIdent)
+    }
+
+    @Test
+    fun `api godtar kontroll uten body og uten sluttrapport`() = testApplicationWithDatabase { db ->
+        val (sak, kravId) = opprett(db.config.jdbcDatabase, sluttrapport = null)
+        val client = oppsett(db.config.jdbcDatabase)
+        val url = "/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/kontrollert"
+        assertEquals(HttpStatusCode.Unauthorized, client.post(url).status)
+        assertEquals(HttpStatusCode.Accepted, client.post(url) { bearerAuth("test-token") }.status)
+        assertEquals(ident, kontroll(db.config.jdbcDatabase).kontrollertAvIdent)
+    }
+
+    @Test
+    fun `beslutter kan ikke kontrollere refusjonskrav`() = testApplicationWithDatabase { db ->
+        val (sak, kravId) = opprett(db.config.jdbcDatabase)
+        val client = oppsett(db.config.jdbcDatabase, Role.BESLUTTER)
+        assertEquals(HttpStatusCode.Forbidden, client.post("/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/kontrollert") {
+            bearerAuth("test-token")
+        }.status)
     }
 
     @Test

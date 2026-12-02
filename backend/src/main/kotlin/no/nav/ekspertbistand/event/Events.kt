@@ -16,6 +16,8 @@ import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.SoknadDomainV2
 import no.nav.ekspertbistand.event.domain.VedleggDomain
 import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
+import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
+import no.nav.ekspertbistand.event.domain.ReturArsakDomain
 import no.nav.ekspertbistand.event.domain.VedtakDomain
 import no.nav.ekspertbistand.event.domain.VedtaksbrevDomain
 import no.nav.ekspertbistand.event.domain.tilSaksstatus
@@ -450,6 +452,162 @@ sealed interface EventData {
             require(arsaker.isNotEmpty() && arsaker.distinct().size == arsaker.size)
             require(begrunnelse.isNotBlank())
             require(vurdertAvIdent.isNotBlank() && vurdertAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Saksbehandler har kontrollert vedleggene, og refusjonskravet kan behandles. Ikke et vedtak.
+     * Se `specifications/kontroll_refusjonskrav_oppgaver.md`. Konsument: [LagreRefusjonskravKontrollert].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravKontrollert")
+    data class RefusjonskravKontrollert(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val kontrollertAvIdent: String,
+        val kontrollertAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(kontrollertAvIdent.isNotBlank() && kontrollertAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Saksbehandler har godkjent refusjonskravet foreløpig og sendt det til beslutter.
+     *
+     * Beløpene er i øre: [kravBelop] er kravets beløp, [godkjentBelop] er det saksbehandler godkjenner
+     * (alltid lik [kravBelop] så langt) og [innvilgetBelop] er innvilget tilskudd på søknaden.
+     * Identer, navn og beløp skal ikke logges utenfor teamLog. Se `specifications/godkjenn_refusjonskrav.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [LagreForelopigRefusjonsvurdering].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravSendtTilBeslutter")
+    data class RefusjonskravSendtTilBeslutter(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val utfall: RefusjonsutfallDomain,
+        val kravBelop: Long,
+        val godkjentBelop: Long,
+        val innvilgetBelop: Long,
+        val innstiltAvIdent: String,
+        val innstiltAvNavn: String,
+        val tidspunkt: Instant,
+        val begrunnelseArbeidsgiver: String?,
+    ) : EventData {
+        init {
+            require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
+            require(godkjentBelop <= innvilgetBelop) { "godkjentBelop kan ikke være over innvilget beløp" }
+            when (utfall) {
+                RefusjonsutfallDomain.GODKJENN -> {
+                    require(godkjentBelop == kravBelop)
+                    require(begrunnelseArbeidsgiver == null)
+                }
+                RefusjonsutfallDomain.GODKJENN_REDUSERT -> {
+                    require(godkjentBelop < kravBelop)
+                    require(!begrunnelseArbeidsgiver.isNullOrBlank() && begrunnelseArbeidsgiver.length <= 4000)
+                }
+            }
+            require(innstiltAvIdent.isNotBlank() && innstiltAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Beslutter har tildelt seg et refusjonskrav som venter på beslutning. Beslutteren lagres på kravet,
+     * ikke på saken. Se `specifications/godkjenn_refusjonskrav.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [TildelRefusjonBeslutter].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravTildeltBeslutter")
+    data class RefusjonskravTildeltBeslutter(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val beslutterIdent: String,
+        val beslutterNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(beslutterIdent.isNotBlank() && beslutterNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Beslutter har godkjent refusjonskravet. [godkjentBelop] er i øre og er beløpet som skal
+     * utbetales, slik at utbetalingen ikke trenger å lese projeksjoner.
+     * Se `specifications/godkjenn_refusjonskrav.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [GodkjennRefusjonskrav].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravGodkjent")
+    data class RefusjonskravGodkjent(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val forelopigVurderingVersjon: Int,
+        val godkjentBelop: Long,
+        val fattetAvIdent: String,
+        val fattetAvNavn: String,
+        val tidspunkt: Instant,
+        val utfall: RefusjonsutfallDomain,
+    ) : EventData {
+        init {
+            require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
+            require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Beslutter har returnert den foreløpige vurderingen av refusjonskravet til saksbehandler.
+     * [forklaring] er fritekst og skal ikke logges. Se `specifications/godkjenn_refusjonskrav.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [ReturnerRefusjonsvurdering].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravReturnert")
+    data class RefusjonskravReturnert(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val forelopigVurderingVersjon: Int,
+        val aarsaker: Set<ReturArsakDomain>,
+        val forklaring: String,
+        val returnertAvIdent: String,
+        val returnertAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(aarsaker.isNotEmpty()) { "aarsaker kan ikke være tom" }
+            require(forklaring.isNotBlank()) { "forklaring kan ikke være blank" }
+            require(returnertAvIdent.isNotBlank() && returnertAvNavn.isNotBlank())
         }
 
         override val aggregateRootId: String get() = soknadId
@@ -1201,6 +1359,11 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(LagreSluttrapportBekreftet::class))
         register(dependencies.create(LagreSluttrapportNyInnsendingKrevd::class))
         register(dependencies.create(LagreRefusjonskravNyInnsendingKrevd::class))
+        register(dependencies.create(LagreRefusjonskravKontrollert::class))
+        register(dependencies.create(LagreForelopigRefusjonsvurdering::class))
+        register(dependencies.create(TildelRefusjonBeslutter::class))
+        register(dependencies.create(GodkjennRefusjonskrav::class))
+        register(dependencies.create(ReturnerRefusjonsvurdering::class))
         register(dependencies.create(SkrivSaksloggForOebsBestillingStatus::class))
         register<EventData.OebsFakturaStatusMottatt>("OebsFakturaStatusMottattNoop") { _ ->
             // Faktura er ikke koblet til saksgangen ennå. Eventen ligger i eventloggen til en handler trenger den.
