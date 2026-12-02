@@ -43,6 +43,7 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.test.*
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalTime::class)
@@ -225,11 +226,12 @@ class RefusjonskravVurderingTest {
         val database = db.config.jdbcDatabase
         val (sak, _) = opprett(database)
         transaction(database) {
+            val nyeste = RefusjonskravTable.selectAll().maxOf { it[RefusjonskravTable.opprettet] } + 1.seconds
             RefusjonskravTable.insert {
                 it[sakId] = sak.sakId
                 it[belopOre] = 10000
                 it[status] = RefusjonskravStatuskode.NY_INNSENDING_KREVES.name
-                it[opprettet] = Clock.System.now()
+                it[opprettet] = nyeste
             }
             assertNull(hentMottatteInnsendinger(listOf(sak.sakId))[sak.sakId]?.refusjonskrav)
         }
