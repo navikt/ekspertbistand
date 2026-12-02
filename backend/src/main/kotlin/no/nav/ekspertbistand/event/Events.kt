@@ -911,7 +911,7 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsumenter: ingen ennå. Registrert med en noop-handler i [configureEventHandlers].
+     * Konsument: [no.nav.ekspertbistand.event.handlers.DistribuerVedtaksbrevDeltaker].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -923,6 +923,31 @@ sealed interface EventData {
         val vedtaksbrev: VedtaksbrevDomain,
         val journalpostId: String,
         val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Vedtaksbrevet til deltakeren er sendt med dokdist, med distribusjonstype `VEDTAK`. Kvitterer at dokdist tok
+     * imot bestillingen, ikke at deltakeren har fått eller lest brevet.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.DistribuerVedtaksbrevDeltaker]. [bestillingsId] er fra
+     * dokdist, også når dokdist svarer 409 fordi journalposten allerede er distribuert.
+     * Se `specifications/vedtaksbrev_deltaker.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("vedtaksbrevDeltakerDistribuert")
+    data class VedtaksbrevDeltakerDistribuert(
+        val sakId: String,
+        val soknadId: String,
+        val journalpostId: String,
+        val bestillingsId: String,
         val tidspunkt: Instant,
     ) : EventData {
         override val aggregateRootId: String get() = soknadId
@@ -1138,8 +1163,9 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(SettSoknadStatusVedtakFattet::class))
         register(dependencies.create(JournalfoerVedtaksbrevArbeidsgiver::class))
         register(dependencies.create(JournalfoerVedtaksbrevDeltaker::class))
-        register<EventData.VedtaksbrevDeltakerJournalfoert>("VedtaksbrevDeltakerJournalfoertNoop") { _ ->
-            // Midlertidig: DistribuerVedtaksbrevDeltaker tar over i neste steg av vedtaksbrev_deltaker.md.
+        register(dependencies.create(DistribuerVedtaksbrevDeltaker::class))
+        register<EventData.VedtaksbrevDeltakerDistribuert>("VedtaksbrevDeltakerDistribuertNoop") { _ ->
+            // VedtaksbrevDeltakerDistribuert lagrer bestillingsId fra dokdist i eventloggen. Ingen konsumenter per nå.
             EventHandledResult.Success()
         }
         register(dependencies.create(ReturnerForelopigVedtak::class))

@@ -34,7 +34,8 @@ vedtaksbrevet:
    distribusjonstype `VEDTAK`. Dokdist velger kanal ut fra KRR (digitalt eller
    papirbrev), og brevet vises under «Dine saker» på nav.no.
 
-Begge stegene vises i saksloggen.
+Journalføringen vises i saksloggen. Utsendingen kvitteres bare i eventloggen
+(Anders, 2026-12-02).
 
 ## Beslutninger og innspill
 
@@ -52,6 +53,7 @@ Begge stegene vises i saksloggen.
 | Anders, 2026-11-30 | Dokdist dekker kravet om nytt varsel godt nok for oss (etterlevelse, EL_KOM krav 204). Vi lager ikke egen revarsling. |
 | Anders, 2026-11-30 | Journalposten til deltakeren har tittelen «Vedtak om tilskudd til ekspertbistand» for alle utfall. Tittelen skal være lett å endre senere. |
 | Anders, 2026-11-30 | 400 og 410 fra dokdist gir `transientError`, som for kopien av søknaden. |
+| Anders, 2026-12-02 | `DistribuerVedtaksbrevDeltaker` publiserer ikke `SakOppdatert`. Utsendingen skrives ikke i saksloggen. |
 
 Kort 646 har ingen kommentarer, sjekklister eller vedlegg. Kort 599 har ingen
 vedlegg. Ingen av kortene har Figma-skisser, og det er ikke UI-arbeid.
@@ -85,8 +87,8 @@ Disse er ikke avklart på kortene. De er valgt her og kan endres ved review:
 - **Eventen har ikke fødselsnummeret.** Distribusjonen trenger bare
   `journalpostId`. Dokdist finner mottakeren på journalposten.
 - **Saksloggen via `SakOppdatert`** (`SYSTEM`), publisert i samme transaksjon
-  som eventen: «Vedtaksbrev til deltaker journalført» og «Vedtaksbrev sendt til
-  deltaker».
+  som eventen: «Vedtaksbrev til deltaker journalført». Utsendingen får ingen
+  post i saksloggen (Anders, 2026-12-02).
 - **Guarden settes i samme transaksjon som eventene**, som i
   `JournalfoerVedtaksbrevArbeidsgiver`. `DistribuerSoknadKopiDeltaker` setter
   den etter transaksjonen. Det endres ikke her.
@@ -189,8 +191,8 @@ Lytter på `VedtaksbrevDeltakerJournalfoert`.
 
    409 gir suksess med bestillingsId fra svaret (`DokDistClient`). Andre feil
    gir `transientError`.
-3. I én transaksjon: publiser `VedtaksbrevDeltakerDistribuert` og
-   `SakOppdatert`, og sett guarden.
+3. I én transaksjon: publiser `VedtaksbrevDeltakerDistribuert` og sett guarden.
+   Ingen `SakOppdatert`.
 
 ```kotlin
 @Serializable
@@ -245,7 +247,7 @@ Med `testApplicationWithDatabase` og mønsteret fra
 **`DistribuerVedtaksbrevDeltakerTest`:**
 
 - Riktige felt mot dokdist (`VEDTAK`, `KJERNETID`, journalpostId).
-- `VedtaksbrevDeltakerDistribuert` med bestillingsId og én `SakOppdatert` i
+- `VedtaksbrevDeltakerDistribuert` med bestillingsId, og ingen andre eventer i
   køen.
 - 409 fra dokdist gir suksess.
 - Andre feil fra dokdist gir `transientError` og ingen eventer.
@@ -316,7 +318,7 @@ Ingen.
 - [ ] Journalposten er `UTGAAENDE`, ferdigstilt, på personmappen til deltakeren og på søknadens fagsak
 - [ ] Brevet til deltakeren er ikke sladdet
 - [ ] Journalposten sendes med dokdist med `VEDTAK` og `KJERNETID`, og bestillingsId lagres i `VedtaksbrevDeltakerDistribuert`
-- [ ] Begge stegene står i saksloggen
+- [ ] Journalføringen står i saksloggen
 - [ ] Ingen dobbel journalpost, dobbel utsending eller dobbel event ved nytt forsøk
 - [ ] `event-flow.md` er generert, og KDoc på `VedtakFattet` er oppdatert
 - [ ] `mvn -B package` er grønn

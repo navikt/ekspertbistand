@@ -328,6 +328,17 @@ object TestEventData {
     }
 
     @OptIn(ExperimentalTime::class)
+    val vedtaksbrevDeltakerDistribuert by lazy {
+        EventData.VedtaksbrevDeltakerDistribuert(
+            sakId = vedtaksbrevDeltakerJournalfoert.sakId,
+            soknadId = sampleSoknad.id!!,
+            journalpostId = vedtaksbrevDeltakerJournalfoert.journalpostId,
+            bestillingsId = "bestilling-vedtak-1",
+            tidspunkt = Instant.parse("2026-04-04T09:06:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
     val arbeidsgiverVarsletVedtakFattet by lazy {
         EventData.ArbeidsgiverVarsletVedtakFattet(
             sakId = vedtaksbrevArbeidsgiverJournalfoert.sakId,
@@ -742,6 +753,7 @@ object TestEventData {
         forelopigVedtakReturnert,
         vedtaksbrevArbeidsgiverJournalfoert,
         vedtaksbrevDeltakerJournalfoert,
+        vedtaksbrevDeltakerDistribuert,
         arbeidsgiverVarsletVedtakFattet,
         arbeidsgiverVarsletSoknadMottatt,
         arbeidsgiverVarsletSoknadGodkjent,
