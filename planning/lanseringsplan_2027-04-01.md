@@ -801,23 +801,22 @@ Kort laget 30.11. og 1.12.:
 ```mermaid
 ---
 config:
+  xyChart:
+    width: 900
+    height: 420
   themeVariables:
     xyChart:
-      plotColorPalette: "#f0a35e, #c30000, #06893a"
+      plotColorPalette: "#f0a35e, #c30000, #a0a0a0, #06893a"
 ---
 xychart-beta
-    title "Gjenstår, ny scope og kapasitet (dager)"
-    x-axis ["25.10.", "31.10.", "11.11.", "15.11.", "20.11.", "30.11.", "2.12."]
+    title "Nedbrenning fram til go-live (dager)"
+    x-axis "Uke" ["43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
     y-axis "Dager" 0 --> 220
-    bar [0, 9, 13, 5.4, 21.1, 12.1, 12.6]
-    line [138, 120, 97, 99, 112, 100, 94]
-    line [215, 204, 180, 180, 168, 156, 156]
+    bar "Ny scope" [0, 9, 6.5, 11.9, 21.1, 12.1, 12.6]
+    line "Gjenstår" [138, 120, 108.5, 99, 112, 100, 94]
+    line "Ideell nedbrenning" [138, 130.3, 122.7, 115, 107.3, 99.7, 92, 84.3, 76.7, 76.7, 76.7, 69, 61.3, 53.7, 46, 38.3, 30.7, 23, 23, 15.3, 7.7, 0]
+    line "Kapasitet igjen" [216, 204, 192, 180, 168, 156, 144, 132, 120, 120, 120, 108, 96, 84, 72, 60, 48, 36, 36, 24, 12, 0]
 ```
-
-Grønn linje er kapasitet igjen, rød linje er det som gjenstår, og oransje
-søyler er ny scope siden forrige rad. Vi er i rute så lenge den røde linja
-ligger under den grønne. Grafen bygger på tabellen under, og vi oppdaterer
-begge når vi legger til en rad.
 
 Én rad per uke, skrevet fredag. «Gjenstår» er summen fra statusoversikten.
 «Kapasitet igjen» er ukene som er igjen fram til uke 11, × 3 utviklere × 80 %,
