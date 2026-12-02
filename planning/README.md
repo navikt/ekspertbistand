@@ -87,7 +87,7 @@ sequenceDiagram
     end
 
     rect rgba(255, 145, 0, 0.10)
-    Note over AG,EB: 3. Etter vedtak 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡
+    Note over AG,EB: 3. Etter vedtak 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡
     EB->>EB: 🟢 🗄️📝 Journalfører vedtaksbrevet på arbeidsgivermappa, sladdet ved kode 6/7
     EB->>EB: 🟡 🗄️ Journalfører vedtaksbrevet på personmappa
     EB-->>DT: 🟡 📬 Vedtaksbrevet (dokdist)
@@ -97,6 +97,7 @@ sequenceDiagram
         opt OeBS svarer FEILET
             EB->>EB: 🟢 🏦 Alert til teamet, OeBS retter og kvitterer AKTIV på nytt
         end
+        EB->>EB: 🟡 📡 Publiserer deltakelsen til tiltakshistorikken hos Team Valp
         EB-->>AG: 🟢 🔔 Varsel om innvilget, lenke til vedtaket
         AG->>EB: 🟢 🛤️ Åpner vedtaket på ny rute
         EB-->>AG: 🟢 🛤️ Viser innvilget beløp og vedtaksbrevet
@@ -110,7 +111,7 @@ sequenceDiagram
     end
 
     rect rgba(102, 52, 176, 0.08)
-    Note over AG,EB: 4. Gjennomføring og refusjonskrav 🟢🟢🟢🟢🔴🔴🔴🔴🔴
+    Note over AG,EB: 4. Gjennomføring og refusjonskrav 🟢🟢🟢🟢🔴🔴🔴🔴🔴🔴🔴🔴
     Note over AG: Eksperten gjennomfører bistanden (utenfor løsningen)
     opt Tiltaket avbrytes før planlagt slutt
         AG->>SB: Melder at tiltaket avsluttes tidlig, eller deltaker gjør det (utenfor løsningen)
@@ -118,6 +119,12 @@ sequenceDiagram
         EB-->>AG: 🔴 🚫 Vedtak om avbrutt tiltak
         EB-->>DT: 🔴 🚫 Vedtak om avbrutt tiltak (dokdist)
         Note over EB: Sak INNVILGET med ny sluttdato. Bestillingen annulleres ikke.
+    end
+    Note over EB: Sluttdatoen har passert, eller sluttrapporten er mottatt
+    EB->>EB: 🔴 📡 Publiserer TiltaksgjennomforingAvsluttet
+    EB->>EB: 🔴 📡 Oppdaterer tiltakshistorikken og saksstatistikken
+    opt Sluttrapporten mangler
+        EB-->>AG: 🔴 📣 Oppgave om å sende inn sluttrapporten
     end
     AG->>EB: 🟢 📤 Sender sluttrapport
     AG->>EB: 🟢 📤 Sender refusjonskrav med vedlegg
@@ -133,15 +140,15 @@ sequenceDiagram
     end
 
     rect rgba(195, 0, 0, 0.07)
-    Note over AG,EB: 5. Refusjonsbehandling og utbetaling 🟢🟢🟢🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+    Note over AG,EB: 5. Refusjonsbehandling og utbetaling 🟢🟢🟢🟢🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴
     SB->>EB: 🟢 🧾 Tildeler seg refusjonsoppgaven
     SB->>EB: 🟢 📤 Ser refusjonskravet og sluttrapporten
     SB->>EB: 🟢 📤 Bekrefter sluttrapporten eller ber om ny innsending
-    SB->>EB: 🟡 📤 Ber om nytt refusjonskrav, arbeidsgiver sender på nytt
+    SB->>EB: 🟢 📤 Ber om nytt refusjonskrav, arbeidsgiver sender på nytt
     Note over SB,BE: To trinn: saksbehandler innstiller, beslutter med BDM avgjør.
     alt Godkjent
-        SB->>EB: 🔴 🧾 Innstiller godkjenning, helt eller med redusert beløp (krever sluttrapport)
-        BE->>EB: 🔴 🧾 Godkjenner
+        SB->>EB: 🟡 🧾 Innstiller godkjenning, helt eller med redusert beløp (krever sluttrapport)
+        BE->>EB: 🟡 🧾 Godkjenner
         Note over EB: Sak REFUSJON_GODKJENT
         EB-->>AG: 🔴 📣 Varsel om godkjent refusjon
         EB->>EB: 🔴 💸 Sender faktura til OeBS
@@ -158,9 +165,9 @@ sequenceDiagram
     end
 ```
 
-🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
 
-🟢 31 ferdig · 🟡 4 delvis · 🔴 19 mangler, av 54 steg i diagrammet. OeBS er ikke egen deltaker i
+🟢 32 ferdig · 🟡 6 delvis · 🔴 20 mangler, av 58 steg i diagrammet. OeBS er ikke egen deltaker i
 diagrammet. Kall til og svar fra OeBS vises som steg i Ekspertbistand.
 
 Deltaker får ikke varsel om refusjonen. Bare arbeidsgiver varsles når
@@ -201,36 +208,40 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 26 | 🟢 🏦 Bestiller hos OeBS, setter av penger (kjører i dev) | Trello [650](https://trello.com/c/abzeX7gO), [704](https://trello.com/c/zUU0nQvu) \| PR [#224](https://github.com/navikt/ekspertbistand/pull/224), [#259](https://github.com/navikt/ekspertbistand/pull/259) |
 | 27 | 🟢 🏦 OeBS kvitterer, bestilling AKTIV, saksloggen viser status | Trello [705](https://trello.com/c/HShDcuFH), [726](https://trello.com/c/u2XIE5PJ) \| PR [#259](https://github.com/navikt/ekspertbistand/pull/259) |
 | 28 | 🟢 🏦 Alert til teamet, OeBS retter og kvitterer AKTIV på nytt | Trello [726](https://trello.com/c/u2XIE5PJ) \| PR [#259](https://github.com/navikt/ekspertbistand/pull/259). Flagging av saken: [724](https://trello.com/c/jgHBBvu3), etter lansering |
-| 29 | 🟢 🔔 Varsel om innvilget, lenke til vedtaket | Trello [645](https://trello.com/c/XZvrwKjG) \| PR [#252](https://github.com/navikt/ekspertbistand/pull/252) |
-| 30 | 🟢 🛤️ Åpner vedtaket på ny rute | Trello [693](https://trello.com/c/mmcwqp5V) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
-| 31 | 🟢 🛤️ Viser innvilget beløp og vedtaksbrevet | Trello [693](https://trello.com/c/mmcwqp5V), [681](https://trello.com/c/H7jYzwos) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
-| 32 | 🟢 🔔 Varsel om avslag | Trello [645](https://trello.com/c/XZvrwKjG) \| PR [#252](https://github.com/navikt/ekspertbistand/pull/252) |
-| 33 | 🟢 🛤️ Åpner vedtaket på ny rute | Trello [693](https://trello.com/c/mmcwqp5V) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
-| 34 | 🟢 🛤️ Viser avslaget og avslagsbrevet | Trello [693](https://trello.com/c/mmcwqp5V) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
-| 35 | Melder at tiltaket avsluttes tidlig, eller deltaker gjør det (utenfor løsningen) | utenfor løsningen |
-| 36 | 🔴 🚫 Legger inn ny sluttdato med notat | Trello [741](https://trello.com/c/KNcxovZp) |
-| 37 | 🔴 🚫 Vedtak om avbrutt tiltak | Trello [741](https://trello.com/c/KNcxovZp) |
-| 38 | 🔴 🚫 Vedtak om avbrutt tiltak (dokdist) | Trello [741](https://trello.com/c/KNcxovZp) |
-| 39 | 🟢 📤 Sender sluttrapport | Trello [686](https://trello.com/c/W4cdyLLf), [683](https://trello.com/c/omYxyPPP) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#268](https://github.com/navikt/ekspertbistand/pull/268), [#286](https://github.com/navikt/ekspertbistand/pull/286) |
-| 40 | 🟢 📤 Sender refusjonskrav med vedlegg | Trello [685](https://trello.com/c/ZY79MovZ), [684](https://trello.com/c/hxzNc8Z4) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#270](https://github.com/navikt/ekspertbistand/pull/270) |
-| 41 | 🟢 📤 Avviser krav over innvilget beløp | Trello [620](https://trello.com/c/NoJhv4wi) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247) |
-| 42 | 🟢 🧾 Publiserer event og lager oppgave til saksbehandler | Trello [702](https://trello.com/c/TK7W0dt3) \| PR [#248](https://github.com/navikt/ekspertbistand/pull/248), [#249](https://github.com/navikt/ekspertbistand/pull/249) |
-| 43 | 🔴 📣 To påminnelser før refusjonsfristen | Trello [751](https://trello.com/c/s2tmFDwg) |
-| 44 | 🔴 💸 Avslutter saken og frigjør beløpet (annullerer bestillingen) | Trello [751](https://trello.com/c/s2tmFDwg) |
-| 45 | 🟢 🧾 Tildeler seg refusjonsoppgaven | PR [#248](https://github.com/navikt/ekspertbistand/pull/248) |
-| 46 | 🟢 📤 Ser refusjonskravet og sluttrapporten | Trello [477](https://trello.com/c/YJI9Yf9G) |
-| 47 | 🟢 📤 Bekrefter sluttrapporten eller ber om ny innsending | Trello [715](https://trello.com/c/KBHePFbQ), [717](https://trello.com/c/icSAEClC) \| PR [#297](https://github.com/navikt/ekspertbistand/pull/297) |
-| 48 | 🟡 📤 Ber om nytt refusjonskrav, arbeidsgiver sender på nytt | Trello [729](https://trello.com/c/7KPgxb8o) \| PR [#299](https://github.com/navikt/ekspertbistand/pull/299) (åpen) |
-| 49 | 🔴 🧾 Innstiller godkjenning, helt eller med redusert beløp (krever sluttrapport) | Trello [748](https://trello.com/c/ufG0S89x), [749](https://trello.com/c/foyxxMsh) |
-| 50 | 🔴 🧾 Godkjenner | Trello [748](https://trello.com/c/ufG0S89x), [749](https://trello.com/c/foyxxMsh), [716](https://trello.com/c/BvM7Dir9) |
-| 51 | 🔴 📣 Varsel om godkjent refusjon | Trello [752](https://trello.com/c/yPKPEVcv) |
-| 52 | 🔴 💸 Sender faktura til OeBS | Trello [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
-| 53 | 🔴 💸 OeBS melder FULLT_BETALT | Trello [679](https://trello.com/c/Cue4nB5k) |
-| 54 | 🔴 💸 Avslutter saken | Trello [753](https://trello.com/c/QaGL2k56) |
-| 55 | 🔴 📣 Forhåndsvarsel om avslag, med frist for å uttale seg | Trello [750](https://trello.com/c/B0m15puw) |
-| 56 | 🔴 🧾 Innstiller avslag | Trello [750](https://trello.com/c/B0m15puw) |
-| 57 | 🔴 🧾 Avslår eller returnerer | Trello [750](https://trello.com/c/B0m15puw), [716](https://trello.com/c/BvM7Dir9) |
-| 58 | 🔴 📣 Varsel om avslag (brev avklares) | Trello [752](https://trello.com/c/yPKPEVcv), se funn 5 |
+| 29 | 🟡 📡 Publiserer deltakelsen til tiltakshistorikken hos Team Valp | Trello [743](https://trello.com/c/eBs2DNWQ) \| PR [#309](https://github.com/navikt/ekspertbistand/pull/309) (åpen) |
+| 30 | 🟢 🔔 Varsel om innvilget, lenke til vedtaket | Trello [645](https://trello.com/c/XZvrwKjG) \| PR [#252](https://github.com/navikt/ekspertbistand/pull/252) |
+| 31 | 🟢 🛤️ Åpner vedtaket på ny rute | Trello [693](https://trello.com/c/mmcwqp5V) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
+| 32 | 🟢 🛤️ Viser innvilget beløp og vedtaksbrevet | Trello [693](https://trello.com/c/mmcwqp5V), [681](https://trello.com/c/H7jYzwos) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
+| 33 | 🟢 🔔 Varsel om avslag | Trello [645](https://trello.com/c/XZvrwKjG) \| PR [#252](https://github.com/navikt/ekspertbistand/pull/252) |
+| 34 | 🟢 🛤️ Åpner vedtaket på ny rute | Trello [693](https://trello.com/c/mmcwqp5V) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
+| 35 | 🟢 🛤️ Viser avslaget og avslagsbrevet | Trello [693](https://trello.com/c/mmcwqp5V) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
+| 36 | Melder at tiltaket avsluttes tidlig, eller deltaker gjør det (utenfor løsningen) | utenfor løsningen |
+| 37 | 🔴 🚫 Legger inn ny sluttdato med notat | Trello [741](https://trello.com/c/KNcxovZp) |
+| 38 | 🔴 🚫 Vedtak om avbrutt tiltak | Trello [741](https://trello.com/c/KNcxovZp) |
+| 39 | 🔴 🚫 Vedtak om avbrutt tiltak (dokdist) | Trello [741](https://trello.com/c/KNcxovZp) |
+| 40 | 🔴 📡 Publiserer TiltaksgjennomforingAvsluttet | Trello [759](https://trello.com/c/NX6zvUtS) |
+| 41 | 🔴 📡 Oppdaterer tiltakshistorikken og saksstatistikken | Trello [761](https://trello.com/c/P5Xf7oqT) |
+| 42 | 🔴 📣 Oppgave om å sende inn sluttrapporten | Trello [760](https://trello.com/c/pnmicyKL) |
+| 43 | 🟢 📤 Sender sluttrapport | Trello [686](https://trello.com/c/W4cdyLLf), [683](https://trello.com/c/omYxyPPP) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#268](https://github.com/navikt/ekspertbistand/pull/268), [#286](https://github.com/navikt/ekspertbistand/pull/286) |
+| 44 | 🟢 📤 Sender refusjonskrav med vedlegg | Trello [685](https://trello.com/c/ZY79MovZ), [684](https://trello.com/c/hxzNc8Z4) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#270](https://github.com/navikt/ekspertbistand/pull/270) |
+| 45 | 🟢 📤 Avviser krav over innvilget beløp | Trello [620](https://trello.com/c/NoJhv4wi) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247) |
+| 46 | 🟢 🧾 Publiserer event og lager oppgave til saksbehandler | Trello [702](https://trello.com/c/TK7W0dt3) \| PR [#248](https://github.com/navikt/ekspertbistand/pull/248), [#249](https://github.com/navikt/ekspertbistand/pull/249) |
+| 47 | 🔴 📣 To påminnelser før refusjonsfristen | Trello [751](https://trello.com/c/s2tmFDwg) |
+| 48 | 🔴 💸 Avslutter saken og frigjør beløpet (annullerer bestillingen) | Trello [751](https://trello.com/c/s2tmFDwg) |
+| 49 | 🟢 🧾 Tildeler seg refusjonsoppgaven | PR [#248](https://github.com/navikt/ekspertbistand/pull/248) |
+| 50 | 🟢 📤 Ser refusjonskravet og sluttrapporten | Trello [477](https://trello.com/c/YJI9Yf9G) |
+| 51 | 🟢 📤 Bekrefter sluttrapporten eller ber om ny innsending | Trello [715](https://trello.com/c/KBHePFbQ), [717](https://trello.com/c/icSAEClC) \| PR [#297](https://github.com/navikt/ekspertbistand/pull/297) |
+| 52 | 🟢 📤 Ber om nytt refusjonskrav, arbeidsgiver sender på nytt | Trello [729](https://trello.com/c/7KPgxb8o) \| PR [#299](https://github.com/navikt/ekspertbistand/pull/299) |
+| 53 | 🟡 🧾 Innstiller godkjenning, helt eller med redusert beløp (krever sluttrapport) | Trello [758](https://trello.com/c/VpYG6n6E) \| PR [#308](https://github.com/navikt/ekspertbistand/pull/308) (åpen) |
+| 54 | 🟡 🧾 Godkjenner | Trello [758](https://trello.com/c/VpYG6n6E), [716](https://trello.com/c/BvM7Dir9) \| PR [#308](https://github.com/navikt/ekspertbistand/pull/308) (åpen) |
+| 55 | 🔴 📣 Varsel om godkjent refusjon | Trello [752](https://trello.com/c/yPKPEVcv) |
+| 56 | 🔴 💸 Sender faktura til OeBS | Trello [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
+| 57 | 🔴 💸 OeBS melder FULLT_BETALT | Trello [679](https://trello.com/c/Cue4nB5k) |
+| 58 | 🔴 💸 Avslutter saken | Trello [753](https://trello.com/c/QaGL2k56) |
+| 59 | 🔴 📣 Forhåndsvarsel om avslag, med frist for å uttale seg | mangler kort (Jonas lager det) |
+| 60 | 🔴 🧾 Innstiller avslag | mangler kort (Jonas lager det) |
+| 61 | 🔴 🧾 Avslår eller returnerer | Trello [716](https://trello.com/c/BvM7Dir9), kort for avslag mangler (Jonas lager det) |
+| 62 | 🔴 📣 Varsel om avslag (brev avklares) | Trello [752](https://trello.com/c/yPKPEVcv), se funn 5 |
 
 ## Tilstander for saken
 
@@ -326,8 +337,8 @@ lanseringsplanen:
 6. **`AVSLUTTET` dekker tre utfall:** utbetalt, avslått krav og utløpt frist.
    Trenger fag eller statistikken å skille dem? I statistikken betyr
    `AVSLUTTET` at søknadsbehandlingen er ferdig, ikke at saken er lukket
-   ([#301](https://github.com/navikt/ekspertbistand/pull/301)). Tiltakshistorikken hos Team Valp (743) trenger også en
-   sluttstatus.
+   ([#301](https://github.com/navikt/ekspertbistand/pull/301)). Tiltakshistorikken hos Team Valp (743) får
+   `AVSLUTTET` fra hendelsen når tiltaksgjennomføringen er avsluttet (759, 761).
 7. **OeBS-integrasjonen kjører i dev, men ikke i prod.** Runde 1 mot T1 ble
    godkjent 13.11. ([704](https://trello.com/c/zUU0nQvu), [705](https://trello.com/c/HShDcuFH),
    [706](https://trello.com/c/qnJXAfzO)). [#259](https://github.com/navikt/ekspertbistand/pull/259) ble merget 20.11.: prosesseringen
