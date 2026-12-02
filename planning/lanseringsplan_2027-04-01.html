@@ -84,12 +84,12 @@ const offsetOf = d => (d - START) / DAY / 7;
 // Status: ok = ferdig, wip = pågår eller delvis ferdig, todo = gjenstår, prod = i prod eller go-live.
 // [status, tekst, første uke, siste uke]
 const OMRADER = [
-  { navn: 'Søknad', gjenstar: 'under 1 dag', stolper: [
+  { navn: 'Søknad', gjenstar: 'ingenting', stolper: [
     ['ok', '🧹 Makssats, sletterutiner, H1 og H2', 44, 44],
     ['ok', '🧹 Utgiftsbeskrivelsen fjernet', 45, 45],
     ['prod', '🚀 🪪 📨 Aa-reg og kopi til deltaker i prod', 46, 46],
     ['ok', '🛤️ Ny rute, kvittering, 🐛 utkast', 47, 47],
-    ['todo', 'Info om sletting etter 1 år (595)', 6, 6],
+    ['ok', 'Info om sletting etter 1 år (595)', 49, 49],
   ] },
   { navn: 'Saksbehandling', gjenstar: 'cirka 10 dager', stolper: [
     ['ok', '🧹 Småfiks i GUI', 46, 46],
