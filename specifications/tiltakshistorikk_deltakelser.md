@@ -230,7 +230,7 @@ melding sendes der før polleren startes.
 
 ### 3. Tabeller og migrering
 
-`V45__tiltakshistorikk.sql`:
+`V46__tiltakshistorikk.sql`:
 
 ```sql
 CREATE TABLE tiltakshistorikk_deltakelse (
@@ -368,7 +368,7 @@ Rader med annen status røres ikke. Det er sluttilstandene fra saken.
 | `event/Events.kt` | Registrering og KDoc |
 | `soknad/AggregateRetention.kt` | Vent på `PENDING`, tombstone, sletting |
 | `Application.kt` | Start poller og jobb i dev |
-| `resources/db/migration/V45__tiltakshistorikk.sql` (ny) | Tabellene |
+| `resources/db/migration/V46__tiltakshistorikk.sql` (ny) | Tabellene |
 | `nais/{dev,prod}-gcp-topic-deltakelser.yaml` (ny), `.github/workflows/cicd-backend.yaml` | Topic og deploy |
 | `event/event-flow.md` | Generert |
 | `PubliserDeltakelseTilTiltakshistorikkTest.kt`, `StatusTest.kt`, `TiltakshistorikkStatusjobbTest.kt`, `TiltakshistorikkOutboxPollerTest.kt`, `EkspertbistandDeltakelseMeldingTest.kt`, `AggregateRetentionTest.kt` | Tester |
