@@ -100,10 +100,10 @@ const OMRADER = [
     ['todo', 'Idempotens i API-ene (694)', 1, 2],
     ['todo', 'Andre tiltak, lenker, Arena-saker (746, 710, 734)', 3, 4],
   ] },
-  { navn: 'Etter vedtak', sub: 'brev, journalføring, varsel', gjenstar: 'cirka 4 dager', stolper: [
+  { navn: 'Etter vedtak', sub: 'brev, journalføring, varsel', gjenstar: 'ingenting', stolper: [
     ['ok', '🗄️📝 Vedtaksbrev til arbeidsgiver, 🛤️ vedtak på ny rute', 45, 46],
     ['ok', '🔔 Varsel om vedtak, 🗄️ sladding', 47, 47],
-    ['wip', '🗄️📬 Vedtaksbrev til deltaker (646, 599)', 48, 50],
+    ['ok', '🗄️📬 Vedtaksbrev til deltaker (646, 599)', 48, 49],
   ] },
   { navn: 'Økonomi (OeBS)', gjenstar: 'cirka 12 dager', stolper: [
     ['ok', '🏦 Klient og bestilling, 🔢 sak-ID', 44, 44],
@@ -158,7 +158,7 @@ const OMRADER = [
 const FRISTER = [
   { uke: 7, dato: new Date(2027, 1, 20), kort: 'Uke 7: klart til akseptansetest', cls: 'fx',
     hvorfor: 'Akseptansetest og opplæring går i uke 8 og 9. Det vi endrer etterpå, må testes på nytt.',
-    hva: ['📬 Vedtaksbrevet til deltaker', '🧾 Avslag på refusjonskrav med forhåndsvarsel', '📝🗄️ Vedtaksbrevet om refusjonen', '💸 Utbetaling testet mot OeBS i T1', '💸 Avslutte saken og frigjøre beløpet', '📣 Varsler og påminnelser til arbeidsgiver', '🚫 Trekke, avvise og avbryte', '📡 Hendelsen når tiltaksgjennomføringen er avsluttet', '🧾 Rekkefølgen på hendelsene er gått gjennom'] },
+    hva: ['🧾 Avslag på refusjonskrav med forhåndsvarsel', '📝🗄️ Vedtaksbrevet om refusjonen', '💸 Utbetaling testet mot OeBS i T1', '💸 Avslutte saken og frigjøre beløpet', '📣 Varsler og påminnelser til arbeidsgiver', '🚫 Trekke, avvise og avbryte', '📡 Hendelsen når tiltaksgjennomføringen er avsluttet', '🧾 Rekkefølgen på hendelsene er gått gjennom'] },
   { uke: 9, dato: new Date(2027, 2, 6), kort: 'Uke 9: prodklar', cls: 'fx',
     hvorfor: 'To uker til å rette feil fra akseptansetesten og gjøre overgangen. Saksbehandlerne må rekke å be om tilgang.',
     hva: ['ROS godkjent, behandlingskatalog', 'Auditlogging, alerts, UU-tester, DR testet', '🛡️ Stanse behandling og slette', '🚦 Saksbehandling i prod bak tilgangsgruppene, gruppene synlige', '🏦 OeBS skrudd på i prod, registrert som økonomisystem', '📡 Salesforce og Team Valp har testet mottaket', '🧪 Akseptansetest ferdig, generalprøve i dev'] },
