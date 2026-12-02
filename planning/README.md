@@ -87,7 +87,7 @@ sequenceDiagram
     end
 
     rect rgba(255, 145, 0, 0.10)
-    Note over AG,EB: 3. Etter vedtak 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡
+    Note over AG,EB: 3. Etter vedtak 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢
     EB->>EB: 🟢 🗄️📝 Journalfører vedtaksbrevet på arbeidsgivermappa, sladdet ved kode 6/7
     EB->>EB: 🟢 🗄️ Journalfører vedtaksbrevet på personmappa
     EB-->>DT: 🟢 📬 Vedtaksbrevet (dokdist)
@@ -97,7 +97,7 @@ sequenceDiagram
         opt OeBS svarer FEILET
             EB->>EB: 🟢 🏦 Alert til teamet, OeBS retter og kvitterer AKTIV på nytt
         end
-        EB->>EB: 🟡 📡 Publiserer deltakelsen til tiltakshistorikken hos Team Valp
+        EB->>EB: 🟢 📡 Publiserer deltakelsen til tiltakshistorikken hos Team Valp
         EB-->>AG: 🟢 🔔 Varsel om innvilget, lenke til vedtaket
         AG->>EB: 🟢 🛤️ Åpner vedtaket på ny rute
         EB-->>AG: 🟢 🛤️ Viser innvilget beløp og vedtaksbrevet
@@ -168,9 +168,9 @@ sequenceDiagram
     end
 ```
 
-🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
 
-🟢 38 ferdig · 🟡 2 delvis · 🔴 21 mangler, av 61 steg i diagrammet. OeBS er ikke egen deltaker i
+🟢 39 ferdig · 🟡 1 delvis · 🔴 21 mangler, av 61 steg i diagrammet. OeBS er ikke egen deltaker i
 diagrammet. Kall til og svar fra OeBS vises som steg i Ekspertbistand.
 
 Deltaker får ikke varsel om refusjonen. Bare arbeidsgiver varsles når
@@ -211,7 +211,7 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 26 | 🟢 🏦 Bestiller hos OeBS, setter av penger (kjører i dev) | Trello [650](https://trello.com/c/abzeX7gO), [704](https://trello.com/c/zUU0nQvu) \| PR [#224](https://github.com/navikt/ekspertbistand/pull/224), [#259](https://github.com/navikt/ekspertbistand/pull/259) |
 | 27 | 🟢 🏦 OeBS kvitterer, bestilling AKTIV, saksloggen viser status | Trello [705](https://trello.com/c/HShDcuFH), [726](https://trello.com/c/u2XIE5PJ) \| PR [#259](https://github.com/navikt/ekspertbistand/pull/259) |
 | 28 | 🟢 🏦 Alert til teamet, OeBS retter og kvitterer AKTIV på nytt | Trello [726](https://trello.com/c/u2XIE5PJ) \| PR [#259](https://github.com/navikt/ekspertbistand/pull/259). Flagging av saken: [724](https://trello.com/c/jgHBBvu3), etter lansering |
-| 29 | 🟡 📡 Publiserer deltakelsen til tiltakshistorikken hos Team Valp | Trello [743](https://trello.com/c/eBs2DNWQ) \| PR [#309](https://github.com/navikt/ekspertbistand/pull/309) (åpen) |
+| 29 | 🟢 📡 Publiserer deltakelsen til tiltakshistorikken hos Team Valp | Trello [743](https://trello.com/c/eBs2DNWQ) \| PR [#309](https://github.com/navikt/ekspertbistand/pull/309) |
 | 30 | 🟢 🔔 Varsel om innvilget, lenke til vedtaket | Trello [645](https://trello.com/c/XZvrwKjG) \| PR [#252](https://github.com/navikt/ekspertbistand/pull/252) |
 | 31 | 🟢 🛤️ Åpner vedtaket på ny rute | Trello [693](https://trello.com/c/mmcwqp5V) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
 | 32 | 🟢 🛤️ Viser innvilget beløp og vedtaksbrevet | Trello [693](https://trello.com/c/mmcwqp5V), [681](https://trello.com/c/H7jYzwos) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
