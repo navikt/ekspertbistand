@@ -13,10 +13,10 @@ Arbeidsgiver ser nye saker på nye sider under en egen rute bak feature toggle
 
 Andre dokumenter i mappa:
 
-- [Lanseringsplan](lanseringsplan_2027-04-01.md): status, rekkefølge, spor og
+- [Lanseringsplan](lanseringsplan_2027-04-01.md): status, frister, rekkefølge og
   endringslogg fram til 1. april 2027
 - [Tidslinje](https://htmlpreview.github.io/?https://github.com/navikt/ekspertbistand/blob/lanseringsplan/planning/lanseringsplan_2027-04-01.html):
-  Gantt-diagram over sporene uke for uke
+  Gantt-diagram per område uke for uke: det som er ferdig, pågår og gjenstår
 
 ## Interaksjoner
 
@@ -27,7 +27,7 @@ Hvert steg er merket med status:
 - 🔴 mangler
 
 Fargen sier ikke om steget er i prod. Det som er i prod i dag, står i
-teksten. Resten av ny saksbehandling går i prod samlet ved go-live (🚦, M4).
+teksten. Resten av ny saksbehandling går i prod samlet ved go-live (🚦, uke 11).
 
 Emojien etter statusen er steget i [lanseringsplanen](lanseringsplan_2027-04-01.md),
 for eksempel 🧾 for refusjonsbehandling. Statusene er fra 30.11.2026.

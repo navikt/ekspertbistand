@@ -21,7 +21,7 @@ Planen gir oversikt. Detaljer i hver oppgave tar vi i teamet, kort for kort.
   annullering virker mot T1 fra dev. Runde 2, faktura og oppgjør, venter på
   at OeBS er klare. Prosesseringen kjører i dev fra 20.11. ([#259](https://github.com/navikt/ekspertbistand/pull/259)), og
   saksloggen viser status fra OeBS. Prod er ikke skrudd på.
-- **P1 er i prod (9.–11.11.), fem uker før planen.** Aa-reg-sjekken i
+- **Første del er i prod (9.–11.11.), fem uker før planen.** Aa-reg-sjekken i
   søknaden, kopi av søknaden til deltaker med dokdist og teksten om kopien i
   søknadsskjemaet er i prod, i dagens Arena-flyt.
 - Alle søknader som sendes inn etter go-live, behandles i vår løsning. Saker
@@ -32,8 +32,9 @@ Planen gir oversikt. Detaljer i hver oppgave tar vi i teamet, kort for kort.
   28. mars, og 1. april er torsdagen etter påske. Vi bør ikke prodsette i
   påskeuka.
 - Vi har cirka 14 arbeidsuker (uke 49–51 og uke 1–11) for tre utviklere,
-  minus ferie. Det holder hvis vi jobber i tre spor som ikke tråkker på
-  hverandre.
+  minus ferie. Det holder, men alt saksbehandler og arbeidsgiver skal bruke,
+  må være ferdig i dev innen uke 7, før akseptansetesten. Se
+  [Frister](#frister).
 - Største eksterne risiko er hvordan Salesforce skal få data om nye saker.
   Modia får dem via tiltakshistorikken hos Team Valp (743). Valp svarte
   30.11., og PR [#309](https://github.com/navikt/ekspertbistand/pull/309) er åpen. Neste risiko er når OeBS er klare for runde 2. Tilgang til Aa-reg
@@ -53,8 +54,10 @@ Planen gir oversikt. Detaljer i hver oppgave tar vi i teamet, kort for kort.
   tiltakshistorikken (743, PR [#309](https://github.com/navikt/ekspertbistand/pull/309)) hos Ken og listen over
   kostnadssteder (727) hos Ida. 758 og 747 er ferdige, men står fortsatt i
   DOING. Ukas mål (`Weekly commits`) er 701, 751, 739, 740, 745, 762, 766
-  og 767. Neste kort i hvert spor står under
-  [Hvordan tre utviklere jobber parallelt](#hvordan-tre-utviklere-jobber-parallelt).
+  og 767.
+- Vi deler ikke lenger arbeidet i tre faste spor. Det fungerte ikke i
+  praksis. Planen har i stedet tre frister: klart til akseptansetest (uke 7),
+  prodklar (uke 9) og go-live (uke 11).
 - Ny scope fra Hanna (16.11.): saksbehandler skal kunne trekke og avvise en
   søknad før vedtak og avbryte et tiltak som er i gang. Det er regnet med,
   cirka 13 dager, se
@@ -91,8 +94,8 @@ oppgaven er ferdig bygget, ikke om den er i prod. Det som er i prod, står i
 teksten. Resten går i prod samlet ved go-live (🚦).
 «Mangler kort» betyr at oppgaven ikke finnes på Trello, se
 [Mangler på Trello](#mangler-på-trello). Ferdige kort som er arkivert, lenkes
-via specen som viser til dem. «Milepæl» viser når oppgaven skal være ferdig,
-se [Milepæler](#milepæler). «Etter» betyr at den kan vente til etter lansering.
+via specen som viser til dem. «Frist» viser når oppgaven må være ferdig, se
+[Frister](#frister). «Etter» betyr at den kan vente til etter lansering.
 
 [Aktører og tilstander](README.md) viser det samme fra
 aktørenes side: hva arbeidsgiver, deltaker, saksbehandler og beslutter gjør
@@ -119,7 +122,7 @@ sprekker med rundt 50 %, men ikke for mye ny scope.
 
 ### Søknad (arbeidsgiver)
 
-| Status | Milepæl | Størrelse | Leveranse | Trello |
+| Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
 | 🟢 | – | – | Søknadsskjema, innsending og journalføring (i prod) | – |
 | 🟢 | – | – | Varsle arbeidsgiver ved mottatt søknad | [475](https://trello.com/c/GC5c2wJi) |
@@ -135,7 +138,7 @@ sprekker med rundt 50 %, men ikke for mye ny scope.
 | 🟢 | – | – | Behandlingskatalog for tilgang til Aa-reg | [534](https://trello.com/c/MWtJNaH0) |
 | 🟢 | – | – | Lagre adressebeskyttelse og skjerming ved opprettelse | [661](https://trello.com/c/6L5KVmvN) |
 | 🟢 | – | – | Sletterutiner, 10 år og 1 år for arbeidsgiver | [583](https://trello.com/c/gzIhkeip) |
-| 🔴 | M3 | `XS ▪` | Informere arbeidsgiver om at søknader fjernes etter 1 år | [595](https://trello.com/c/9pex2Tgp) |
+| 🔴 | uke 9 | `XS ▪` | Informere arbeidsgiver om at søknader fjernes etter 1 år | [595](https://trello.com/c/9pex2Tgp) |
 | 🟢 | – | – | 🧹 Sikkerhetsfunn H1 og H2 | [664](https://trello.com/c/3qjMQJdw) |
 | 🟢 | – | – | 🐛 Utkastet lagres ikke når navnet på ekspertens virksomhet inneholder kontrolltegn ([#269](https://github.com/navikt/ekspertbistand/pull/269)) | [714](https://trello.com/c/P7i4SLgv) |
 | 🟢 | – | – | Ikke opprette utkast før deltaker er bekreftet. Hele utkastet valideres før innsending ([#269](https://github.com/navikt/ekspertbistand/pull/269)) | [708](https://trello.com/c/O1CTFxEB) |
@@ -144,7 +147,7 @@ Gjenstår: under 1 dag.
 
 ### Saksbehandling fram til vedtak
 
-| Status | Milepæl | Størrelse | Leveranse | Trello |
+| Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
 | 🟢 | – | – | Roller via entra-proxy | [445](https://trello.com/c/HY9i8MkL) |
 | 🟢 | – | – | Tilgangsmaskinen med KJERNE-regelsett | [458](https://trello.com/c/6RJ8pn4X) |
@@ -154,7 +157,7 @@ Gjenstår: under 1 dag.
 | 🟢 | – | – | Oppdatert tekst på vilkårsvurdering | [474](https://trello.com/c/AR3hzcce) |
 | 🟢 | – | – | Foreløpig vedtak med forhåndsvisning av brev | [473](https://trello.com/c/M6Ei4UAR), [468](https://trello.com/c/gh8l45zx) |
 | 🟢 | – | – | Beslutter fatter vedtak eller sender i retur | [476](https://trello.com/c/4kkrg41a) |
-| 🟡 | M1 | `S  ■` | 📝 Brevmaler for vedtak. QA på tekstene med fag pågår. Deltaker skal ikke få vite tilskuddsbeløpet, så brevene til deltaker endres (Hanna, 4.11.). | [563](https://trello.com/c/3moZGD2U), [678](https://trello.com/c/EXPjdaDS) |
+| 🟡 | uke 7 | `S  ■` | 📝 Brevmaler for vedtak. QA på tekstene med fag pågår. Deltaker skal ikke få vite tilskuddsbeløpet, så brevene til deltaker endres (Hanna, 4.11.). | [563](https://trello.com/c/3moZGD2U), [678](https://trello.com/c/EXPjdaDS) |
 | 🟢 | – | – | 📜 Kvitteringshendelser for varsler til arbeidsgiver: søknad mottatt, godkjent og avlyst. Ingen backfill ([#266](https://github.com/navikt/ekspertbistand/pull/266)) | [598](https://trello.com/c/2HQeHav3) |
 | 🟢 | – | – | Entra-grupper og tilgangsrutine i prod (STS-56018) | [506](https://trello.com/c/9wiRRC1M), [532](https://trello.com/c/WB9G2Pxx) |
 | 🟢 | – | – | ⚖️ «Automatisk»-tag og oppfylt som standard på «Deltaker er enig» og «Arbeidsforhold» (fra Aa-reg). Saksbehandler kan overstyre. ([#267](https://github.com/navikt/ekspertbistand/pull/267)) | [655](https://trello.com/c/WCMkpira) |
@@ -165,26 +168,26 @@ Gjenstår: under 1 dag.
 | 🟢 | – | – | Notat i saken, i egne paneler for logg og notat. Bare den som skrev notatet, kan endre eller slette det. Arena-saker får ikke notater ([#302](https://github.com/navikt/ekspertbistand/pull/302)) | [736](https://trello.com/c/XhuWiTdx) |
 | 🟢 | – | – | Virksomhetstype (statlig, kommunal eller privat) fra sektorkoden i Ereg, som kolonne og filter i sakslista ([#296](https://github.com/navikt/ekspertbistand/pull/296)) | [737](https://trello.com/c/Yq3L6At8) |
 | 🟢 | – | – | 🧹 Småfiks: enhetene sortert på navn, «Last ned» som sekundærknapp i PDF-visningen, og brevet heter «Vedtak - …» når vedtaket er fattet ([#300](https://github.com/navikt/ekspertbistand/pull/300)) | [731](https://trello.com/c/ERj6CXEb), [732](https://trello.com/c/FOtLCu5f), [733](https://trello.com/c/je2uPePD) |
-| 🔴 | M3 | `S  ■` | Vise KRR-reservasjon for deltaker i saksbildet. Skilt ut fra 653. Oppslagsfeil skal ikke vises som «ikke reservert». | [719](https://trello.com/c/rVqtatv5) |
-| 🔴 | M3 | `S  ■` | Lenker fra deltaker til andre systemer: Aa-reg, Modia og Gosys | [710](https://trello.com/c/O7T6n36x) |
-| 🔴 | M3 | `M  ■■` | Idempotens og samtidighet i saksbehandlings-API-ene: to raske kall får begge 202, men bare det ene får effekt | [694](https://trello.com/c/kVXWdoeJ) |
-| 🔴 | M3 | `M  ■■` | Vise om deltaker er på andre tiltak, også planlagte, fra tiltakshistorikken. Hanna lager skisse. | [746](https://trello.com/c/OCOuTVFt) |
-| 🔴 | M3 | `S  ■` | Arena-saker i sakslista: vise dem under «Alle saker», merke dem, eller holde dem ute? Uavklart. | [734](https://trello.com/c/dkgJJt8N) |
-| 🔴 | M3 | `S  ■` | Permalenker til saker: en saks-URL åpner saken, også etter innlogging og når sida lastes på nytt | [764](https://trello.com/c/vaZwbGnr) |
-| 🔴 | M3 | `XS ▪` | 🧹 Småfiks: «7 av 8 vilkår oppfylt» flyttes til overskriften «Vurdering», og panelene for notat og logg kan endre størrelse som de andre | [765](https://trello.com/c/TWgCTCHu), [766](https://trello.com/c/lhw99ZGK) |
+| 🔴 | uke 7 | `S  ■` | Vise KRR-reservasjon for deltaker i saksbildet. Skilt ut fra 653. Oppslagsfeil skal ikke vises som «ikke reservert». | [719](https://trello.com/c/rVqtatv5) |
+| 🔴 | uke 7 | `S  ■` | Lenker fra deltaker til andre systemer: Aa-reg, Modia og Gosys | [710](https://trello.com/c/O7T6n36x) |
+| 🔴 | uke 7 | `M  ■■` | Idempotens og samtidighet i saksbehandlings-API-ene: to raske kall får begge 202, men bare det ene får effekt | [694](https://trello.com/c/kVXWdoeJ) |
+| 🔴 | uke 7 | `M  ■■` | Vise om deltaker er på andre tiltak, også planlagte, fra tiltakshistorikken. Hanna lager skisse. | [746](https://trello.com/c/OCOuTVFt) |
+| 🔴 | uke 7 | `S  ■` | Arena-saker i sakslista: vise dem under «Alle saker», merke dem, eller holde dem ute? Uavklart. | [734](https://trello.com/c/dkgJJt8N) |
+| 🔴 | uke 7 | `S  ■` | Permalenker til saker: en saks-URL åpner saken, også etter innlogging og når sida lastes på nytt | [764](https://trello.com/c/vaZwbGnr) |
+| 🔴 | uke 7 | `XS ▪` | 🧹 Småfiks: «7 av 8 vilkår oppfylt» flyttes til overskriften «Vurdering», og panelene for notat og logg kan endre størrelse som de andre | [765](https://trello.com/c/TWgCTCHu), [766](https://trello.com/c/lhw99ZGK) |
 
 Gjenstår: cirka 10 dager. Frigjøring av beslutter (648) er lukket 27.11.: trengs
 den senere, må den gjelde både saksbehandler og beslutter.
 
 ### Etter vedtak: brev, journalføring og varsel
 
-| Status | Milepæl | Størrelse | Leveranse | Trello |
+| Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
 | 🟢 | – | – | 🗄️📝 Lage og journalføre vedtaksbrevet til arbeidsgiver (tilsagnsbrevet i nye saker) for innvilget, redusert beløp og avslått, med sladding ved kode 6/7 på arbeidsgivermappa ([#237](https://github.com/navikt/ekspertbistand/pull/237), bare dev) | [691](https://trello.com/c/is5SjNKk) |
 | 🟢 | – | – | 🛤️ Arbeidsgiver ser vedtaket og brevet på ny rute, rendret usladdet med Gotenberg ([#250](https://github.com/navikt/ekspertbistand/pull/250), bare dev) | [693](https://trello.com/c/mmcwqp5V) |
 | 🟢 | – | – | 🔔 Varsle arbeidsgiver om vedtak, med lenke til vedtaket på ny rute ([#252](https://github.com/navikt/ekspertbistand/pull/252), bare dev) | [645](https://trello.com/c/XZvrwKjG) |
-| 🟡 | M1 | `M  ■■` | 🗄️ Journalføre vedtaksbrevet til deltaker på personmappa (i DOING, Anders) | [646](https://trello.com/c/4qcIiWBB) |
-| 🟡 | M1 | `S  ■` | 📬 Distribuere vedtaksbrevet til deltaker med dokdist (klienten finnes). Dokdist varsler på nytt når brevet ikke er åpnet (i DOING, Anders). | [599](https://trello.com/c/QA5bXVrf) |
+| 🟡 | uke 7 | `M  ■■` | 🗄️ Journalføre vedtaksbrevet til deltaker på personmappa (i DOING, Anders) | [646](https://trello.com/c/4qcIiWBB) |
+| 🟡 | uke 7 | `S  ■` | 📬 Distribuere vedtaksbrevet til deltaker med dokdist (klienten finnes). Dokdist varsler på nytt når brevet ikke er åpnet (i DOING, Anders). | [599](https://trello.com/c/QA5bXVrf) |
 | 🟢 | – | – | 🗄️ Sladde deltaker ved kode 6/7 i søknaden som journalføres på arbeidsgivermappa ([#261](https://github.com/navikt/ekspertbistand/pull/261)) | [703](https://trello.com/c/NBU7M75w) |
 
 Gjenstår: cirka 4 dager. Kortet «Send ut vedtaksbrev og tilsagnsbrev»
@@ -192,7 +195,7 @@ Gjenstår: cirka 4 dager. Kortet «Send ut vedtaksbrev og tilsagnsbrev»
 
 ### Økonomi (OeBS)
 
-| Status | Milepæl | Størrelse | Leveranse | Trello |
+| Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
 | 🟢 | – | – | 🏦 OeBS-klient via tiltaksøkonomi (OEBS-2283 løst) | [565](https://trello.com/c/m53Ud4QY) |
 | 🟢 | – | – | 🏦 Sette av penger når vedtaket er innvilget | [650](https://trello.com/c/abzeX7gO) |
@@ -204,17 +207,17 @@ Gjenstår: cirka 4 dager. Kortet «Send ut vedtaksbrev og tilsagnsbrev»
 | 🟢 | – | – | 🏦 Status fra OeBS til saksgangen: hendelser for status på bestilling og faktura. Saksloggen viser `SENDT`, `AKTIV` og `FEILET` med feilkode og feilmelding fra Valp. Prosesseringen kjører i dev ([#259](https://github.com/navikt/ekspertbistand/pull/259), 20.11.) | [726](https://trello.com/c/u2XIE5PJ) |
 | 🟢 | – | – | 🏦 Manuell test mot OeBS er avsluttet (30.11.). Testdataene blir liggende, og videre testing skjer via saksgangen i dev. | – (sjekkliste i specen `test_oebs_integrasjon_dev.md`) |
 | 🟢 | – | – | 🏦 Saksbehandler velger kostnadssted ved foreløpig vedtak. Kostnadssted er ikke behandlende enhet, slik vi antok. Velgeren starter på behandlende enhet og kan overstyres. Ligger saken hos Vikafossen, starter den på enheten saken ville fått uten adressebeskyttelse. Listen er foreløpig til 727 er klar ([#291](https://github.com/navikt/ekspertbistand/pull/291)). | [728](https://trello.com/c/gVCEUEry) |
-| 🟡 | M3 | `XS ▪` | 🏦 Liste over alle kostnadssteder i ekspertbistand, og bekreftelse på at de finnes i OeBS både i T1 og prod (1891 i T1, 1991 og 11 enheter i prod). OeBS bestemmer hvilke kostnadssteder som finnes. Ida har funnet regnearket «NAV-regioner og kostnadssteder». 8 av 12 fylker bruker arbeidslivssenteret. Oslo, Innlandet, Trøndelag og Troms og Finnmark har ikke svart (i DOING). | [727](https://trello.com/c/6K5Czv2I) |
-| 🔴 | M2 | `XL ■■■■` | 💸 Fakturere i OeBS når refusjonskravet er godkjent, og gjøre opp bestillingen i samme melding. Avslag gir ingen faktura. Kontrakten har byttet `kid` med `referanse` (Valp [#8527](https://github.com/navikt/mulighetsrommet/pull/8527)), så speilingen vår må oppdateres. Testes mot T1 i runde 2 når OeBS er klare. | [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
+| 🟡 | uke 7 | `XS ▪` | 🏦 Liste over alle kostnadssteder i ekspertbistand, og bekreftelse på at de finnes i OeBS både i T1 og prod (1891 i T1, 1991 og 11 enheter i prod). OeBS bestemmer hvilke kostnadssteder som finnes. Ida har funnet regnearket «NAV-regioner og kostnadssteder». 8 av 12 fylker bruker arbeidslivssenteret. Oslo, Innlandet, Trøndelag og Troms og Finnmark har ikke svart (i DOING). | [727](https://trello.com/c/6K5Czv2I) |
+| 🔴 | uke 7 | `XL ■■■■` | 💸 Fakturere i OeBS når refusjonskravet er godkjent, og gjøre opp bestillingen i samme melding. Avslag gir ingen faktura. Kontrakten har byttet `kid` med `referanse` (Valp [#8527](https://github.com/navikt/mulighetsrommet/pull/8527)), så speilingen vår må oppdateres. Testes mot T1 i runde 2 når OeBS er klare. | [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
 | 🔴 | Etter | `M  ■■` | 🏦 Feilhåndtering mot OeBS: flagge saken ved `FEILET` (kan vente). OeBS retter feilen og sender ny kvittering, og tiltaksøkonomi holder igjen faktura, annullering og oppgjør til bestillingen er aktiv. | [724](https://trello.com/c/jgHBBvu3) |
-| 🔴 | M3 | `S  ■` | 🏦 Registrere ekspertbistand som økonomisystem (blant annet i Ardoq) | [690](https://trello.com/c/c6qNIdJK) |
-| 🔴 | M3 | `S  ■` | 🏦 Skru på OeBS i prod: start prosesseringen i prod og få lesetilgang i prod (Valp [#8573](https://github.com/navikt/mulighetsrommet/pull/8573)) | [757](https://trello.com/c/08gGKpzb) |
+| 🔴 | uke 9 | `S  ■` | 🏦 Registrere ekspertbistand som økonomisystem (blant annet i Ardoq) | [690](https://trello.com/c/c6qNIdJK) |
+| 🔴 | uke 9 | `S  ■` | 🏦 Skru på OeBS i prod: start prosesseringen i prod og få lesetilgang i prod (Valp [#8573](https://github.com/navikt/mulighetsrommet/pull/8573)) | [757](https://trello.com/c/08gGKpzb) |
 
 Gjenstår: cirka 12 dager.
 
 ### Refusjon og sluttrapport
 
-| Status | Milepæl | Størrelse | Leveranse | Trello |
+| Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
 | 🟢 | – | – | Sluttrapport vises i saksbehandling | [477](https://trello.com/c/YJI9Yf9G) |
 | 🟢 | – | – | 📤 Refusjonskrav og sluttrapport knyttet bare til saken, ett krav per sak ([#247](https://github.com/navikt/ekspertbistand/pull/247)) | [620](https://trello.com/c/NoJhv4wi) |
@@ -231,30 +234,30 @@ Gjenstår: cirka 12 dager.
 | 🟢 | – | – | 🧾 Godkjenne refusjonskrav i to trinn, helt eller med redusert beløp. Saksbehandler innstiller, og beslutter med budsjettdisponeringsmyndighet godkjenner eller returnerer. De kan ikke være samme person. Godkjenning krever bekreftet sluttrapport ([#308](https://github.com/navikt/ekspertbistand/pull/308)). | [758](https://trello.com/c/VpYG6n6E) |
 | 🟢 | – | – | 🧾 Én oppgave per sak i sakslista. Saksbehandler kan kontrollere vedleggene i refusjonskravet før sluttrapporten er kommet, og kontrollen lagres som `KONTROLLERT` ([#308](https://github.com/navikt/ekspertbistand/pull/308)) | [747](https://trello.com/c/TWTQhjad) |
 | 🟢 | – | – | 🛤️ Arbeidsgiver ser godkjent refusjonskrav på ny rute, med beløp, vedtaksdato og brevutkast ([#308](https://github.com/navikt/ekspertbistand/pull/308)) | [758](https://trello.com/c/VpYG6n6E) |
-| 🟡 | M2 | `XS ▪` | 🧾 Hendelser når refusjonskravet er godkjent eller avslått, med post i saksloggen. Godkjent er ferdig (`RefusjonskravGodkjent` med beløp, [#308](https://github.com/navikt/ekspertbistand/pull/308)). Avslått gjenstår og hører til kortet for avslag (i DOING). | [716](https://trello.com/c/BvM7Dir9) |
-| 🔴 | M2 | `XS ▪` | 📤 UU: «Send inn» for sluttrapport er aktiv uten fil og viser valideringsfeil, som for refusjonskravet | [745](https://trello.com/c/TAuOtd4F) |
-| 🔴 | M2 | `M  ■■` | 🧾 Avslå refusjonskrav i to trinn: saksbehandler innstiller avslag, og beslutter avslår eller returnerer | mangler kort (Jonas lager det) |
-| 🔴 | M2 | `M  ■■` | 📣 Forhåndsvarsle arbeidsgiver før avslag på refusjonskravet, med frist for å uttale seg. Hanna lager design (30.11.). Hører til kortet for avslag. | mangler kort (Jonas lager det) |
-| 🔴 | M2 | `M  ■■` | 📝🗄️ Vedtaksbrev om refusjonen til arbeidsgiver: endelig brevtekst, også begrunnelsen ved redusert beløp, journalført på arbeidsgivermappa. I dag er brevet et utkast som ikke journalføres ([#308](https://github.com/navikt/ekspertbistand/pull/308)). | mangler kort |
-| 🔴 | M2 | `S  ■` | 🧾 Kvitteringsside etter at saksbehandler eller beslutter har behandlet refusjonskravet. I dag blir de stående på saken. | [767](https://trello.com/c/wW6qJUbI) |
-| 🔴 | M2 | `M  ■■` | 🗄️ Journalføre sluttrapporten på personmappa når den er mottatt | [701](https://trello.com/c/fHjZ4Yue) |
-| 🔴 | M3 | `S  ■` | 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått. Deltaker varsles ikke. | [752](https://trello.com/c/yPKPEVcv) |
-| 🔴 | M3 | `M  ■■` | 📣 To påminnelser til arbeidsgiver før refusjonsfristen, når kravet ikke er sendt inn | [751](https://trello.com/c/s2tmFDwg) |
-| 🔴 | M3 | `M  ■■` | 💸 Fristen går ut uten refusjonskrav: avslutt saken og frigjør beløpet ved å annullere bestillingen i OeBS | [751](https://trello.com/c/s2tmFDwg) |
-| 🔴 | M2 | `M  ■■` | 💸 Avslutte saken etter utbetaling og sluttrapport. Statusen `AVSLUTTET` finnes, men ingen hendelse setter den ennå. Ikke det samme som at tiltaksgjennomføringen er avsluttet (759). | [753](https://trello.com/c/QaGL2k56) |
-| 🔴 | M2 | `M  ■■` | 📡 Hendelsen `TiltaksgjennomforingAvsluttet` når sluttdatoen har passert eller sluttrapporten er mottatt, det som skjer først. Én hendelse per innvilget sak, med post i saksloggen. | [759](https://trello.com/c/NX6zvUtS) |
-| 🔴 | M3 | `S  ■` | 📣 Oppgave til arbeidsgiver om å sende inn sluttrapporten når tiltaksgjennomføringen er avsluttet uten sluttrapport. Oppgaven lukkes når sluttrapporten kommer. | [760](https://trello.com/c/pnmicyKL) |
-| 🔴 | M3 | `S  ■` | 📤 Åpne innsending av refusjon og sluttrapport for arbeidsgiver i prod (i dag bare utenfor prod) | – |
+| 🟡 | uke 7 | `XS ▪` | 🧾 Hendelser når refusjonskravet er godkjent eller avslått, med post i saksloggen. Godkjent er ferdig (`RefusjonskravGodkjent` med beløp, [#308](https://github.com/navikt/ekspertbistand/pull/308)). Avslått gjenstår og hører til kortet for avslag (i DOING). | [716](https://trello.com/c/BvM7Dir9) |
+| 🔴 | uke 7 | `XS ▪` | 📤 UU: «Send inn» for sluttrapport er aktiv uten fil og viser valideringsfeil, som for refusjonskravet | [745](https://trello.com/c/TAuOtd4F) |
+| 🔴 | uke 7 | `M  ■■` | 🧾 Avslå refusjonskrav i to trinn: saksbehandler innstiller avslag, og beslutter avslår eller returnerer | mangler kort (Jonas lager det) |
+| 🔴 | uke 7 | `M  ■■` | 📣 Forhåndsvarsle arbeidsgiver før avslag på refusjonskravet, med frist for å uttale seg. Hanna lager design (30.11.). Hører til kortet for avslag. | mangler kort (Jonas lager det) |
+| 🔴 | uke 7 | `M  ■■` | 📝🗄️ Vedtaksbrev om refusjonen til arbeidsgiver: endelig brevtekst, også begrunnelsen ved redusert beløp, journalført på arbeidsgivermappa. I dag er brevet et utkast som ikke journalføres ([#308](https://github.com/navikt/ekspertbistand/pull/308)). | mangler kort |
+| 🔴 | uke 7 | `S  ■` | 🧾 Kvitteringsside etter at saksbehandler eller beslutter har behandlet refusjonskravet. I dag blir de stående på saken. | [767](https://trello.com/c/wW6qJUbI) |
+| 🔴 | uke 7 | `M  ■■` | 🗄️ Journalføre sluttrapporten på personmappa når den er mottatt | [701](https://trello.com/c/fHjZ4Yue) |
+| 🔴 | uke 7 | `S  ■` | 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått. Deltaker varsles ikke. | [752](https://trello.com/c/yPKPEVcv) |
+| 🔴 | uke 7 | `M  ■■` | 📣 To påminnelser til arbeidsgiver før refusjonsfristen, når kravet ikke er sendt inn | [751](https://trello.com/c/s2tmFDwg) |
+| 🔴 | uke 7 | `M  ■■` | 💸 Fristen går ut uten refusjonskrav: avslutt saken og frigjør beløpet ved å annullere bestillingen i OeBS | [751](https://trello.com/c/s2tmFDwg) |
+| 🔴 | uke 7 | `M  ■■` | 💸 Avslutte saken etter utbetaling og sluttrapport. Statusen `AVSLUTTET` finnes, men ingen hendelse setter den ennå. Ikke det samme som at tiltaksgjennomføringen er avsluttet (759). | [753](https://trello.com/c/QaGL2k56) |
+| 🔴 | uke 7 | `M  ■■` | 📡 Hendelsen `TiltaksgjennomforingAvsluttet` når sluttdatoen har passert eller sluttrapporten er mottatt, det som skjer først. Én hendelse per innvilget sak, med post i saksloggen. | [759](https://trello.com/c/NX6zvUtS) |
+| 🔴 | uke 7 | `S  ■` | 📣 Oppgave til arbeidsgiver om å sende inn sluttrapporten når tiltaksgjennomføringen er avsluttet uten sluttrapport. Oppgaven lukkes når sluttrapporten kommer. | [760](https://trello.com/c/pnmicyKL) |
+| 🔴 | uke 11 | `S  ■` | 📤 Åpne innsending av refusjon og sluttrapport for arbeidsgiver i prod (i dag bare utenfor prod) | – |
 
 Gjenstår: cirka 24 dager.
 
 ### Trekke, avvise og avbryte
 
-| Status | Milepæl | Størrelse | Leveranse | Trello |
+| Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
-| 🔴 | M2 | `M  ■■` | 🚫 Saksbehandler trekker eller avviser søknaden før vedtak, med årsak. Saken og søknaden får egen sluttstatus. En godkjent søknad kan ikke trekkes. | [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
-| 🔴 | M2 | `L  ■■■` | 🚫 Informasjon til arbeidsgiver og deltaker når søknaden er trukket eller avvist: varsel og visning på ny rute for arbeidsgiver, brev med dokdist til deltaker, og brevet journalføres på både arbeidsgivermappa og personmappa. Ved trekk står det at arbeidsgiver mister klageretten. Utkast til brev fra Hanna (27.11.) venter på godkjenning fra Espen og Ida. | [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
-| 🔴 | M3 | `L  ■■■` | 🚫 Avbryte tiltaket: saksbehandler legger inn ny sluttdato i et notatfelt, og arbeidsgiver og deltaker får vedtak. Tilsagnet annulleres ikke, og arbeidsgiver kan fortsatt sende sluttrapport og refusjonskrav. Sluttdatoen på tilsagnet må endres (økonomiregelverket). Om det betyr ny bestilling i OeBS, er uavklart. | [741](https://trello.com/c/KNcxovZp) |
+| 🔴 | uke 7 | `M  ■■` | 🚫 Saksbehandler trekker eller avviser søknaden før vedtak, med årsak. Saken og søknaden får egen sluttstatus. En godkjent søknad kan ikke trekkes. | [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
+| 🔴 | uke 7 | `L  ■■■` | 🚫 Informasjon til arbeidsgiver og deltaker når søknaden er trukket eller avvist: varsel og visning på ny rute for arbeidsgiver, brev med dokdist til deltaker, og brevet journalføres på både arbeidsgivermappa og personmappa. Ved trekk står det at arbeidsgiver mister klageretten. Utkast til brev fra Hanna (27.11.) venter på godkjenning fra Espen og Ida. | [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
+| 🔴 | uke 7 | `L  ■■■` | 🚫 Avbryte tiltaket: saksbehandler legger inn ny sluttdato i et notatfelt, og arbeidsgiver og deltaker får vedtak. Tilsagnet annulleres ikke, og arbeidsgiver kan fortsatt sende sluttrapport og refusjonskrav. Sluttdatoen på tilsagnet må endres (økonomiregelverket). Om det betyr ny bestilling i OeBS, er uavklart. | [741](https://trello.com/c/KNcxovZp) |
 | 🔴 | Uavklart | – | Omgjøring av vedtak: nytt vedtak til arbeidsgiver og deltaker, og det gamle tilsagnet annulleres. Ikke regnet med. Grovt anslag: 2 uker eller mer. | [689](https://trello.com/c/KwIMHZP9) |
 
 Gjenstår: cirka 13 dager, uten omgjøring. Brevtekstene til trekk og
@@ -262,39 +265,39 @@ avvisning venter på godkjenning, og teksten til avbrudd må komme fra fag.
 
 ### Prodsetting og overgang fra Arena
 
-| Status | Milepæl | Størrelse | Leveranse | Trello |
+| Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
 | 🟢 | – | – | Automatisk deploy av saksbehandling til dev | [481](https://trello.com/c/4VdvOjsW) |
-| 🔴 | M3, M4 | `L  ■■■` | 🚦 Prod-manifest for saksbehandling og overgang fra Arena-flyten | [754](https://trello.com/c/IpHIBOAK) |
-| 🔴 | M3 | `L  ■■■` | 📡 Salesforce får arbeidsgiveraktivitet for nye saker fra go-live (i dag Kafka fra Arena) | [552](https://trello.com/c/6mVfQgod) |
-| 🟡 | M3 | `M  ■■` | 📡 Modia viser tiltaket for nye saker fra go-live (i dag fra Arena). Vi publiserer innvilgede deltakelser på et compacted topic, og Team Valp viser dem i tiltakshistorikken. Valp svarte 30.11. PR [#309](https://github.com/navikt/ekspertbistand/pull/309) er åpen (i DOING). Aktivitetsplanen får ikke aktivitetskort (744). | [596](https://trello.com/c/bgtBcIzk), [743](https://trello.com/c/eBs2DNWQ) |
-| 🔴 | M3 | `M  ■■` | 📡 Oppdatere tiltakshistorikken og saksstatistikken i datavarehuset (BigQuery) når tiltaksgjennomføringen er avsluttet (759). Handlerne må tåle samme hendelse to ganger. | [761](https://trello.com/c/P5Xf7oqT) |
-| 🔴 | M3 | `S  ■` | 🧾 Gå gjennom rekkefølgen på hendelsene før prod, og endre det som bør endres | [768](https://trello.com/c/dMd413TA) |
-| 🔴 | M3 | `L  ■■■` | 🧪 Akseptansetest og opplæring med saksbehandlere | [755](https://trello.com/c/FnxpyBFS) |
-| 🔴 | M4 | `XS ▪` | 🚦 Gjøre Entra-gruppene synlige i prod og bestille visning i Mine tilganger | [687](https://trello.com/c/zAfM9svq) |
-| 🔴 | M3 | `XS ▪` | 📡 Avklare hvor saksbehandlingsløsningen åpnes fra, for eksempel Modia | [711](https://trello.com/c/MfEIrQO6) |
+| 🔴 | uke 9 og 11 | `L  ■■■` | 🚦 Prod-manifest for saksbehandling og overgang fra Arena-flyten | [754](https://trello.com/c/IpHIBOAK) |
+| 🔴 | uke 9 | `L  ■■■` | 📡 Salesforce får arbeidsgiveraktivitet for nye saker fra go-live (i dag Kafka fra Arena) | [552](https://trello.com/c/6mVfQgod) |
+| 🟡 | uke 9 | `M  ■■` | 📡 Modia viser tiltaket for nye saker fra go-live (i dag fra Arena). Vi publiserer innvilgede deltakelser på et compacted topic, og Team Valp viser dem i tiltakshistorikken. Valp svarte 30.11. PR [#309](https://github.com/navikt/ekspertbistand/pull/309) er åpen (i DOING). Aktivitetsplanen får ikke aktivitetskort (744). | [596](https://trello.com/c/bgtBcIzk), [743](https://trello.com/c/eBs2DNWQ) |
+| 🔴 | uke 9 | `M  ■■` | 📡 Oppdatere tiltakshistorikken og saksstatistikken i datavarehuset (BigQuery) når tiltaksgjennomføringen er avsluttet (759). Handlerne må tåle samme hendelse to ganger. | [761](https://trello.com/c/P5Xf7oqT) |
+| 🔴 | uke 7 | `S  ■` | 🧾 Gå gjennom rekkefølgen på hendelsene før prod, og endre det som bør endres | [768](https://trello.com/c/dMd413TA) |
+| 🔴 | uke 9 | `L  ■■■` | 🧪 Akseptansetest og opplæring med saksbehandlere | [755](https://trello.com/c/FnxpyBFS) |
+| 🔴 | uke 9 | `XS ▪` | 🚦 Gjøre Entra-gruppene synlige i prod og bestille visning i Mine tilganger | [687](https://trello.com/c/zAfM9svq) |
+| 🔴 | uke 9 | `XS ▪` | 📡 Avklare hvor saksbehandlingsløsningen åpnes fra, for eksempel Modia | [711](https://trello.com/c/MfEIrQO6) |
 
 Gjenstår: cirka 21 dager. Salesforce er et grovt anslag til vi vet hvordan
 de tar imot data.
 
 ### Etterlevelse, sikkerhet og drift
 
-| Status | Milepæl | Størrelse | Leveranse | Trello |
+| Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
 | 🟢 | – | – | Statistikk til datavarehus (BigQuery) | [480](https://trello.com/c/AH74rdE8) |
-| 🟡 | M3 | `XS ▪` | Trusselmodell, verdivurdering, livsløp og ROS er ferdige, også at arbeidsgiver ser navnet på deltaker med fortrolig adresse. ROS venter på godkjenning (30.11.). | [582](https://trello.com/c/80W3GhIB) |
+| 🟡 | uke 9 | `XS ▪` | Trusselmodell, verdivurdering, livsløp og ROS er ferdige, også at arbeidsgiver ser navnet på deltaker med fortrolig adresse. ROS venter på godkjenning (30.11.). | [582](https://trello.com/c/80W3GhIB) |
 | 🟢 | – | – | Juridisk logg (ikke-benekt): kravet er dekket av vår egen arkitektur, der hendelsesloggen viser hva som er besluttet og varslet. Vi kobler oss ikke på den felles løsningen (30.11.). | [555](https://trello.com/c/94yFdkSX) |
 | 🟢 | – | – | Begrense hver frontend til sin del av backend-API-et: løst med sjekk av claims i backend ([#254](https://github.com/navikt/ekspertbistand/pull/254), 633). Kortet er lukket som duplikat. | [603](https://trello.com/c/XED3wgnm) |
 | 🟢 | – | – | Validere klient i token i backend: TokenX `client_id` og Entra `azp_name` ([#254](https://github.com/navikt/ekspertbistand/pull/254)) | [633](https://trello.com/c/jdsNoa2n) |
-| 🟡 | M3 | `S  ■` | 📜 Oppslagslogg og ArcSight (sikkerhetsfunn M2, M3): teknisk ferdig. Gjenstår en siste gjennomgang ved lansering. | [553](https://trello.com/c/s5v5Occl), [664](https://trello.com/c/3qjMQJdw) |
-| 🔴 | M3 | `M  ■■` | Auditlogging av databaseendringer: gjelder oss og må skrus på før lansering | [554](https://trello.com/c/y5GXvQ7x) |
-| 🔴 | M3 | `L  ■■■` | 🛡️ Stanse behandling og slette | [584](https://trello.com/c/ft1q5B6v) |
-| 🔴 | M3 | `M  ■■` | 🛡️ Slette søknad når deltaker trekker seg | [607](https://trello.com/c/aegaxk5R) |
-| 🔴 | M3 | `S  ■` | Ekspertbistand i behandlingskatalogen | [665](https://trello.com/c/LAZXAYcx) |
-| 🔴 | M3 | `M  ■■` | Disaster recovery-plan, testet | [591](https://trello.com/c/4xGXShb5) |
-| 🔴 | M3 | `S  ■` | Alerts som `PrometheusRule` | [619](https://trello.com/c/VBAPFZPH) |
-| 🔴 | M3 | `M  ■■` | UU-tester i bygg for saksbehandling | [593](https://trello.com/c/Flaq2NEE) |
-| 🔴 | M3 | `S  ■` | 📤 ClamAV API/v2: HTTP 503 betyr at skanningen ikke ble utført, og skal håndteres som mislykket skanning | [762](https://trello.com/c/a3tWU8oj) |
+| 🟡 | uke 11 | `S  ■` | 📜 Oppslagslogg og ArcSight (sikkerhetsfunn M2, M3): teknisk ferdig. Gjenstår en siste gjennomgang ved lansering. | [553](https://trello.com/c/s5v5Occl), [664](https://trello.com/c/3qjMQJdw) |
+| 🔴 | uke 9 | `M  ■■` | Auditlogging av databaseendringer: gjelder oss og må skrus på før lansering | [554](https://trello.com/c/y5GXvQ7x) |
+| 🔴 | uke 9 | `L  ■■■` | 🛡️ Stanse behandling og slette | [584](https://trello.com/c/ft1q5B6v) |
+| 🔴 | uke 9 | `M  ■■` | 🛡️ Slette søknad når deltaker trekker seg | [607](https://trello.com/c/aegaxk5R) |
+| 🔴 | uke 9 | `S  ■` | Ekspertbistand i behandlingskatalogen | [665](https://trello.com/c/LAZXAYcx) |
+| 🔴 | uke 9 | `M  ■■` | Disaster recovery-plan, testet | [591](https://trello.com/c/4xGXShb5) |
+| 🔴 | uke 9 | `S  ■` | Alerts som `PrometheusRule` | [619](https://trello.com/c/VBAPFZPH) |
+| 🔴 | uke 9 | `M  ■■` | UU-tester i bygg for saksbehandling | [593](https://trello.com/c/Flaq2NEE) |
+| 🔴 | uke 9 | `S  ■` | 📤 ClamAV API/v2: HTTP 503 betyr at skanningen ikke ble utført, og skal håndteres som mislykket skanning | [762](https://trello.com/c/a3tWU8oj) |
 | 🟢 | – | – | Vise tydelig i saksbehandling at deltaker har adressebeskyttelse (krav 255), i sakslista og i saken ([#211](https://github.com/navikt/ekspertbistand/pull/211)) | [592](https://trello.com/c/jRixpurm) |
 | 🔴 | Etter | `S  ■` | Trivy-skanning i alle repoene til Team FAGER | [723](https://trello.com/c/OdwpRBtJ) |
 
@@ -465,7 +468,7 @@ refusjonsbehandling noen uker etter. Det er en nødplan, ikke målet.
 | 🚦 Bytte prod fra Arena-flyten til `OpprettSak` (`basedOnEnvSuspending` i `configureEventHandlers`). Søknader sendt inn etter go-live går til oss, eldre saker blir i Arena. Ingen synk. | 🔴 Kort finnes (754) |
 | Entra-grupper i prod og rutine for å be om tilgang (STS-56018, Mine tilganger) | 🟢 Ferdig |
 | 📡 **Salesforce og Modia får data om nye saker fra go-live.** Salesforce leser i dag arbeidsgiveraktivitet fra et Kafka-topic i Arena, og Modia viser tiltaket fra Arena. | 🟡 Krav for overgangen. Modia: innvilgede deltakelser på et compacted topic til tiltakshistorikken hos Team Valp (743, PR [#309](https://github.com/navikt/ekspertbistand/pull/309)). Valp svarte 30.11. Avsluttet gjennomføring oppdateres via 761. Ingen aktivitetskort (744). Salesforce: mottaket er ikke avklart (552). |
-| 🚦 Gjøre Entra-gruppene synlige i prod og bestille visning i Mine tilganger | 🔴 Kort finnes (687). Gjøres rett før go-live. |
+| 🚦 Gjøre Entra-gruppene synlige i prod og bestille visning i Mine tilganger | 🔴 Kort finnes (687). Må være klart i uke 9, så saksbehandlerne rekker å be om tilgang før go-live. |
 | 🧪 Akseptansetest og opplæring med saksbehandlere | 🔴 Kort finnes (755) |
 | 📡 Hvor saksbehandlingsløsningen åpnes fra, for eksempel Modia | 🔴 Kort finnes (711), uten beskrivelse |
 
@@ -514,14 +517,14 @@ Utkast til prioritering. Rekkefølgen styres av tre spørsmål:
 2. Hvor fort etter lansering trenger vi det?
 3. Mister vi data hvis vi venter?
 
-Bruk ledig tid mellom milepælene på det som står øverst.
+Bruk ledig tid på det som står øverst.
 
 | # | Hva | Størrelse | Hvorfor denne plassen | Trello |
 |:-:|-----|-----------|------------------------|--------|
 | 1 | Oversikt over saker og refusjonsstatus (erstatter skyggeregnskap) | `L  ■■■` | Fag fører egne Excel-lister i dag, og Arena ber om refusjonsstatus (ARENA-11719). Fag har bekreftet at det ikke er et krav. Det er lavthengende frukt, og behovet vokser når de første refusjonskravene kommer inn. | [609](https://trello.com/c/ymoKGEi1) |
 | 2 | Playwright: fiks eller fjern | `XS ▪` å fjerne, `M  ■■` å fikse | Ustabile tester i bygget koster tid hver uke fram mot lansering. Avgjør det nå, selv om resten av lista venter. | [618](https://trello.com/c/jy6tu0ys) |
 | 3 | Vis at deltaker bor i en annen region enn arbeidsgiver | `S  ■` | Vi ruter på arbeidsgivers kommune, så saksbehandler kan mangle tilgang til deltaker i andre systemer. Fag har en omvei (flytter deltaker midlertidig), men vi bør ikke bygge på den. | [668](https://trello.com/c/z9vYoiqe) |
-| 4 | «Fullverdig» mock med mocket backend og testbrukere | `L  ■■■` | Gjør demo, akseptansetest og opplæring enklere. Har størst verdi hvis den er klar før M3. | [654](https://trello.com/c/sUrtiwWE) |
+| 4 | «Fullverdig» mock med mocket backend og testbrukere | `L  ■■■` | Gjør demo, akseptansetest og opplæring enklere. Har størst verdi hvis den er klar før akseptansetesten i uke 8. | [654](https://trello.com/c/sUrtiwWE) |
 | 5 | Statistikk over antall returer | `S  ■` | Returer og årsaker lagres allerede, så tallene kan lages i etterkant uten at data går tapt. Avklar først hvem som trenger dem. | [649](https://trello.com/c/NojzDsa9) |
 | 6 | Måle effekt på sykefravær med Team Sykefravær | `M  ■■`, mest avklaring | Målingen sammenligner sykefravær 6 måneder før og etter. Dataene ligger i datavarehuset, så ingenting går tapt ved å vente. Hanna mener selv at det kan vente. | [658](https://trello.com/c/B9xGKaTM) |
 | 7 | Navneopprydding i koden, nais/apm | `XS ▪` – `S  ■` per endring | Ingen brukereffekt. Ta det når vi likevel jobber i koden. | [626](https://trello.com/c/wAfv2ZmE) |
@@ -538,132 +541,47 @@ release, og å skyve den noen uker er bare en nødplan (se avsnitt 5).
 
 Tidslinjen ligger som Gantt-diagram i
 [lanseringsplan_2027-04-01.html](https://htmlpreview.github.io/?https://github.com/navikt/ekspertbistand/blob/lanseringsplan/planning/lanseringsplan_2027-04-01.html),
-med ett spor per rad og uke for uke fram til 1. april. Lenken går via
-htmlpreview.github.io, fordi GitHub bare viser kildekoden. Den viser versjonen
-på branchen `lanseringsplan`. Hvert steg har samme emoji i diagrammet som i
-statusoversikten, i
-[Hva må være med i første release](#hva-må-være-med-i-første-release), i
-sporene og i [Mangler på Trello](#mangler-på-trello). Endrer vi planen, må
-vi oppdatere `PLAN` og `MILEPAELER` i HTML-fila også.
+med én rad per område og uke for uke fram til 1. april. Grønt er ferdig, gult
+pågår, og rødt gjenstår. Det røde står i en mulig rekkefølge før fristen og er
+ikke fordelt på personer. Loddrette linjer viser fristene.
 
-### Milepæler
+Lenken går via htmlpreview.github.io, fordi GitHub bare viser kildekoden. Den
+viser versjonen på branchen `lanseringsplan`. Hvert steg har samme emoji i
+diagrammet som i statusoversikten og i
+[Hva må være med i første release](#hva-må-være-med-i-første-release).
+Endrer vi planen, må vi oppdatere `OMRADER` i HTML-fila også.
 
-Kolonnen «Milepæl» i statusoversikten viser hvilken milepæl hver oppgave hører
-til. «Steg» er emojiene fra statusoversikten, sporene og tidslinjen. Sporene
-jobber parallelt, så M1 og M2 bygges samtidig. Datoen er når siste steg er
-ferdig i tidslinjen. Sikkerhetsfunn M2–M4 er noe annet enn milepælene M2–M4.
+### Frister
 
-| Ferdig innen | Milepæl | Steg | Ferdig når |
-|--------------|---------|------|------------|
-| Uke 45 (6.11.) | **M0: rydd bordet** 🟡 | 🧹 | 🟢 Utgiftsbeskrivelsen er fjernet, og de eksterne avklaringene har eier. 📝 Brevmalene og 📜 hendelsene (598) ble ikke ferdige og er flyttet til M1. |
-| Uke 46 (11.11.) | **P1: tidlig i prod** 🟢 | 🪪 📨 | 🟢 Nådd fem uker før planen. I prod, i dagens Arena-flyt: Aa-reg-sjekk i søknaden, kopi av søknaden til deltaker med dokdist, og tekst om kopien til arbeidsgiver i søknadsskjemaet. |
-| Uke 3 (22.1.) | **M1: vedtaket går ut** | ⚖️ 🗄️ 🔔 📝 📬 📜 🏦 | I dev: 🟢 arbeidsgiver får varsel om vedtaket. 🟢 Vilkårene om arbeidsforhold og samtykke settes automatisk. 🟢 De tre nye vilkårene finnes. Fag har godkjent brevmalene. Deltaker får vedtaksbrevet journalført og distribuert med dokdist. 🟢 Søknaden sladdes på arbeidsgivermappa. 🟢 Hendelsene for varsler til arbeidsgiver finnes (598). 🟢 Bestilling, kvittering og annullering er testet mot OeBS i T1 (13.11.), og prosesseringen kjører i dev. 🟢 Saksbehandler velger kostnadssted, og listen over kostnadssteder er klar. |
-| Uke 6 (12.2.) | **M2: refusjonen går ut** | 🧾 💸 📤 🛤️ 🗄️ 🚫 | I dev: 🟢 arbeidsgiver sender inn og ser refusjonskrav og sluttrapport på ny rute, etter Figma. 🟢 Saksbehandler bekrefter sluttrapporten eller ber om ny. 🟢 Saksbehandler kan be om nytt refusjonskrav. 🟢 Saksbehandler innstiller, og beslutter godkjenner helt eller med redusert beløp. Avslag i to trinn med forhåndsvarsel. Vedtaksbrevet om refusjonen og sluttrapporten journalføres. Utbetaling via OeBS, testet mot T1 i runde 2, og saken avsluttes. Hendelsen når tiltaksgjennomføringen er avsluttet finnes. Saksbehandler kan trekke og avvise en søknad før vedtak, og arbeidsgiver og deltaker får beskjed. |
-| Uke 9 (5.3.) | **M3: prodklar** | 📡 📣 📜 🛡️ 🧪 🚦 🏦 💸 📤 🚫 og etterlevelse | Salesforce har testet mottaket, og Team Valp viser sakene i tiltakshistorikken, også når gjennomføringen er avsluttet. Saksstatistikken viser avsluttet gjennomføring. Arbeidsgiver får oppgave om å sende inn sluttrapporten, varsel når refusjonskravet er godkjent eller avslått, og to påminnelser før fristen. Beløpet frigjøres når fristen går ut uten krav. Saksbehandler kan avbryte et tiltak, og arbeidsgiver og deltaker får vedtak. Refusjon og sluttrapport er åpnet for arbeidsgiver i prod. Ekspertbistand er registrert som økonomisystem, og OeBS er skrudd på i prod. Idempotens i saksbehandlings-API-ene. Oppslagslogg og ArcSight, personvern, 🟢 adressebeskyttelse vises i saksbehandling, alerts, DR testet, ROS og behandlingskatalog. Akseptansetest med saksbehandlere. Saksbehandlingsappen er deployet til prod bak tilgangsgruppene. Generalprøve på overgangen i dev. |
-| Uke 11 (19.3.) | **M4: go-live** | 🚦 | Entra-gruppene er synlige i Mine tilganger. Arena stenger for nye ekspertbistand-saker. Søknader sendt inn etter go-live behandles hos oss. Arena behandler ferdig sakene som ligger der. Salesforce og Modia får data om nye saker fra samme dag. |
-| Uke 12–13 | Buffer | – | Påske. Ingen planlagte prodsettinger. |
+Kolonnen «Frist» i statusoversikten viser når hver oppgave må være ferdig.
+Fristen kommer av det som skjer etterpå: akseptansetest, prodsetting og
+go-live.
 
-M1 er flyttet fra uke 5 til uke 3. P1 ble ferdig tidlig, og det meste som
-gjenstår i M1, er små kort. M2 og M3 står fast. Vinterferien (uke 8 eller 9)
-ligger i M3. Juleferien (uke 52–53) er ikke regnet med.
+| Frist | Hva må være på plass | Hvorfor |
+|-------|----------------------|---------|
+| **Uke 7 (fredag 19.2.): klart til akseptansetest** | Alt saksbehandler og arbeidsgiver skal bruke ved go-live, er ferdig i dev: vedtaksbrevet til deltaker, avslag på refusjonskrav med forhåndsvarsel, vedtaksbrevet om refusjonen, utbetaling testet mot OeBS i T1, avslutning av saken, varsler og påminnelser til arbeidsgiver, trekk, avvisning og avbrudd, og hendelsen når tiltaksgjennomføringen er avsluttet. Rekkefølgen på hendelsene er gått gjennom (768). | Akseptansetest og opplæring går i uke 8 og 9. Det vi endrer etterpå, må testes på nytt. Vinterferien er i uke 8 eller 9. |
+| **Uke 9 (fredag 5.3.): prodklar** | ROS er godkjent, og ekspertbistand står i behandlingskatalogen. Auditlogging, alerts, UU-tester, stans og sletting er på plass, og DR er testet. Saksbehandling er deployet i prod bak tilgangsgruppene, og gruppene er synlige i Mine tilganger. OeBS er skrudd på i prod, og ekspertbistand er registrert som økonomisystem. Salesforce og Team Valp har testet mottaket av data om nye saker. Akseptansetesten er ferdig, og vi har hatt generalprøve på overgangen i dev. | Vi trenger to uker til å rette feil fra akseptansetesten og gjøre overgangen. Saksbehandlerne må rekke å be om tilgang. |
+| **Uke 11 (fredag 19.3.): go-live** | Arena stenger for nye ekspertbistand-saker, og søknader sendt inn etter go-live behandles hos oss. Arena behandler ferdig sakene som ligger der. Refusjon og sluttrapport er åpnet for arbeidsgiver i prod. Siste gjennomgang av oppslagsloggen og ArcSight er gjort. | Fristen er 1. april. Påsken er i uke 12 og 13, og vi prodsetter ikke i påskeuka. |
+
+De største blokkene med frist i uke 7 er refusjonen (cirka 24 dager),
+trekk, avvisning og avbrudd (13 dager) og fakturaen mot OeBS (10 dager).
+De bør være i gang før jul. Juleferien (uke 52–53) er ikke regnet med.
 
 ### Siste dato for eksterne svar
 
 | Avhengighet | Trengs innen | Hvis ikke |
 |-------------|--------------|-----------|
-| 📡 Hvordan Salesforce vil ta imot data om nye saker. Team Valp svarte 30.11. om tiltakshistorikken (743). | Uke 49 (nå) | Vi rekker ikke å bygge det til M3. Uten data kan vi ikke gå live, fordi Salesforce skal ha nye saker fra go-live. |
-| 💸 OeBS er klare for runde 2: faktura og oppgjør av bestillingen i T1 | Uke 2 | Vi bygger faktura mot kontrakten og tester mot T1 etter M2. Da flyttes risikoen til M3. Eskaler i #samarbeid-valp-oebs. |
+| 📡 Hvordan Salesforce vil ta imot data om nye saker. Team Valp svarte 30.11. om tiltakshistorikken (743). | Uke 49 (nå) | Vi rekker ikke å bygge det til uke 9. Uten data kan vi ikke gå live, fordi Salesforce skal ha nye saker fra go-live. |
+| 💸 OeBS er klare for runde 2: faktura og oppgjør av bestillingen i T1 | Uke 2 | Vi bygger faktura mot kontrakten, men rekker kanskje ikke å teste mot T1 før uke 7. Da flyttes risikoen til uke 9. Eskaler i #samarbeid-valp-oebs. |
 | 🏦 Lesetilgang i prod for `ekspertbistand-backend` til status-topicene (Valp [#8573](https://github.com/navikt/mulighetsrommet/pull/8573)) | Uke 6 | Vi får ikke kvitteringer fra OeBS i prod og kan ikke skru på OeBS der. |
 
 Hanna og Ida driver avklaringene, men en utvikler bør ha teknisk eierskap til
 hver av dem.
 
-## Hvordan tre utviklere jobber parallelt
+## Rekkefølge og samarbeid
 
-Vi deler arbeidet i tre spor som eier hver sin del av koden. Hvert spor går
-fra backend til frontend, så ingen venter på en annen for å få noe ferdig.
-
-### Spor A: søknad og deltaker
-
-Eier `frontend/client`, `soknad/`, `aareg/`, `vedlegg/` og arbeidsgiversiden
-av `refusjon/`.
-
-Ferdig: 🧹 utgiftsbeskrivelsen er fjernet, 🛤️ ny rute med kvitteringen og
-vedtaket i ekspansjonskort, 🪪 Aa-reg i prod, ⚖️ automatisk vilkår for
-arbeidsforhold og «Deltaker er enig» (655), 🛤️ innsendt sluttrapport og
-refusjonskrav på ny rute (683, 684), 🐛 kontrolltegn i utkastet (714),
-utkast først når deltaker er bekreftet (708), breadcrumb (653), ⚖️ de tre
-nye vilkårene og låste vilkår for beslutter (656, 636), 📤 refusjonskrav og
-sluttrapport etter Figma (685, 686) og vurdering av sluttrapporten (715, 717).
-
-1. 📤 UU-fiks i sluttrapporten (745). Åpne refusjon og sluttrapport for
-   arbeidsgiver i prod.
-2. 📡 Sakene våre til tiltakshistorikken hos Team Valp (743, PR [#309](https://github.com/navikt/ekspertbistand/pull/309),
-   i DOING). Deretter hendelsen når tiltaksgjennomføringen er avsluttet
-   (759), og oppdatering av tiltakshistorikken og saksstatistikken fra den
-   (761). Data til Salesforce fra go-live. Vis om deltaker er på andre
-   tiltak (746) når skissen fra Hanna er klar. Avklar hvor
-   saksbehandlingsløsningen åpnes fra (711).
-3. 🛡️ Personvern: stanse behandling, sletting når deltaker trekker seg.
-   KRR-merking av deltaker i saksbildet (719).
-
-### Spor B: brev, journalføring og varsel
-
-Eier `dokument/`, `dokarkiv/`, `dokdist/`, `notifikasjon/` og
-varsel-handlerne i `event/handlers/`.
-
-Ferdig: 📨 kopi av søknaden til deltaker med dokdist i prod, 🗄️📝 vedtaksbrevet
-til arbeidsgiver journalført med sladding, 🔔 varsel til arbeidsgiver om
-vedtak, 🗄️ sladding av søknaden på arbeidsgivermappa og 📜 hendelser for
-varsler til arbeidsgiver (598).
-
-1. 📝 QA av brevmalene med fag. Brevene til deltaker uten tilskuddsbeløp (678).
-2. 🗄️📬 Journalfør vedtaksbrevet til deltaker og distribuer det med dokdist,
-   som kopien av søknaden (646, 599, i DOING).
-3. 🗄️ Journalfør sluttrapporten (701).
-4. 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått,
-   forhåndsvarsle før avslag og send to påminnelser før refusjonsfristen
-   (751, 752). Oppgave til arbeidsgiver om sluttrapporten når
-   tiltaksgjennomføringen er avsluttet (760).
-5. 🚫 Trekke og avvise søknaden før vedtak (739, 740), og avbryte tiltaket
-   (741): handlingen i saksbehandling, brev og varsel til arbeidsgiver og
-   deltaker, og journalføring på begge mappene. Utkastene til brev ved trekk
-   og avvisning venter på godkjenning. Teksten ved avbrudd kommer fra fag.
-6. 📜 Siste gjennomgang av oppslagsloggen og ArcSight før lansering
-   (sikkerhetsfunn M2 og M3). Den tekniske delen er ferdig.
-
-### Spor C: økonomi og refusjonsbehandling
-
-Eier `oebs/`, saksbehandlersiden av `refusjon/`, `Saksstatus`/`Oppgavetype`
-og refusjonsfanen i `frontend/saksbehandling`.
-
-Ferdig: 🏦 bestilling, kvittering og annullering testet mot OeBS i T1
-(runde 1, 13.11.), refusjon knyttet bare til saken, 🧾 refusjon som oppgave i
-oversikten, hendelser når refusjonskravet og sluttrapporten er mottatt, og
-🏦 status fra OeBS til saksgangen (726), kostnadssted ved foreløpig
-vedtak (728), avsluttet manuell test mot OeBS, nytt refusjonskrav (729),
-🧾 godkjenning av refusjonskrav i to trinn og én oppgave per sak (758, 747,
-[#308](https://github.com/navikt/ekspertbistand/pull/308)).
-Prosesseringen kjører i dev.
-
-1. 🏦 Listen over kostnadssteder (727, Ida).
-2. 🧾 Avslå refusjonskrav i to trinn med forhåndsvarsel (Jonas lager
-   kortet), GUI etter Figma, og hendelsen for avslått krav (716, i DOING).
-   Vedtaksbrevet om refusjonen (mangler kort) og kvitteringsside (767).
-3. 💸 Faktura og status tilbake fra OeBS (679). Oppdater kontrakten med
-   `referanse` før vi bygger. Test i runde 2 mot T1 når OeBS er klare.
-   Avslutt saken. Frigjør beløpet når fristen går ut uten krav.
-4. 🏦 Registrer ekspertbistand som økonomisystem (690). Skru på OeBS i prod
-   når Valp har gitt lesetilgang ([#8573](https://github.com/navikt/mulighetsrommet/pull/8573)).
-5. Idempotens og samtidighet i saksbehandlings-API-ene (694).
-6. 🚦 Prod-manifest for saksbehandling, overgang fra Arena-flyten, Entra-gruppene
-   synlige i prod (687).
-
-### Felles arbeid
-
-Drift og etterlevelse (alerts, DR, UU-tester, ROS, småfiks i GUI) tar den som
-har ledig kapasitet mellom milepælene. Ikke start slike oppgaver midt i en
-leveranse i sporet.
+Vi deler ikke arbeidet i faste spor. Neste kort velges ut fra fristen og
+rekkefølgen under. Ukas mål står i `Weekly commits` på Trello.
 
 ### Dette må skje i rekkefølge
 
@@ -685,29 +603,32 @@ sluttdato passert eller sluttrapport mottatt ──> TiltaksgjennomforingAvslutt
 tiltakshistorikk hos Valp (743) ───────────────────────────────────────────────────────┴──> tiltakshistorikk og saksstatistikk (761)
 
 Salesforce og Valp har svart ──> data om nye saker ────┐
-M2/M3 + akseptansetest ─────────────────────────────────┴──> saksbehandling i prod ──> go-live
+klart i uke 7 + akseptansetest ─────────────────────────┴──> saksbehandling i prod ──> go-live
 ```
 
-Dette kan skje samtidig:
+### Dette kan skje samtidig
 
-- Brev og varsel til deltaker (B) og visningene på ny rute (A). Kontrakten er
-  vedtaket og brevet som finnes i dag ([#237](https://github.com/navikt/ekspertbistand/pull/237), [#250](https://github.com/navikt/ekspertbistand/pull/250)).
-- Refusjonsbehandling (C) og innsending av refusjon etter Figma (A).
-  Kontrakten er tabellene og API-et som finnes, og hendelsene fra [#249](https://github.com/navikt/ekspertbistand/pull/249).
+- Brev og varsel til deltaker og visningene på ny rute for arbeidsgiver.
+  Kontrakten er vedtaket og brevet som finnes i dag ([#237](https://github.com/navikt/ekspertbistand/pull/237), [#250](https://github.com/navikt/ekspertbistand/pull/250)).
+- Refusjonsbehandlingen hos saksbehandler og visningen av refusjonen for
+  arbeidsgiver. Kontrakten er tabellene, API-et og hendelsene ([#249](https://github.com/navikt/ekspertbistand/pull/249), [#308](https://github.com/navikt/ekspertbistand/pull/308)).
+- Etterlevelse og drift (alerts, DR, UU-tester, auditlogging) tar den som
+  blir ledig. Ikke start slike oppgaver midt i en leveranse.
 
 ### Unngå kollisjoner i koden
 
-- `event/Events.kt` er felles. Alle sporene legger til `EventData` og
+- `event/Events.kt` er felles. Mange kort legger til `EventData` og
   registrerer handlere i `configureEventHandlers`. Hold PR-ene små og merge
   ofte. Husk eksempel i `TestEventData.allEventSamples`.
 - Flyway-versjoner kolliderer når to PR-er lager `V<n>` samtidig. Ta neste
   ledige nummer rett før merge, ikke når branchen lages.
-- `saksbehandling/Db.kt` (`Vilkar`, `Saksstatus`) og `SakPage.tsx` deles av A,
-  B og C. B legger til statusene for trukket og avvist, C statusene for
-  refusjonen. Avtal hvem som endrer hva i samme uke.
+- `saksbehandling/Db.kt` (`Vilkar`, `Saksstatus`, `RefusjonskravStatuskode`)
+  og `SakPage.tsx` endres av mange kort. Trekk og avvisning gir nye statuser
+  på saken, og avslag gir nye statuser på refusjonskravet. Avtal hvem som
+  endrer hva i samme uke.
 - Kjør `EventFlowDiagram` etter nye events, ikke rediger `event-flow.md`.
-- Én spec per kort i `specifications/`, som i dag. Specen er kontrakten
-  mellom sporene.
+- Én spec per kort i `specifications/`, som i dag. Specen er kontrakten når
+  to kort berører samme kode.
 - Vurder å la bygget på branchen finne logiske konflikter i migreringer og
   `EventData` automatisk, så vi slipper å rydde opp etter merge.
 
@@ -741,7 +662,7 @@ Kort laget 30.11. og 1.12.:
   skjer i ny løsning. Saker opprettet i Arena behandles ferdig der. Ingen
   synk mellom oss og Arena.
 - **Varsel til deltaker:** Aa-reg-sjekken og 📨 kopi av søknaden gikk i prod
-  før go-live (P1). 📬 Vedtaksbrevet til deltaker kommer først når den nye
+  før go-live (9.–11.11.). 📬 Vedtaksbrevet til deltaker kommer først når den nye
   saksbehandlingsløsningen er live, fordi vedtak i Arena-saker ikke går via
   oss. Kanalen er dokdist, som Team Tiltak bruker for vedtak til deltaker.
 - **Dokdist (Anders, 10.11.):** Vi har tilgang i dev og prod.
@@ -955,4 +876,4 @@ og avstanden øker uke for uke.
 | 46 | 15.11. | 99 | −3,6 | +5,4 | 180 | 🟢 55 % | Resten av uke 46. **OeBS runde 1 er godkjent**: bestilling, kvittering og annullering virker mot T1 fra dev (704, 705, 706). Runde 2 (faktura) venter på OeBS. Ferdig i dev: 🔔 varsel til arbeidsgiver om vedtak (645), 🧾 hendelser for mottatt refusjonskrav og sluttrapport (702), 🗄️ sladding av søknaden på arbeidsgivermappa (703), validering av klient i token (633), visning av innsendt søknad (707) og småfiks (652, 709, 713). Ny: 🐛 714, 708, 710, 711, 715, 716, rydding etter runde 1 og å skru på OeBS i prod. DOING er tom ved starten av uke 47. |
 | 47 | 20.11. | 112 | −8,5 | +21,1 | 168 | 🟢 66 % | **OeBS-prosesseringen kjører i dev** ([#259](https://github.com/navikt/ekspertbistand/pull/259)), og saksloggen viser `SENDT`, `AKTIV` og `FEILET` med feilkode fra Valp (726). Den manuelle testen er avsluttet, og testdataene blir liggende. Ferdig i dev: vilkåret om arbeidsforhold oppfylles fra Aa-reg (655), refusjonskrav på ny rute (683, 684), 🐛 kontrolltegn i utkastet og utkast først når deltaker er bekreftet (714, 708, [#269](https://github.com/navikt/ekspertbistand/pull/269)), 📜 hendelser for varsler til arbeidsgiver (598, [#266](https://github.com/navikt/ekspertbistand/pull/266)) og breadcrumb (653, [#265](https://github.com/navikt/ekspertbistand/pull/265)). Gotenberg 9 med PDF/A ([#275](https://github.com/navikt/ekspertbistand/pull/275)–[#277](https://github.com/navikt/ekspertbistand/pull/277)). Ny: trekke, avvise og avbryte (10 dager), påminnelser og frist for refusjonskrav (5), kostnadssted (728, 727), ny innsending av sluttrapport (717) og KRR-merking av deltaker (719). Kostnadssted er ikke behandlende enhet. Feilhåndtering mot OeBS (724) venter til etter lansering: OeBS retter feil og sender ny kvittering, og tiltaksøkonomi sender ikke faktura før bestillingen er aktiv. Leverandørfeil meldes til OeBS. Godkjenning av refusjonskrav går i to trinn, som avslag. I DOING: 656, 636, 685, 686 og 728. |
 | 48 | 30.11. | 100 | −24 | +12,1 | 156 | 🟢 64 % | Ferdig i dev: ⚖️ tre nye vilkår og låste vilkår for beslutter (656, 636, [#292](https://github.com/navikt/ekspertbistand/pull/292)), 🏦 kostnadssted ved foreløpig vedtak (728, [#291](https://github.com/navikt/ekspertbistand/pull/291)), 📤 refusjonskrav og sluttrapport etter Figma (685, 686, [#286](https://github.com/navikt/ekspertbistand/pull/286)), vurdering og ny innsending av sluttrapport (715, 717, [#297](https://github.com/navikt/ekspertbistand/pull/297)), notat i saken (736, [#302](https://github.com/navikt/ekspertbistand/pull/302)), virksomhetstype (737, [#296](https://github.com/navikt/ekspertbistand/pull/296)) og småfiks (731, 732, 733). Adressebeskyttelse i saksbehandling (592) var ferdig allerede i [#211](https://github.com/navikt/ekspertbistand/pull/211). 648 er lukket, og 744 ble «wont fix»: ingen aktivitetskort. Ny: tiltakshistorikk hos Team Valp i stedet for Modia-kortet (743), andre tiltak for deltaker (746), nytt refusjonskrav (729), oppgaven i sakslista (747), UU-fiks (745), Arena-saker i sakslista (734) og journalføring ved trekk og avvisning. Kort for trekk, avvisning og avbrudd (739, 740, 741) og for to trinn i refusjonsbehandlingen (748, 749, 750). Etterlevelse nedjustert: ROS er ferdig og venter på godkjenning, juridisk logg er dekket av egen arkitektur, 603 er lukket, og oppslagslogg og ArcSight er teknisk ferdig. Auditlogging av databaseendringer gjelder oss. Ny: forhåndsvarsel før avslag på refusjonskrav (750). Manuell OeBS-test avsluttet. Nye kort 751–757 for oppgaver som manglet kort. I DOING: 646, 599, 716, 729 og 727. |
-| 49 | 2.12. | 103 | −9,4 | +12,6 | 156 | 🟢 66 % | **Godkjenning av refusjonskrav i to trinn er merget** ([#308](https://github.com/navikt/ekspertbistand/pull/308), 1.12.): helt eller med redusert beløp, med beslutter og retur (758), én oppgave per sak og kontroll før sluttrapporten (747), og godkjent krav på ny rute for arbeidsgiver. Brevet er et utkast. Nytt refusjonskrav (729, [#299](https://github.com/navikt/ekspertbistand/pull/299)) er merget. 758 erstatter 748 og 749. Avslag med forhåndsvarsel får eget kort fra Jonas. Team Valp svarte 30.11. om tiltakshistorikken, og PR [#309](https://github.com/navikt/ekspertbistand/pull/309) er åpen (743, nedjustert til M). Ny: hendelsen `TiltaksgjennomforingAvsluttet` (759), oppgave til arbeidsgiver om sluttrapporten (760), oppdatering av tiltakshistorikken og saksstatistikken (761), vedtaksbrevet om refusjonen (mangler kort), kvitteringsside for refusjon (767), returkoder fra ClamAV (762), permalenker (764), gjennomgang av hendelsene (768) og to småfiks (765, 766). I DOING: 743, 599, 646, 727 og 716, og 758 og 747, som er ferdige. |
+| 49 | 2.12. | 103 | −9,4 | +12,6 | 156 | 🟢 66 % | **Godkjenning av refusjonskrav i to trinn er merget** ([#308](https://github.com/navikt/ekspertbistand/pull/308), 1.12.): helt eller med redusert beløp, med beslutter og retur (758), én oppgave per sak og kontroll før sluttrapporten (747), og godkjent krav på ny rute for arbeidsgiver. Brevet er et utkast. Nytt refusjonskrav (729, [#299](https://github.com/navikt/ekspertbistand/pull/299)) er merget. 758 erstatter 748 og 749. Avslag med forhåndsvarsel får eget kort fra Jonas. Team Valp svarte 30.11. om tiltakshistorikken, og PR [#309](https://github.com/navikt/ekspertbistand/pull/309) er åpen (743, nedjustert til M). Ny: hendelsen `TiltaksgjennomforingAvsluttet` (759), oppgave til arbeidsgiver om sluttrapporten (760), oppdatering av tiltakshistorikken og saksstatistikken (761), vedtaksbrevet om refusjonen (mangler kort), kvitteringsside for refusjon (767), returkoder fra ClamAV (762), permalenker (764), gjennomgang av hendelsene (768) og to småfiks (765, 766). I DOING: 743, 599, 646, 727 og 716, og 758 og 747, som er ferdige. Tre faste spor fungerte ikke i praksis og er fjernet, sammen med milepælene. Planen har i stedet tre frister: klart til akseptansetest (uke 7), prodklar (uke 9) og go-live (uke 11). Tidslinjen viser ferdig, pågående og gjenstående arbeid per område. |
