@@ -798,6 +798,27 @@ Kort laget 30.11. og 1.12.:
 
 ## Endringslogg
 
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#f0a35e, #c30000, #06893a"
+---
+xychart-beta
+    title "Gjenstår, ny scope og kapasitet (dager)"
+    x-axis ["25.10.", "31.10.", "11.11.", "15.11.", "20.11.", "30.11.", "2.12."]
+    y-axis "Dager" 0 --> 220
+    bar [0, 9, 13, 5.4, 21.1, 12.1, 12.6]
+    line [138, 120, 97, 99, 112, 100, 94]
+    line [215, 204, 180, 180, 168, 156, 156]
+```
+
+Grønn linje er kapasitet igjen, rød linje er det som gjenstår, og oransje
+søyler er ny scope siden forrige rad. Vi er i rute så lenge den røde linja
+ligger under den grønne. Grafen bygger på tabellen under, og vi oppdaterer
+begge når vi legger til en rad.
+
 Én rad per uke, skrevet fredag. «Gjenstår» er summen fra statusoversikten.
 «Kapasitet igjen» er ukene som er igjen fram til uke 11, × 3 utviklere × 80 %,
 minus vinterferie. Vi er i rute når «Gjenstår» er lavere enn «Kapasitet igjen»
