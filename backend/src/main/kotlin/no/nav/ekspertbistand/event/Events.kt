@@ -794,8 +794,9 @@ sealed interface EventData {
      *
      * Konsumenter: [no.nav.ekspertbistand.event.handlers.FattVedtak],
      * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet],
-     * [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs] og
-     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver].
+     * [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver] og
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -890,6 +891,36 @@ sealed interface EventData {
         val virksomhetsnavn: String,
         val vedtaksbrev: VedtaksbrevDomain,
         val adressebeskyttelse: SakDomain.Adressebeskyttelse?,
+        val journalpostId: String,
+        val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Vedtaksbrevet til deltakeren er journalført som utgående og ferdigstilt på personmappen. Kvitterer hvilket
+     * brev ([utfall]) som ble journalført, og hva det sa.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker]. [vedtaksbrev] er brevet
+     * slik det ble journalført, uten sladding, og rendres med malen for [utfall] og
+     * [no.nav.ekspertbistand.saksbehandling.Mottaker.DELTAKER]. Se `specifications/vedtaksbrev_deltaker.md`.
+     *
+     * Eventen har deltakers navn og begrunnelsen til deltakeren, som kan ha helseopplysninger. Ingenting av dette
+     * skal logges utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen ennå. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("vedtaksbrevDeltakerJournalfoert")
+    data class VedtaksbrevDeltakerJournalfoert(
+        val sakId: String,
+        val soknadId: String,
+        val utfall: VedtakDomain.Utfall,
+        val vedtaksbrev: VedtaksbrevDomain,
         val journalpostId: String,
         val dokumentInfoId: String,
         val tidspunkt: Instant,
@@ -1106,6 +1137,11 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(BestillTilsagnIOebs::class))
         register(dependencies.create(SettSoknadStatusVedtakFattet::class))
         register(dependencies.create(JournalfoerVedtaksbrevArbeidsgiver::class))
+        register(dependencies.create(JournalfoerVedtaksbrevDeltaker::class))
+        register<EventData.VedtaksbrevDeltakerJournalfoert>("VedtaksbrevDeltakerJournalfoertNoop") { _ ->
+            // Midlertidig: DistribuerVedtaksbrevDeltaker tar over i neste steg av vedtaksbrev_deltaker.md.
+            EventHandledResult.Success()
+        }
         register(dependencies.create(ReturnerForelopigVedtak::class))
         register<EventData.TilskuddsbrevVist>("TilskuddsbrevVistNoop") { event ->
             // TilskuddsbrevVist brukes kun i projection builder for bruksmetrikk per nå

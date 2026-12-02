@@ -229,7 +229,8 @@ Med `testApplicationWithDatabase` og mønsteret fra
 
 - Hvert av de tre utfallene gir riktig mal for deltakeren, riktig tittel,
   `UTGAAENDE`, `bruker` og `avsenderMottaker` med fødselsnummeret til
-  deltakeren, og `eksternReferanseId` med `-vedtaksbrev-deltaker`.
+  deltakeren, og `eksternReferanseId` med `-vedtaksbrev-deltaker`. Malene til
+  deltakeren har ingen hilsen, så enhet og saksbehandler vises ikke.
 - Begrunnelsen i brevet er `begrunnelseDeltaker`, ikke
   `begrunnelseArbeidsgiver`.
 - Kode 6 og 7: navnet er ikke sladdet.
@@ -311,7 +312,7 @@ Ingen.
 
 ## Ferdig når
 
-- [ ] Vedtak gir et journalført brev til deltakeren for alle tre utfall, med riktig mal, dato, enhet, saksbehandler og begrunnelse
+- [ ] Vedtak gir et journalført brev til deltakeren for alle tre utfall, med riktig mal, dato og begrunnelse
 - [ ] Journalposten er `UTGAAENDE`, ferdigstilt, på personmappen til deltakeren og på søknadens fagsak
 - [ ] Brevet til deltakeren er ikke sladdet
 - [ ] Journalposten sendes med dokdist med `VEDTAK` og `KJERNETID`, og bestillingsId lagres i `VedtaksbrevDeltakerDistribuert`
