@@ -8,6 +8,9 @@ import no.nav.ekspertbistand.event.domain.ArbeidsgiverVarselDomain
 import no.nav.ekspertbistand.event.domain.OebsBestillingStatusDomain
 import no.nav.ekspertbistand.event.domain.OebsFakturaStatusDomain
 import no.nav.ekspertbistand.event.domain.OebsKvitteringDomain
+import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
+import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
+import no.nav.ekspertbistand.event.domain.ReturArsakDomain
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.SoknadDomainV2
 import no.nav.ekspertbistand.event.domain.VedleggDomain
@@ -54,6 +57,91 @@ object TestEventData {
             innvilgetBelopKroner = 12000,
             vedlegg = listOf(VedleggDomain(UUID.randomUUID().toString(), "refusjonskrav.pdf", 1024)),
             tidspunkt = Instant.parse("2026-04-02T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravNyInnsendingKrevd by lazy {
+        EventData.RefusjonskravNyInnsendingKrevd(
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            arsaker = listOf(RefusjonskravArsakDomain.DOKUMENT_IKKE_LESELIG),
+            begrunnelse = "Vedleggene må være leselige.",
+            vurdertAvIdent = "Z123456",
+            vurdertAvNavn = "Sara Saksbehandler",
+            tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravKontrollert by lazy {
+        EventData.RefusjonskravKontrollert(
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            kontrollertAvIdent = "Z123456",
+            kontrollertAvNavn = "Sara Saksbehandler",
+            tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravSendtTilBeslutter by lazy {
+        EventData.RefusjonskravSendtTilBeslutter(
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            utfall = RefusjonsutfallDomain.GODKJENN,
+            kravBelop = 1_000_000,
+            godkjentBelop = 1_000_000,
+            innvilgetBelop = 2_000_000,
+            begrunnelseArbeidsgiver = null,
+            innstiltAvIdent = "Z123456",
+            innstiltAvNavn = "Sara Saksbehandler",
+            tidspunkt = Instant.parse("2026-04-04T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravTildeltBeslutter by lazy {
+        EventData.RefusjonskravTildeltBeslutter(
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            beslutterIdent = "Z654321",
+            beslutterNavn = "Bjørn Beslutter",
+            tidspunkt = Instant.parse("2026-04-05T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravGodkjent by lazy {
+        EventData.RefusjonskravGodkjent(
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            forelopigVurderingVersjon = 1,
+            godkjentBelop = 1_000_000,
+            utfall = RefusjonsutfallDomain.GODKJENN,
+            fattetAvIdent = "Z654321",
+            fattetAvNavn = "Bjørn Beslutter",
+            tidspunkt = Instant.parse("2026-04-06T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravReturnert by lazy {
+        EventData.RefusjonskravReturnert(
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            forelopigVurderingVersjon = 1,
+            aarsaker = setOf(ReturArsakDomain.FEIL_FAKTA),
+            forklaring = "Beløpet stemmer ikke med fakturaen.",
+            returnertAvIdent = "Z654321",
+            returnertAvNavn = "Bjørn Beslutter",
+            tidspunkt = Instant.parse("2026-04-06T08:00:00Z"),
         )
     }
 
@@ -296,6 +384,30 @@ object TestEventData {
             journalpostId = "123",
             dokumentInfoId = "456",
             tidspunkt = Instant.parse("2026-04-04T09:05:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val vedtaksbrevDeltakerJournalfoert by lazy {
+        EventData.VedtaksbrevDeltakerJournalfoert(
+            sakId = vedtaksbrevArbeidsgiverJournalfoert.sakId,
+            soknadId = sampleSoknad.id!!,
+            utfall = VedtakDomain.Utfall.INNVILGE,
+            vedtaksbrev = vedtaksbrevArbeidsgiverJournalfoert.vedtaksbrev.copy(begrunnelse = "Vilkårene er oppfylt"),
+            journalpostId = "124",
+            dokumentInfoId = "457",
+            tidspunkt = Instant.parse("2026-04-04T09:05:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val vedtaksbrevDeltakerDistribuert by lazy {
+        EventData.VedtaksbrevDeltakerDistribuert(
+            sakId = vedtaksbrevDeltakerJournalfoert.sakId,
+            soknadId = sampleSoknad.id!!,
+            journalpostId = vedtaksbrevDeltakerJournalfoert.journalpostId,
+            bestillingsId = "bestilling-vedtak-1",
+            tidspunkt = Instant.parse("2026-04-04T09:06:00Z"),
         )
     }
 
@@ -698,6 +810,12 @@ object TestEventData {
         ),
         sakOppdatert,
         refusjonskravMottatt,
+        refusjonskravNyInnsendingKrevd,
+        refusjonskravKontrollert,
+        refusjonskravSendtTilBeslutter,
+        refusjonskravTildeltBeslutter,
+        refusjonskravGodkjent,
+        refusjonskravReturnert,
         sluttrapportMottatt,
         sluttrapportBekreftet,
         sluttrapportNyInnsendingKrevd,
@@ -712,6 +830,8 @@ object TestEventData {
         vedtakFattet,
         forelopigVedtakReturnert,
         vedtaksbrevArbeidsgiverJournalfoert,
+        vedtaksbrevDeltakerJournalfoert,
+        vedtaksbrevDeltakerDistribuert,
         arbeidsgiverVarsletVedtakFattet,
         arbeidsgiverVarsletSoknadMottatt,
         arbeidsgiverVarsletSoknadGodkjent,

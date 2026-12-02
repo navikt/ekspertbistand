@@ -403,8 +403,13 @@ internal fun hentSakerForSaksbehandling(enheter: Set<String>, principal: AzureAd
             .ifEmpty { listOf(null) }
         oppgaver.map { oppgave ->
             val mottatt = oppgave?.mottatt ?: soknadMottatt
-            // Beslutteren på saken er søknadens. Rader for refusjon og sluttrapport har ingen beslutter ennå.
-            val radensBeslutterIdent = beslutterIdent.takeIf { oppgave?.type?.gjelderSoknad ?: true }
+            // Beslutteren på saken er søknadens. Refusjonskravet har sin egen beslutter. Sluttrapport har ingen.
+            val refusjonTilBeslutning = sakensInnsendinger.refusjonTilBeslutning
+                .takeIf { oppgave?.type == Oppgavetype.REFUSJON_BESLUTTER }
+            val radensBeslutterIdent = refusjonTilBeslutning?.beslutterIdent
+                ?: beslutterIdent.takeIf { oppgave?.type?.gjelderSoknad ?: true }
+            val radensBeslutterNavn = refusjonTilBeslutning?.beslutterNavn
+                ?: row[SakTable.beslutterNavn].takeIf { oppgave?.type?.gjelderSoknad ?: true }
             mottatt to SakListeRad(ansattFnr = row[SoknadTable.ansattFnr], sak = SakListeElement(
                 sakId = row[SakTable.sakId].toString(),
                 status = status,
@@ -413,7 +418,7 @@ internal fun hentSakerForSaksbehandling(enheter: Set<String>, principal: AzureAd
                 saksbehandlerIdent = saksbehandlerIdent,
                 saksbehandlerNavn = row[SakTable.saksbehandlerNavn],
                 beslutterIdent = radensBeslutterIdent,
-                beslutterNavn = row[SakTable.beslutterNavn].takeIf { radensBeslutterIdent != null },
+                beslutterNavn = radensBeslutterNavn.takeIf { radensBeslutterIdent != null },
                 arenaSakId = row[SakTable.arenaSakId],
                 oppgavetype = oppgave?.type,
                 harOppgaveForMeg = harOppgaveFor(oppgave?.type, principal),
@@ -421,8 +426,12 @@ internal fun hentSakerForSaksbehandling(enheter: Set<String>, principal: AzureAd
                 kanTildeleMeg = saksbehandlerIdent == null &&
                         tildelingHindring(status, kilde, sakensInnsendinger, saksbehandlerIdent, principal) == null,
                 // Unntaket er en beslutter som selv har sendt siste foreløpige vedtak, og dermed er inhabil.
-                kanTildeleMegSomBeslutter = (beslutterIdent == null || beslutterIdent == sisteVedtak?.innstiltAvIdent) &&
-                        beslutterTildelingHindring(status, beslutterIdent, sisteVedtak?.innstiltAvIdent, principal) == null,
+                kanTildeleMegSomBeslutter = if (refusjonTilBeslutning != null) {
+                    kanTildeleMegSomRefusjonsbeslutterIListen(refusjonTilBeslutning, principal)
+                } else {
+                    (beslutterIdent == null || beslutterIdent == sisteVedtak?.innstiltAvIdent) &&
+                        beslutterTildelingHindring(status, beslutterIdent, sisteVedtak?.innstiltAvIdent, principal) == null
+                },
                 tiltaksperiodeFra = sisteVedtak?.tiltaksperiodeFra,
                 tiltaksperiodeTil = sisteVedtak?.tiltaksperiodeTil,
                 skjermet = row.skjermetVedOpprettelse(),
@@ -450,6 +459,21 @@ internal fun hentSakerForSaksbehandling(enheter: Set<String>, principal: AzureAd
         .map { (_, rad) -> rad }
 }
 
+/**
+ * Samme regel som [no.nav.ekspertbistand.refusjon.refusjonBeslutterTildelingHindring], med data fra listen.
+ * Som for søknaden viser listen ikke knappen på krav tildelt en annen, med mindre beslutteren er inhabil.
+ */
+private fun kanTildeleMegSomRefusjonsbeslutterIListen(
+    krav: RefusjonTilBeslutning,
+    principal: AzureAdPrincipal,
+): Boolean {
+    val innstiltAv = krav.innstiltAvIdent ?: return false
+    return principal.harRolle(Role.BESLUTTER) &&
+        innstiltAv != principal.navIdent &&
+        krav.beslutterIdent != principal.navIdent &&
+        (krav.beslutterIdent == null || krav.beslutterIdent == innstiltAv)
+}
+
 fun hentSakForSaksbehandling(sakId: UUID, principal: AzureAdPrincipal): SakDetaljer? =
     SakTable
         .join(SoknadTable, JoinType.INNER, SakTable.soknadId, SoknadTable.id)
@@ -475,13 +499,14 @@ fun hentSakForSaksbehandling(sakId: UUID, principal: AzureAdPrincipal): SakDetal
                 beslutterIdent = beslutterIdent,
                 beslutterNavn = row[SakTable.beslutterNavn],
                 arenaSakId = row[SakTable.arenaSakId],
-                // Første oppgave: refusjon foran sluttrapport foran søknadsoppgaven. Alle har rollen saksbehandler.
+                // Saksbehandleroppgaven for innsendingene, ellers beslutteroppgaven eller søknadsoppgaven.
                 oppgavetype = oppgaver(status, kilde, harRetur = sisteRetur != null, innsendinger).firstOrNull()?.type,
                 innsendinger = SakDetaljer.Innsendinger(
-                    refusjonskrav = innsendinger.refusjonskrav?.toString(),
+                    refusjonskrav = innsendinger.refusjonskrav?.takeUnless { it.kontrollert }?.mottatt?.toString(),
                     sluttrapport = innsendinger.sluttrapport?.toString(),
                 ),
                 harSluttrapport = harSluttrapport(sakId),
+                harRefusjonskrav = harRefusjonskrav(sakId),
                 adressebeskyttelse = row.adressebeskyttelseVedOpprettelse(),
                 skjermet = row.skjermetVedOpprettelse(),
                 kanTildeleMeg = tildelingHindring(status, kilde, innsendinger, saksbehandlerIdent, principal) == null,
@@ -595,6 +620,7 @@ data class SakDetaljer(
     val innsendinger: Innsendinger,
     /** Saken har minst én sluttrapport, uansett status. Styrer om sluttrapportfanen vises. */
     val harSluttrapport: Boolean,
+    val harRefusjonskrav: Boolean,
     val adressebeskyttelse: Adressebeskyttelse?,
     val skjermet: Boolean,
     val kanTildeleMeg: Boolean,

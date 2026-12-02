@@ -23,15 +23,17 @@ import { Nokkeldata, type NokkeldataRad } from "../components/Nokkeldata";
 import { SoknadSendtInnKort } from "../components/SoknadSendtInnKort";
 import { SluttrapportSendtInnKort } from "../components/SluttrapportSendtInnKort";
 import { RefusjonskravSendtInnKort } from "../components/RefusjonskravSendtInnKort";
+import { RefusjonskravGodkjentKort } from "../components/RefusjonskravGodkjentKort";
 import { PdfForhandsvisning } from "../components/pdf";
 import { A4_FORHOLD } from "../components/pdf/types";
-import { formatSubmittedDateOrNull } from "../components/summaryFormatters";
+import { formatCurrency, formatSubmittedDateOrNull } from "../components/summaryFormatters";
 import { draftDtoToInputs, type DraftDto } from "../features/soknad/payload";
 import type { Vedtaksbrev, VedtaksbrevUtfall } from "../features/vedtak/vedtak";
 import { useVedtak } from "../hooks/useVedtak";
 import { useVedtaksbrev } from "../hooks/useVedtaksbrev";
 import { useSluttrapportStatus } from "../hooks/useSluttrapportStatus";
 import { useRefusjonStatus } from "../hooks/useRefusjonStatus";
+import { useRefusjonsvedtak } from "../hooks/useRefusjonsvedtak";
 import { EKSPERTBISTAND_API_PATH, SOKNADER_PATH } from "../utils/constants";
 
 const MINIATYR_BREDDE = 240;
@@ -100,6 +102,12 @@ export default function VedtakPage() {
     isLoading: refusjonLoading,
     error: refusjonError,
   } = useRefusjonStatus(innvilgetSoknadId);
+  const refusjonGodkjent = refusjon?.status === "GODKJENT";
+  const {
+    vedtak: refusjonsvedtak,
+    error: refusjonsvedtakError,
+    isLoading: refusjonsvedtakLoading,
+  } = useRefusjonsvedtak(refusjonGodkjent ? innvilgetSoknadId : undefined);
   const [vedtakApent, setVedtakApent] = useState(false);
   const brev = useVedtaksbrev(id, vedtakApent);
 
@@ -146,7 +154,7 @@ export default function VedtakPage() {
     <Box aria-live="polite">
       <Loader title="Laster status for refusjonskravet" />
     </Box>
-  ) : !refusjonMottatt ? (
+  ) : !refusjonMottatt || refusjon?.status === "NY_INNSENDING_KREVES" ? (
     <HStack gap="space-24" align="center">
       <Button as={RouterLink} to={`/v2/skjema/${id}/refusjon`} variant="secondary">
         Søk refusjon
@@ -206,11 +214,24 @@ export default function VedtakPage() {
         <VStack gap="space-24">
           <Box background={UTFALL[vedtak.utfall].bakgrunn} padding="space-24">
             <Heading level="2" size="large" align="center">
-              {UTFALL[vedtak.utfall].status}
+              {refusjonGodkjent ? "Refusjonskrav godkjent" : UTFALL[vedtak.utfall].status}
             </Heading>
           </Box>
 
-          {vedtak.utfall !== "AVSLATT" && vedtak.innvilgetBelop && (
+          {refusjonGodkjent && refusjonsvedtak && (
+            <Heading level="3" size="medium">
+              {formatCurrency(refusjonsvedtak.godkjentBelopKroner)} godkjent i refusjon
+            </Heading>
+          )}
+          {refusjonGodkjent && refusjonsvedtakLoading && (
+            <Loader title="Laster refusjonsvedtaket" />
+          )}
+          {refusjonGodkjent && refusjonsvedtakError && (
+            <Alert variant="error" role="alert">
+              Kunne ikke hente refusjonsvedtaket. Prøv å laste siden på nytt.
+            </Alert>
+          )}
+          {!refusjonGodkjent && vedtak.utfall !== "AVSLATT" && vedtak.innvilgetBelop && (
             <Heading level="3" size="medium">
               {kroner(vedtak.innvilgetBelop)} satt av til ekspertbistand
             </Heading>
@@ -241,6 +262,9 @@ export default function VedtakPage() {
           )}
 
           <VStack gap="space-16">
+            {refusjonGodkjent && refusjonsvedtak && !refusjonsvedtakError && (
+              <RefusjonskravGodkjentKort soknadId={id} vedtak={refusjonsvedtak} />
+            )}
             {refusjon && !refusjonError && (
               <RefusjonskravSendtInnKort soknadId={id} refusjon={refusjon} />
             )}

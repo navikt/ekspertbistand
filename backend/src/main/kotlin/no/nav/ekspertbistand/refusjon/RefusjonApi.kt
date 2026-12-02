@@ -73,7 +73,7 @@ class RefusjonApi(
             return
         }
 
-        if (refusjonDb.finnRefusjonskravStatus(soknadId) != null) {
+        if (!kanSendeInnRefusjonskrav(refusjonDb.finnRefusjonskravStatus(soknadId)?.status)) {
             call.respond(HttpStatusCode.Conflict, REFUSJONSKRAV_FINNES_MELDING)
             return
         }
@@ -270,6 +270,14 @@ class RefusjonApi(
         refusjonStatusHentetCounter.increment()
         call.respond(
             RefusjonStatusDto(
+                status = status.status.tilArbeidsgiverstatus(),
+                // Kontroll og beslutning er interne. Arbeidsgiver ser bare datoen for krav om ny innsending.
+                vurdertTidspunkt = status.vurdertTidspunkt.takeIf {
+                    status.status == RefusjonskravStatuskode.NY_INNSENDING_KREVES
+                },
+                begrunnelse = status.begrunnelse.takeIf {
+                    status.status == RefusjonskravStatuskode.NY_INNSENDING_KREVES
+                },
                 belopKroner = status.belopKroner,
                 opprettet = status.opprettet,
                 kontonummer = status.kontonummer,
@@ -316,12 +324,27 @@ class RefusjonApi(
     }
 }
 
+/**
+ * Statusen arbeidsgiver ser. Beslutning er intern hos Nav, så et krav til beslutning vises som mottatt.
+ * Se `specifications/godkjenn_refusjonskrav.md`.
+ */
+fun RefusjonskravStatuskode.tilArbeidsgiverstatus(): RefusjonskravStatuskode = when (this) {
+    RefusjonskravStatuskode.MOTTATT,
+    RefusjonskravStatuskode.KONTROLLERT,
+    RefusjonskravStatuskode.TIL_BESLUTNING -> RefusjonskravStatuskode.MOTTATT
+    RefusjonskravStatuskode.NY_INNSENDING_KREVES -> RefusjonskravStatuskode.NY_INNSENDING_KREVES
+    RefusjonskravStatuskode.GODKJENT -> RefusjonskravStatuskode.GODKJENT
+}
+
 @Serializable
 data class RefusjonStatusDto(
     val belopKroner: Long,
     val opprettet: String,
     val kontonummer: String?,
     val vedlegg: List<RefusjonVedleggDto>,
+    val status: RefusjonskravStatuskode,
+    val vurdertTidspunkt: String?,
+    val begrunnelse: String?,
 )
 
 @Serializable

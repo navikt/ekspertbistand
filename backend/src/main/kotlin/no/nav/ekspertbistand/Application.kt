@@ -61,11 +61,14 @@ import no.nav.ekspertbistand.pdl.PdlGraderingOppslag
 import no.nav.ekspertbistand.skjerming.SkjermedePersonerPipKlient
 import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
+import no.nav.ekspertbistand.refusjon.configureRefusjonBeslutterApiV1
+import no.nav.ekspertbistand.refusjon.configureRefusjonsvedtakArbeidsgiverApiV1
 import no.nav.ekspertbistand.saksbehandling.configureBeslutterApiV1
 import no.nav.ekspertbistand.saksbehandling.configureForelopigVedtakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksfilterApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSakDokumentApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSluttrapportVurderingApiV1
+import no.nav.ekspertbistand.saksbehandling.configureRefusjonskravVurderingApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlerApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksnotatApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlingSakApiV1
@@ -167,6 +170,7 @@ fun main() {
                 configureVedleggApiV1()
                 configureVedtaksbrevApiV1()
                 configureRefusjonApiV1()
+                configureRefusjonsvedtakArbeidsgiverApiV1()
             },
         )
         configureOrganisasjonerApiV1()
@@ -182,6 +186,8 @@ fun main() {
                 configureVilkarsvurderingApiV1()
                 configureForelopigVedtakApiV1()
                 configureSluttrapportVurderingApiV1()
+                configureRefusjonskravVurderingApiV1()
+                configureRefusjonBeslutterApiV1()
                 configureSaksnotatApiV1()
                 configureBeslutterApiV1()
                 configureSaksfilterApiV1()

@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Brev på foreløpig vurdering og vedtak om refusjon",
+  "type": "object",
+  "properties": {
+    "fattet": { "type": "boolean" },
+    "dato": { "type": "string" },
+    "deltaker": {
+      "type": "object",
+      "properties": { "navn": { "type": "string" } },
+      "required": ["navn"]
+    },
+    "arbeidsgiver": {
+      "type": "object",
+      "properties": { "navn": { "type": "string" }, "orgnr": { "type": "string" } },
+      "required": ["navn", "orgnr"]
+    },
+    "kravBelop": { "type": "string" },
+    "godkjentBelop": { "type": "string" },
+    "redusert": { "type": "boolean" },
+    "begrunnelseArbeidsgiver": { "type": ["string", "null"] },
+    "navEnhet": { "type": ["string", "null"] },
+    "saksbehandler": { "type": ["string", "null"] }
+  },
+  "required": ["fattet", "dato", "deltaker", "arbeidsgiver", "kravBelop", "godkjentBelop", "navEnhet", "saksbehandler"]
+}

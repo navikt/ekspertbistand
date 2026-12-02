@@ -23,7 +23,9 @@ flowchart TD
     s_ArenaTiltakssakEndretProcessor[/"ArenaTiltakssakEndretProcessor"/]:::source
     s_BeslutterApi[/"BeslutterApi"/]:::source
     s_ForelopigVedtakApi[/"ForelopigVedtakApi"/]:::source
+    s_RefusjonBeslutterApi[/"RefusjonBeslutterApi"/]:::source
     s_RefusjonDb[/"RefusjonDb"/]:::source
+    s_RefusjonskravVurderingApi[/"RefusjonskravVurderingApi"/]:::source
     s_SakApi[/"SakApi"/]:::source
     s_SaksnotatApi[/"SaksnotatApi"/]:::source
     s_SluttrapportVurderingApi[/"SluttrapportVurderingApi"/]:::source
@@ -42,7 +44,13 @@ flowchart TD
     e_InnsendtSoknadJournalfoert(["InnsendtSoknadJournalfoert"]):::event
     e_OebsBestillingStatusMottatt(["OebsBestillingStatusMottatt"]):::event
     e_OebsFakturaStatusMottatt(["OebsFakturaStatusMottatt"]):::event
+    e_RefusjonskravGodkjent(["RefusjonskravGodkjent"]):::event
+    e_RefusjonskravKontrollert(["RefusjonskravKontrollert"]):::event
     e_RefusjonskravMottatt(["RefusjonskravMottatt"]):::event
+    e_RefusjonskravNyInnsendingKrevd(["RefusjonskravNyInnsendingKrevd"]):::event
+    e_RefusjonskravReturnert(["RefusjonskravReturnert"]):::event
+    e_RefusjonskravSendtTilBeslutter(["RefusjonskravSendtTilBeslutter"]):::event
+    e_RefusjonskravTildeltBeslutter(["RefusjonskravTildeltBeslutter"]):::event
     e_SakFrigjort(["SakFrigjort"]):::event
     e_SakOppdatert(["SakOppdatert"]):::event
     e_SakOpprettet(["SakOpprettet"]):::event
@@ -68,6 +76,8 @@ flowchart TD
     e_TiltaksgjennomforingOpprettet(["TiltaksgjennomforingOpprettet"]):::event
     e_VedtakFattet(["VedtakFattet"]):::event
     e_VedtaksbrevArbeidsgiverJournalfoert(["VedtaksbrevArbeidsgiverJournalfoert"]):::event
+    e_VedtaksbrevDeltakerDistribuert(["VedtaksbrevDeltakerDistribuert"]):::event
+    e_VedtaksbrevDeltakerJournalfoert(["VedtaksbrevDeltakerJournalfoert"]):::event
     e_VedtaksbrevVist(["VedtaksbrevVist"]):::event
     e_VilkarsvurderingOppdatert(["VilkarsvurderingOppdatert"]):::event
     h_ArbeidsgiverVarsletSoknadAvlystNoop["ArbeidsgiverVarsletSoknadAvlystNoop"]:::handler
@@ -76,16 +86,22 @@ flowchart TD
     h_ArbeidsgiverVarsletVedtakFattetNoop["ArbeidsgiverVarsletVedtakFattetNoop"]:::handler
     h_BestillTilsagnIOebs["BestillTilsagnIOebs"]:::handler
     h_DistribuerSoknadKopiDeltaker["DistribuerSoknadKopiDeltaker"]:::handler
+    h_DistribuerVedtaksbrevDeltaker["DistribuerVedtaksbrevDeltaker"]:::handler
     h_EndreSaksnotat["EndreSaksnotat"]:::handler
     h_FattVedtak["FattVedtak"]:::handler
     h_FrigjoerSak["FrigjoerSak"]:::handler
+    h_GodkjennRefusjonskrav["GodkjennRefusjonskrav"]:::handler
     h_JournalfoerInnsendtSoknad["JournalfoerInnsendtSoknad"]:::handler
     h_JournalfoerNotatArenaSakOpprettet["JournalfoerNotatArenaSakOpprettet"]:::handler
     h_JournalfoerSoknadKopiDeltaker["JournalfoerSoknadKopiDeltaker"]:::handler
     h_JournalfoerTilskuddsbrev["JournalfoerTilskuddsbrev"]:::handler
     h_JournalfoerTilskuddsbrevKildeAltinn["JournalfoerTilskuddsbrevKildeAltinn"]:::handler
     h_JournalfoerVedtaksbrevArbeidsgiver["JournalfoerVedtaksbrevArbeidsgiver"]:::handler
+    h_JournalfoerVedtaksbrevDeltaker["JournalfoerVedtaksbrevDeltaker"]:::handler
+    h_LagreForelopigRefusjonsvurdering["LagreForelopigRefusjonsvurdering"]:::handler
     h_LagreForelopigVedtak["LagreForelopigVedtak"]:::handler
+    h_LagreRefusjonskravKontrollert["LagreRefusjonskravKontrollert"]:::handler
+    h_LagreRefusjonskravNyInnsendingKrevd["LagreRefusjonskravNyInnsendingKrevd"]:::handler
     h_LagreSluttrapportBekreftet["LagreSluttrapportBekreftet"]:::handler
     h_LagreSluttrapportNyInnsendingKrevd["LagreSluttrapportNyInnsendingKrevd"]:::handler
     h_LagreTilsagnsData["LagreTilsagnsData"]:::handler
@@ -98,6 +114,7 @@ flowchart TD
     h_OpprettSaksnotat["OpprettSaksnotat"]:::handler
     h_OpprettTiltaksgjennomfoeringForInnsendtSoknad["OpprettTiltaksgjennomfoeringForInnsendtSoknad"]:::handler
     h_ReturnerForelopigVedtak["ReturnerForelopigVedtak"]:::handler
+    h_ReturnerRefusjonsvurdering["ReturnerRefusjonsvurdering"]:::handler
     h_SettAvlystSoknadStatus["SettAvlystSoknadStatus"]:::handler
     h_SettGodkjentSoknadStatus["SettGodkjentSoknadStatus"]:::handler
     h_SettSoknadStatusVedtakFattet["SettSoknadStatusVedtakFattet"]:::handler
@@ -108,6 +125,7 @@ flowchart TD
     h_SlettSaksnotat["SlettSaksnotat"]:::handler
     h_SoknadKopiDeltakerDistribuertNoop["SoknadKopiDeltakerDistribuertNoop"]:::handler
     h_TildelBeslutter["TildelBeslutter"]:::handler
+    h_TildelRefusjonBeslutter["TildelRefusjonBeslutter"]:::handler
     h_TildelSaksbehandler["TildelSaksbehandler"]:::handler
     h_TilskuddsbrevVistNoop["TilskuddsbrevVistNoop"]:::handler
     h_VarsleArbeidsgiverSakOpprettet["VarsleArbeidsgiverSakOpprettet"]:::handler
@@ -116,6 +134,7 @@ flowchart TD
     h_VarsleArbeidsgiverSoknadGodkjentKildeAltinn["VarsleArbeidsgiverSoknadGodkjentKildeAltinn"]:::handler
     h_VarsleArbeidsgiverSoknadMottattBehandlesIArena["VarsleArbeidsgiverSoknadMottattBehandlesIArena"]:::handler
     h_VarsleArbeidsgiverVedtakFattet["VarsleArbeidsgiverVedtakFattet"]:::handler
+    h_VedtaksbrevDeltakerDistribuertNoop["VedtaksbrevDeltakerDistribuertNoop"]:::handler
     h_VedtaksbrevVistNoop["VedtaksbrevVistNoop"]:::handler
     p_SakProjection[["SakProjection"]]:::projection
     p_SaksbehandlingsstatistikkProjection[["SaksbehandlingsstatistikkProjection"]]:::projection
@@ -129,6 +148,7 @@ flowchart TD
     s_BeslutterApi --> e_ForelopigVedtakReturnert
     s_BeslutterApi --> e_VedtakFattet
     h_DistribuerSoknadKopiDeltaker --> e_SoknadKopiDeltakerDistribuert
+    h_DistribuerVedtaksbrevDeltaker --> e_VedtaksbrevDeltakerDistribuert
     h_EndreSaksnotat --> e_SakOppdatert
     h_FattVedtak --> e_SakOppdatert
     s_ForelopigVedtakApi --> e_ForelopigVedtakSendtTilBeslutter
@@ -139,14 +159,24 @@ flowchart TD
     h_JournalfoerTilskuddsbrevKildeAltinn --> e_TilskuddsbrevJournalfoertKildeAltinn
     h_JournalfoerVedtaksbrevArbeidsgiver --> e_SakOppdatert
     h_JournalfoerVedtaksbrevArbeidsgiver --> e_VedtaksbrevArbeidsgiverJournalfoert
+    h_JournalfoerVedtaksbrevDeltaker --> e_SakOppdatert
+    h_JournalfoerVedtaksbrevDeltaker --> e_VedtaksbrevDeltakerJournalfoert
     h_LagreForelopigVedtak --> e_SakOppdatert
+    h_LagreRefusjonskravKontrollert --> e_SakOppdatert
+    h_LagreRefusjonskravNyInnsendingKrevd --> e_SakOppdatert
     h_LagreSluttrapportNyInnsendingKrevd --> e_SakOppdatert
     h_LagreTilsagnsData --> e_TilsagnsdataLagret
     h_OpprettSak --> e_SakOppdatert
     h_OpprettSak --> e_SakOpprettet
     h_OpprettSaksnotat --> e_SakOppdatert
     h_OpprettTiltaksgjennomfoeringForInnsendtSoknad --> e_TiltaksgjennomforingOpprettet
+    s_RefusjonBeslutterApi --> e_RefusjonskravGodkjent
+    s_RefusjonBeslutterApi --> e_RefusjonskravReturnert
+    s_RefusjonBeslutterApi --> e_RefusjonskravSendtTilBeslutter
+    s_RefusjonBeslutterApi --> e_RefusjonskravTildeltBeslutter
     s_RefusjonDb --> e_RefusjonskravMottatt
+    s_RefusjonskravVurderingApi --> e_RefusjonskravKontrollert
+    s_RefusjonskravVurderingApi --> e_RefusjonskravNyInnsendingKrevd
     h_ReturnerForelopigVedtak --> e_SakOppdatert
     s_SakApi --> e_SakFrigjort
     s_SakApi --> e_SakTildeltBeslutter
@@ -181,16 +211,22 @@ flowchart TD
     e_ArbeidsgiverVarsletVedtakFattet --> h_ArbeidsgiverVarsletVedtakFattetNoop
     e_VedtakFattet --> h_BestillTilsagnIOebs
     e_SoknadKopiDeltakerJournalfoert --> h_DistribuerSoknadKopiDeltaker
+    e_VedtaksbrevDeltakerJournalfoert --> h_DistribuerVedtaksbrevDeltaker
     e_SaksnotatEndret --> h_EndreSaksnotat
     e_VedtakFattet --> h_FattVedtak
     e_SakFrigjort --> h_FrigjoerSak
+    e_RefusjonskravGodkjent --> h_GodkjennRefusjonskrav
     e_SoknadInnsendt --> h_JournalfoerInnsendtSoknad
     e_TiltaksgjennomforingOpprettet --> h_JournalfoerNotatArenaSakOpprettet
     e_SoknadInnsendt --> h_JournalfoerSoknadKopiDeltaker
     e_TilskuddsbrevMottatt --> h_JournalfoerTilskuddsbrev
     e_TilskuddsbrevMottattKildeAltinn --> h_JournalfoerTilskuddsbrevKildeAltinn
     e_VedtakFattet --> h_JournalfoerVedtaksbrevArbeidsgiver
+    e_VedtakFattet --> h_JournalfoerVedtaksbrevDeltaker
+    e_RefusjonskravSendtTilBeslutter --> h_LagreForelopigRefusjonsvurdering
     e_ForelopigVedtakSendtTilBeslutter --> h_LagreForelopigVedtak
+    e_RefusjonskravKontrollert --> h_LagreRefusjonskravKontrollert
+    e_RefusjonskravNyInnsendingKrevd --> h_LagreRefusjonskravNyInnsendingKrevd
     e_SluttrapportBekreftet --> h_LagreSluttrapportBekreftet
     e_SluttrapportNyInnsendingKrevd --> h_LagreSluttrapportNyInnsendingKrevd
     e_TilskuddsbrevJournalfoert --> h_LagreTilsagnsData
@@ -203,6 +239,7 @@ flowchart TD
     e_SaksnotatOpprettet --> h_OpprettSaksnotat
     e_InnsendtSoknadJournalfoert --> h_OpprettTiltaksgjennomfoeringForInnsendtSoknad
     e_ForelopigVedtakReturnert --> h_ReturnerForelopigVedtak
+    e_RefusjonskravReturnert --> h_ReturnerRefusjonsvurdering
     e_SoknadAvlystIArena --> h_SettAvlystSoknadStatus
     e_TilskuddsbrevJournalfoert --> h_SettGodkjentSoknadStatus
     e_VedtakFattet --> h_SettSoknadStatusVedtakFattet
@@ -213,6 +250,7 @@ flowchart TD
     e_SaksnotatSlettet --> h_SlettSaksnotat
     e_SoknadKopiDeltakerDistribuert --> h_SoknadKopiDeltakerDistribuertNoop
     e_SakTildeltBeslutter --> h_TildelBeslutter
+    e_RefusjonskravTildeltBeslutter --> h_TildelRefusjonBeslutter
     e_SakTildeltSaksbehandler --> h_TildelSaksbehandler
     e_TilskuddsbrevVist --> h_TilskuddsbrevVistNoop
     e_SakOpprettet --> h_VarsleArbeidsgiverSakOpprettet
@@ -221,6 +259,7 @@ flowchart TD
     e_TilskuddsbrevJournalfoertKildeAltinn --> h_VarsleArbeidsgiverSoknadGodkjentKildeAltinn
     e_TiltaksgjennomforingOpprettet --> h_VarsleArbeidsgiverSoknadMottattBehandlesIArena
     e_VedtaksbrevArbeidsgiverJournalfoert --> h_VarsleArbeidsgiverVedtakFattet
+    e_VedtaksbrevDeltakerDistribuert --> h_VedtaksbrevDeltakerDistribuertNoop
     e_VedtaksbrevVist --> h_VedtaksbrevVistNoop
     e_InnsendtSoknadJournalfoert -.-> p_SakProjection
     e_SakFrigjort -.-> p_SakProjection

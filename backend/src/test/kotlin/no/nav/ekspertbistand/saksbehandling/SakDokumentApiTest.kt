@@ -26,8 +26,18 @@ import no.nav.ekspertbistand.infrastruktur.*
 import no.nav.ekspertbistand.mocks.StubPdfKonverterer
 import no.nav.ekspertbistand.mocks.mockEntraProxyFull
 import no.nav.ekspertbistand.refusjon.RefusjonDb
-import no.nav.ekspertbistand.refusjon.RefusjonStatusDto
+import no.nav.ekspertbistand.refusjon.RefusjonskravStatuskode
+import no.nav.ekspertbistand.refusjon.RefusjonskravTable
 import no.nav.ekspertbistand.refusjon.RefusjonsfilInput
+import no.nav.ekspertbistand.refusjon.Refusjonsutfall
+import no.nav.ekspertbistand.refusjon.configureRefusjonBeslutterApiV1
+import no.nav.ekspertbistand.refusjon.hentSisteForelopigRefusjonsvurdering
+import no.nav.ekspertbistand.event.QueuedEvent.Companion.tilQueuedEvent
+import no.nav.ekspertbistand.event.Event
+import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.event.EventHandledResult
+import no.nav.ekspertbistand.event.handlers.LagreForelopigRefusjonsvurdering
+import no.nav.ekspertbistand.event.handlers.GodkjennRefusjonskrav
 import no.nav.ekspertbistand.sak.LagretSak
 import no.nav.ekspertbistand.sak.lagreFattetVedtak
 import no.nav.ekspertbistand.sak.lagreSoknadOgSak
@@ -47,6 +57,7 @@ import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.random.Random
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -510,6 +521,211 @@ class SakDokumentApiTest {
             assertTrue(brevHtml.isEmpty())
         }
 
+    @Test
+    fun `brev på refusjonsvurdering lages for kontrollert krav og gir 404 for mottatt krav`() =
+        testApplicationWithDatabase { db ->
+            val sak = godkjentSak(db)
+            val kravId = RefusjonDb(db.config.jdbcDatabase).lagreRefusjonskrav(
+                soknadId = sak.soknadId,
+                virksomhetsnummer = "987654321",
+                innsendtAv = fnr,
+                belopOre = 18_400_00,
+                filer = listOf(RefusjonsfilInput("kvittering.pdf", refusjonPdf)),
+            )
+            val oppsett = oppsett(db)
+            suspend fun hent() = oppsett.client.get(
+                "/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/forelopig-vurdering/brev?visning=forhandsvisning",
+            ) { bearerAuth(gyldigToken) }
+
+            assertEquals(HttpStatusCode.NotFound, hent().status)
+            assertTrue(brevHtml.isEmpty())
+
+            transaction(db.config.jdbcDatabase) {
+                RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
+                    it[status] = RefusjonskravStatuskode.KONTROLLERT.name
+                }
+            }
+            assertPdfResponse(hent(), "inline", "forelopig-vurdering-refusjon.pdf", stubPdf)
+            val html = brevHtml.single()
+            assertTrue("Foreløpig vurdering - refusjon" in html)
+            assertTrue("18\u00A0400" in html)
+        }
+
+    private fun kontrollertRefusjon(db: TestDatabase, enhet: String): Pair<LagretSak, UUID> {
+        val sak = godkjentSak(db, enhet)
+        val kravId = RefusjonDb(db.config.jdbcDatabase).lagreRefusjonskrav(
+            sak.soknadId, "987654321", fnr, 18_400_00,
+            listOf(RefusjonsfilInput("faktura.pdf", refusjonPdf)),
+        )
+        transaction(db.config.jdbcDatabase) {
+            RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
+                it[status] = RefusjonskravStatuskode.KONTROLLERT.name
+            }
+            SakTable.update({ SakTable.sakId eq sak.sakId }) {
+                it[status] = Saksstatus.INNVILGET.name
+                it[saksbehandlerIdent] = navIdent
+                it[saksbehandlerNavn] = "Saksbehandler"
+            }
+            SluttrapportTable.insert {
+                it[sakId] = sak.sakId
+                it[status] = SluttrapportStatus.BEKREFTET.name
+            }
+        }
+        return sak to kravId
+    }
+
+    @Test
+    fun `redusert forhåndsvisning lager brev uten event og lagret brev bruker samme vurdering`() =
+        testApplicationWithDatabase { db ->
+            val (sak, kravId) = kontrollertRefusjon(db, egenEnhet)
+            val antallEventer = transaction(db.config.jdbcDatabase) { QueuedEvents.selectAll().count() }
+            val oppsett = oppsett(db)
+            val url = "/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/forelopig-vurdering"
+            val body = """{"utfall":"GODKJENN_REDUSERT","godkjentBelopKroner":15000,"begrunnelseArbeidsgiver":"Dokumenterte utgifter."}"""
+            val forhandsvisning = oppsett.client.post("$url/forhandsvisning") {
+                bearerAuth(gyldigToken)
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            assertPdfResponse(forhandsvisning, "inline", "forelopig-vurdering-refusjon.pdf", stubPdf)
+            assertTrue("Dokumenterte utgifter." in brevHtml.single())
+            assertTrue("15\u00a0000" in brevHtml.single())
+            transaction(db.config.jdbcDatabase) {
+                assertEquals(antallEventer, QueuedEvents.selectAll().count())
+                assertNull(hentSisteForelopigRefusjonsvurdering(kravId))
+            }
+            assertEquals(HttpStatusCode.Accepted, oppsett.client.post(url) {
+                bearerAuth(gyldigToken)
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }.status)
+            val event = transaction(db.config.jdbcDatabase) {
+                QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }
+                    .filterIsInstance<EventData.RefusjonskravSendtTilBeslutter>().single()
+            }
+            LagreForelopigRefusjonsvurdering(db.config.jdbcDatabase).handle(Event(600L, event))
+            val lagret = oppsett.client.get("$url/brev") { bearerAuth(gyldigToken) }
+            assertPdfResponse(lagret, "attachment", "forelopig-vurdering-refusjon.pdf", stubPdf)
+            assertTrue("<h1>Foreløpig vurdering - refusjon</h1>" in brevHtml.last())
+            assertTrue("Dokumenterte utgifter." in brevHtml.last())
+            assertTrue("15\u00a0000" in brevHtml.last())
+            val metadata = oppsett.client.get("/api/saksbehandling/v1/saker/${sak.sakId}/refusjon") {
+                bearerAuth(gyldigToken)
+            }.body<SaksbehandlingRefusjonDto>()
+            assertEquals(15000, metadata.forelopigVurdering?.godkjentBelopKroner)
+            assertEquals("Dokumenterte utgifter.", metadata.forelopigVurdering?.begrunnelseArbeidsgiver)
+
+            transaction(db.config.jdbcDatabase) {
+                RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
+                    it[beslutterIdent] = "B123456"
+                    it[beslutterNavn] = "Beslutter"
+                }
+            }
+            assertIs<EventHandledResult.Success>(
+                GodkjennRefusjonskrav(db.config.jdbcDatabase).handle(Event(
+                    601L,
+                    EventData.RefusjonskravGodkjent(
+                        refusjonskravId = kravId.toString(),
+                        sakId = sak.sakId.toString(),
+                        soknadId = sak.soknadId.toString(),
+                        forelopigVurderingVersjon = 1,
+                        utfall = event.utfall,
+                        godkjentBelop = event.godkjentBelop,
+                        fattetAvIdent = "B123456",
+                        fattetAvNavn = "Beslutter",
+                        tidspunkt = event.tidspunkt,
+                    ),
+                )),
+            )
+            val godkjentMetadata = oppsett.client.get("/api/saksbehandling/v1/saker/${sak.sakId}/refusjon") {
+                bearerAuth(gyldigToken)
+            }.body<SaksbehandlingRefusjonDto>()
+            val vedtak = assertNotNull(godkjentMetadata.vedtak)
+            assertEquals(Refusjonsutfall.GODKJENN_REDUSERT, vedtak.utfall)
+            assertEquals(15000, vedtak.godkjentBelopKroner)
+            val godkjentBrev = oppsett.client.get("$url/brev") { bearerAuth(gyldigToken) }
+            assertPdfResponse(godkjentBrev, "attachment", "vedtak-refusjon.pdf", stubPdf)
+            assertTrue("<h1>Vedtak - refusjon</h1>" in brevHtml.last())
+            assertTrue("Utkast. Teksten i brevet er ikke ferdig." in brevHtml.last())
+            assertTrue("Dokumenterte utgifter." in brevHtml.last())
+            assertTrue("15\u00a0000" in brevHtml.last())
+        }
+
+    @Test
+    fun `forhåndsvisning og innsending avviser desimaltall, ugyldige beløp og blank begrunnelse`() =
+        testApplicationWithDatabase { db ->
+            val (sak, kravId) = kontrollertRefusjon(db, egenEnhet)
+            val antallEventer = transaction(db.config.jdbcDatabase) { QueuedEvents.selectAll().count() }
+            val oppsett = oppsett(db)
+            val url = "/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/forelopig-vurdering"
+            val ugyldige = listOf(
+                """{"utfall":"GODKJENN_REDUSERT","godkjentBelopKroner":1.5,"begrunnelseArbeidsgiver":"x"}""",
+                """{"utfall":"GODKJENN_REDUSERT","godkjentBelopKroner":18400,"begrunnelseArbeidsgiver":"x"}""",
+                """{"utfall":"GODKJENN_REDUSERT","godkjentBelopKroner":0,"begrunnelseArbeidsgiver":"x"}""",
+                """{"utfall":"GODKJENN_REDUSERT","godkjentBelopKroner":15000,"begrunnelseArbeidsgiver":" "}""",
+            )
+            for (suffix in listOf("", "/forhandsvisning")) {
+                for (body in ugyldige) {
+                    assertEquals(HttpStatusCode.BadRequest, oppsett.client.post("$url$suffix") {
+                        bearerAuth(gyldigToken)
+                        contentType(ContentType.Application.Json)
+                        setBody(body)
+                    }.status)
+                }
+            }
+            assertTrue(brevHtml.isEmpty())
+            transaction(db.config.jdbcDatabase) { assertEquals(antallEventer, QueuedEvents.selectAll().count()) }
+        }
+
+    @Test
+    fun `refusjonsforhåndsvisning krever autentisering, tildeling, tilgang og bekreftet sluttrapport`() =
+        testApplicationWithDatabase { db ->
+            val (sak, kravId) = kontrollertRefusjon(db, egenEnhet)
+            val (annenSak, annetKravId) = kontrollertRefusjon(db, annenEnhet)
+            val oppsett = oppsett(db)
+            val body = """{"utfall":"GODKJENN_REDUSERT","godkjentBelopKroner":15000,"begrunnelseArbeidsgiver":"x"}"""
+            fun url(sakId: UUID, id: UUID) = "/api/saksbehandling/v1/saker/$sakId/refusjon/$id/forelopig-vurdering/forhandsvisning"
+            suspend fun hent(sakId: UUID, id: UUID) = oppsett.client.post(url(sakId, id)) {
+                bearerAuth(gyldigToken); contentType(ContentType.Application.Json); setBody(body)
+            }.status
+            assertEquals(HttpStatusCode.Unauthorized, oppsett.client.post(url(sak.sakId, kravId)).status)
+            assertEquals(HttpStatusCode.Forbidden, hent(annenSak.sakId, annetKravId))
+            assertEquals(HttpStatusCode.NotFound, hent(sak.sakId, UUID.randomUUID()))
+            transaction(db.config.jdbcDatabase) {
+                SakTable.update({ SakTable.sakId eq sak.sakId }) {
+                    it[saksbehandlerIdent] = "Z999999"; it[saksbehandlerNavn] = "Annen saksbehandler"
+                }
+            }
+            assertEquals(HttpStatusCode.Forbidden, hent(sak.sakId, kravId))
+            transaction(db.config.jdbcDatabase) {
+                SakTable.update({ SakTable.sakId eq sak.sakId }) {
+                    it[saksbehandlerIdent] = navIdent; it[saksbehandlerNavn] = "Saksbehandler"
+                }
+                SluttrapportTable.update({ SluttrapportTable.sakId eq sak.sakId }) {
+                    it[status] = SluttrapportStatus.MOTTATT.name
+                }
+            }
+            assertEquals(HttpStatusCode.Conflict, hent(sak.sakId, kravId))
+            assertTrue(brevHtml.isEmpty())
+        }
+
+    @Test
+    fun `redusert forhåndsvisning gir 503 ved feil i PDF-generering`() = testApplicationWithDatabase { db ->
+        val (sak, kravId) = kontrollertRefusjon(db, egenEnhet)
+        val antallEventer = transaction(db.config.jdbcDatabase) { QueuedEvents.selectAll().count() }
+        val oppsett = oppsett(db, dokumentService = DokumentService(object : PdfKonverterer {
+            override suspend fun tilPdfA(html: String): ByteArray = error("PDF-feil")
+        }))
+        val response = oppsett.client.post(
+            "/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/forelopig-vurdering/forhandsvisning",
+        ) {
+            bearerAuth(gyldigToken); contentType(ContentType.Application.Json)
+            setBody("""{"utfall":"GODKJENN_REDUSERT","godkjentBelopKroner":15000,"begrunnelseArbeidsgiver":"x"}""")
+        }
+        assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+        transaction(db.config.jdbcDatabase) { assertEquals(antallEventer, QueuedEvents.selectAll().count()) }
+    }
+
     private suspend fun ApplicationTestBuilder.assertDokumentruterTilgjengelige(
         db: TestDatabase,
         grupper: String,
@@ -554,7 +770,9 @@ class SakDokumentApiTest {
             }
         assertEquals(HttpStatusCode.OK, refusjonMetadata.status)
         assertNoStoreAndNosniff(refusjonMetadata)
-        val refusjonStatus = refusjonMetadata.body<RefusjonStatusDto>()
+        val refusjonStatus = refusjonMetadata.body<SaksbehandlingRefusjonDto>()
+        assertEquals(refusjonskravId.toString(), refusjonStatus.refusjonskravId)
+        assertEquals(RefusjonskravStatuskode.MOTTATT, refusjonStatus.status)
         assertEquals(543L, refusjonStatus.belopKroner)
         assertEquals("kvittering.pdf", refusjonStatus.vedlegg.single().filnavn)
 
@@ -650,6 +868,7 @@ class SakDokumentApiTest {
 
             configureAuthentication()
             configureSakDokumentApiV1()
+            configureRefusjonBeslutterApiV1()
             configureServer()
         }
         return Oppsett(client)

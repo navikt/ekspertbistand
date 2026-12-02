@@ -12,6 +12,7 @@ type Props = {
   isSaving: boolean;
   error: Error | null;
   nullstillFeil: () => void;
+  inhabilTekst?: string;
 };
 
 export default function Beslutterhandlinger({
@@ -22,6 +23,7 @@ export default function Beslutterhandlinger({
   isSaving,
   error,
   nullstillFeil,
+  inhabilTekst = "Du sendte det foreløpige vedtaket og kan ikke fatte vedtaket.",
 }: Props) {
   const [visReturModal, setVisReturModal] = useState(false);
 
@@ -39,7 +41,7 @@ export default function Beslutterhandlinger({
     <VStack gap="space-16">
       {erInhabil && (
         <Alert variant="info" size="small">
-          Du sendte det foreløpige vedtaket og kan ikke fatte vedtaket.
+          {inhabilTekst}
         </Alert>
       )}
       {error && !visReturModal && (

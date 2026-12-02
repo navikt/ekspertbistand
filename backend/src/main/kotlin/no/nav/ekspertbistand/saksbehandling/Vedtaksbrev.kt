@@ -1,13 +1,18 @@
 package no.nav.ekspertbistand.saksbehandling
 
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toJavaLocalDate
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
+import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.refusjon.refusjonsfrist
 import no.nav.ekspertbistand.event.domain.SakDomain
+import no.nav.ekspertbistand.event.domain.tilForelopigUtfall
 import no.nav.ekspertbistand.infrastruktur.AzureAdPrincipal
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.time.ExperimentalTime
 
 /**
  * Hvem et vedtaksbrev er til. Hvert utfall har én mal per mottaker, se [vedtaksbrevMal].
@@ -113,6 +118,32 @@ fun vedtaksbrevData(
         saksbehandler = saksbehandler,
     )
 }
+
+private val OSLO = TimeZone.of("Europe/Oslo")
+
+/**
+ * Brevet til [mottaker], bygd bare fra eventen, slik vedtaket var da det ble fattet. Brevdato er
+ * [EventData.VedtakFattet.tidspunkt] i Oslo-tid. Brevet er usladdet.
+ */
+@OptIn(ExperimentalTime::class)
+fun EventData.VedtakFattet.vedtaksbrev(mottaker: Mottaker): VedtaksbrevData = vedtaksbrevData(
+    deltakerNavn = soknad.ansatt.navn,
+    arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+        navn = soknad.virksomhet.virksomhetsnavn,
+        orgnr = soknad.virksomhet.virksomhetsnummer,
+    ),
+    soknadssum = tolkSoknadssum(soknad.behovForBistand.estimertKostnad),
+    utfall = vedtak.utfall.tilForelopigUtfall(),
+    belop = vedtak.innvilgetBelop,
+    begrunnelseDeltaker = vedtak.begrunnelseDeltaker,
+    begrunnelseArbeidsgiver = vedtak.begrunnelseArbeidsgiver,
+    tiltaksperiodeFra = vedtak.tiltaksperiodeFra,
+    tiltaksperiodeTil = vedtak.tiltaksperiodeTil,
+    mottaker = mottaker,
+    navEnhet = sak.behandlendeEnhetNavn,
+    saksbehandler = saksbehandlerForBrev(sak.saksbehandlerIdent, sak.saksbehandlerNavn, vedtak.innstiltAvIdent),
+    dato = tidspunkt.toLocalDateTime(OSLO).date,
+)
 
 /** Søknadssummen er fritekst fra arbeidsgiver. Null når den ikke er et positivt heltall. */
 fun tolkSoknadssum(estimertKostnad: String): Int? = estimertKostnad.trim().toIntOrNull()?.takeIf { it > 0 }

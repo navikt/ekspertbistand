@@ -13,7 +13,7 @@ behandlingen — ikke innsendingen.
 | Tema | Valg | Begrunnelse |
 |------|------|-------------|
 | Kardinalitet sak ↔ søknad | **1:1** (`sak.soknad_id` UNIQUE) | Én sak per innvilget/behandlet søknad. |
-| Refusjon | **1:1**, kun på sak (`sak.refusjon_id`) | Refusjon hører til behandlingen, ikke søknaden. `refusjonskrav.soknad_id` fjernes senere (expand/contract, se Migrasjon). |
+| Refusjon | **1:N**, via `refusjonskrav.sak_id` | Hver innsending får en egen rad. Nyeste rad bestemmer gjeldende status. V44 fjerner unikhetsregelen per sak. |
 | Sluttrapport | Ny tabell, **1:1** på sak (`sak.sluttrapport_id`) | Kan ha flere vedlegg; egen tabell samler metadata. |
 | Saksvilkår | **1:N**, én rad per vilkår, PK `(sak_id, vilkar_id)` | Hvert vilkår har sin egen vurdering, sitt eget notat og sitt eget vurdert-av/tidspunkt. Nye vilkår krever ikke nye kolonner. |
 | Sakslogg | **1:N** fra sak | Hendelseslogg / audit trail. |
@@ -53,7 +53,6 @@ journalført (`InnsendtSoknadJournalfoert`), sammen med alle vilkår.
 | `arena_sak_id` | TEXT | NULL | Saksnummer i Arena når saken er speilet dit. Null hvis ikke i Arena. |
 | `saksnummer` | TEXT | UNIQUE, NULL | Saksnummeret `ÅÅÅÅ/løpenummer` (V29), fra `neste_saksnummer()`. Brukes i bestillingsnummeret mot OeBS (`E-<saksnummer>-<n>`). Påkrevd når `kilde_til_behandling = EKSPERTBISTAND` (CHECK `sak_saksnummer_ekspertbistand`), null for Arena-saker. Endres aldri. |
 | `sektorkode` | TEXT | NULL | SSBs institusjonelle sektorkode til juridisk enhet over virksomheten, fra Ereg (V41). Settes av `OpprettSak`. Null for Arena-saker og når Ereg mangler koden. Mappes til `Virksomhetstype` ved lesing. Se [`kategorisering_virksomhetstype.md`](kategorisering_virksomhetstype.md). |
-| `refusjon_id` | UUID | UNIQUE, FK → `refusjonskrav(id)` | Refusjonskravet for saken (1:1). Null til krav mottas. |
 | `sluttrapport_id` | UUID | UNIQUE, FK → `sluttrapport(sluttrapport_id)` | Sluttrapporten for saken (1:1). Null til rapport mottas. |
 | `tildeling_event_id` | BIGINT | NULL | Id-en til eventen som sist tildelte eller frigjorde saken. En eldre event skriver aldri over en nyere. Null før første tildeling. |
 | `beslutter_tildeling_event_id` | BIGINT | NULL | Id-en til eventen som sist tildelte beslutter (V23). Egen kolonne, fordi tildeling av saksbehandler og beslutter er uavhengige. Null før første beslutter-tildeling. |
@@ -241,13 +240,39 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
 
 ### `refusjonskrav`
 
-- **Utsatt fjerning:** `soknad_id` (og indeks `idx_refusjonskrav_soknad_id`) skal på sikt fjernes,
-  siden refusjon kobles til sak via `sak.refusjon_id`. Men kolonnen er fortsatt i aktiv bruk i
-  `RefusjonDb` (`lagreRefusjonskrav` + `finnRefusjonskravStatus`). Vi følger derfor
-  **expand/contract**: `V12` beholder kolonnen (additiv migrasjon), og den droppes først i en
-  senere contract-migrasjon når koden kobler refusjon via sak. Å droppe den nå ville brukket
-  refusjon i prod.
+- `sak_id` er påkrevd og peker på `sak`, med sletting via saken.
+  `soknad_id` ble fjernet i V33.
+- V44 fjerner unikhetsregelen på `sak_id` og legger til indeksen
+  `idx_refusjonskrav_nyeste(sak_id, opprettet DESC, id DESC)`.
+- Hver innsending får en egen rad. Nyeste rad etter `opprettet DESC, id DESC`
+  er gjeldende krav. Tidligere krav og beløp beholdes. Filene til avviste krav
+  slettes ved ny innsending.
+- Vurderingen lagres i nullable felter: `arsaker TEXT[]`, `begrunnelse TEXT`,
+  `vurdert_av_ident TEXT`, `vurdert_av_navn TEXT` og
+  `vurdert_tidspunkt TIMESTAMPTZ`. Beskjeden er forhåndsdefinert, ikke fritekst.
+  Se [`ny_innsending_refusjonskrav.md`](ny_innsending_refusjonskrav.md).
+- V45 legger til `beslutter_ident`, `beslutter_navn` og `beslutter_tildeling_event_id`. Beslutteren
+  lagres på kravet, ikke på saken. Se [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md).
 - Tabellnavnet beholdes (`refusjonskrav`) for å unngå kodeendringer i `RefusjonskravTable`.
+
+### `forelopig_refusjonsvurdering`, `refusjonsvedtak` og `refusjon_retur` (V45)
+
+- `forelopig_refusjonsvurdering`: én rad per innsending til beslutter, med `versjon` per krav,
+  `utfall`, `godkjent_belop` (øre) og hvem som sendte.
+- V45 inkluderer `begrunnelse_arbeidsgiver TEXT`. Den er null ved `GODKJENN` og påkrevd
+  med 1 til 4000 tegn etter trimming ved `GODKJENN_REDUSERT`. Migreringen åpner også
+  for `GODKJENN_REDUSERT` i utfallsreglene på vurderingen og vedtaket.
+- `refusjonsvedtak`: beslutters godkjenning, én rad per krav. Peker på vurderingsversjonen som ble
+  godkjent, og beholder utfall og godkjent beløp fra denne.
+  Lesemodellen og API-et eksponerer vedtakets eget utfall. Godkjentvisningen og brevet bruker
+  vedtakets utfall og beløp, ikke utfallet fra den foreløpige vurderingen.
+- `refusjon_retur`: én rad per retur, med `aarsaker` (`ReturArsak`) og `forklaring`.
+- Alle tre peker på `refusjonskrav` og skrives av eventhandlere. Se
+  [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md) og
+  [`godkjenn_refusjonskrav_redusert.md`](godkjenn_refusjonskrav_redusert.md).
+- `RefusjonskravSendtTilBeslutter` inneholder beløpsgrunnlaget, utfallet og begrunnelsen.
+  `RefusjonskravGodkjent` inneholder godkjent beløp og utfall, slik at handlerne ikke
+  trenger å slå opp utfallet i projeksjoner.
 
 ### `vedlegg`
 
@@ -290,6 +315,21 @@ Oppgavetypen lagres ikke. Backend utleder den av `sak.status` og om saken har en
 | `UNDER_BEHANDLING` med retur | `SOKNAD_RETUR` | `SAKSBEHANDLER` |
 | `TIL_BESLUTNING` | `SOKNAD_BESLUTTER` | `BESLUTTER` |
 | `INNVILGET`, `AVSLATT`, `AVSLUTTET` | Ingen | Ingen |
+| `INNVILGET` med ventende sluttrapport eller refusjonskrav | `SLUTTRAPPORT`, `REFUSJON` eller `REFUSJON_RETUR` (se under) | `SAKSBEHANDLER` |
+| `INNVILGET` med nyeste refusjonskrav `TIL_BESLUTNING` | `REFUSJON_BESLUTTER` | `BESLUTTER` |
+
+En innvilget sak har høyst én saksbehandleroppgave
+(`saksbehandleroppgaveForInnsendinger`). Nyeste sluttrapport og nyeste krav avgjør:
+
+| Sluttrapport | Refusjonskrav | Oppgave |
+|---|---|---|
+| `MOTTATT` | ingen, `NY_INNSENDING_KREVES` eller `KONTROLLERT` | `SLUTTRAPPORT` |
+| `MOTTATT` | `MOTTATT` | den som kom først, sluttrapporten ved likt tidspunkt |
+| ingen, `NY_INNSENDING_KREVES` eller `BEKREFTET` | `MOTTATT` | `REFUSJON` |
+| `BEKREFTET` | `KONTROLLERT` | `REFUSJON`, eller `REFUSJON_RETUR` med rad i `refusjon_retur` |
+| ingen eller `NY_INNSENDING_KREVES` | `KONTROLLERT` | ingen |
+
+Se [`kontroll_refusjonskrav_oppgaver.md`](kontroll_refusjonskrav_oppgaver.md).
 
 Saksbehandler kan bare tildeles saker med oppgavetype som har rollen
 `SAKSBEHANDLER`. Andre statuser gir 409 `SAK_UGYLDIG_STATUS`.
@@ -347,7 +387,16 @@ Rollen aktøren hadde ved handlingen. Alltid satt.
 
 ### `Refusjonsstatus` (`refusjonskrav.status`)
 
-Uendret. Default `MOTTATT`.
+`RefusjonskravStatuskode` har `MOTTATT`, `KONTROLLERT`, `NY_INNSENDING_KREVES`, `TIL_BESLUTNING`
+og `GODKJENT`.
+Ingen rad betyr at kravet ikke er mottatt. Dokumentkontroll og godkjenning endrer ikke sakens
+status, som blir stående `INNVILGET`.
+
+Flyt: `MOTTATT` → (dokumentkontroll, «Ja») `KONTROLLERT` → (saksbehandler godkjenner, krever
+bekreftet sluttrapport) `TIL_BESLUTNING` → beslutter godkjenner → `GODKJENT`, **eller** beslutter
+returnerer → `KONTROLLERT` (+ rad i `refusjon_retur`). `MOTTATT` eller `KONTROLLERT` →
+`NY_INNSENDING_KREVES` ved dokumentkontroll. Arbeidsgiver ser `KONTROLLERT` og `TIL_BESLUTNING`
+som `MOTTATT`.
 
 ### `Sluttrapportstatus` (`sluttrapport.status`)
 
@@ -368,7 +417,7 @@ soknad 1 ──── 1 sak 1 ──── N saksvilkar
                  │ 1
                  ├──── 0..1 vedtak              (via vedtak.sak_id)
                  │ 1
-                 ├──── 0..1 refusjonskrav      (via sak.refusjon_id)
+                 ├──── N refusjonskrav        (via refusjonskrav.sak_id)
                  │ 1
                  └──── 0..1 sluttrapport        (via sak.sluttrapport_id)
                                 │ 1
