@@ -9,10 +9,10 @@ import no.nav.ekspertbistand.event.EventHandledResult.Companion.unrecoverableErr
 import no.nav.ekspertbistand.event.EventHandler
 import no.nav.ekspertbistand.event.IdempotencyGuard.Companion.idempotencyGuard
 import no.nav.ekspertbistand.event.domain.SakDomain
+import no.nav.ekspertbistand.infrastruktur.idag
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding
-import no.nav.ekspertbistand.tiltakshistorikk.idag
 import no.nav.ekspertbistand.tiltakshistorikk.registrerDeltakelse
 import no.nav.ekspertbistand.tiltakshistorikk.statusForPeriode
 import org.jetbrains.exposed.v1.jdbc.Database

@@ -180,11 +180,15 @@ CREATE TABLE tiltaksgjennomforing_avsluttet
 - `TiltaksgjennomforingAvsluttetTable`.
 - `hentInnvilgetTiltaksperiode(sakId): Tiltaksperiode?`: `vedtak` join `forelopig_vedtak`, bare
   utfall `INNVILGET` og kilde `EKSPERTBISTAND`.
+- `finnSakerMedPassertSluttdato(idag)`: sak-ID, søknad-ID og periode for saker uten rad i tabellen.
+
+`tiltaksgjennomforing/AvsluttTiltaksgjennomforing.kt` (egen fil, så event-flow-diagrammet viser
+kilden med navn):
+
 - `JdbcTransaction.avsluttTiltaksgjennomforing(sak, periode, arsak, sluttrapportId, tidspunkt):
   Boolean`: `insertIgnore` i tabellen. Ble raden satt inn, publiseres
   `TiltaksgjennomforingAvsluttet` og `SakOppdatert`, og funksjonen returnerer `true`. Begge kildene
   bruker den, så hendelsen og saksloggposten alltid kommer sammen.
-- `finnSakerMedPassertSluttdato(idag)`: sak-ID, søknad-ID og periode for saker uten rad i tabellen.
 
 Dato i `Europe/Oslo` hentes med `idag(clock)` fra `tiltakshistorikk/Status.kt`. Funksjonen flyttes
 til `infrastruktur/`, siden to pakker bruker den.
@@ -230,7 +234,8 @@ lagringen, slik at bare bekreftelsen bruker det.
 |-----|---------|
 | `event/domain/TiltaksgjennomforingDomain.kt` (ny) | Årsak-enum |
 | `event/Events.kt` | Ny event, noop-registrering, KDoc |
-| `tiltaksgjennomforing/Db.kt` (ny) | Tabellen, periodeoppslag, `avsluttTiltaksgjennomforing`, utvalg |
+| `tiltaksgjennomforing/Db.kt` (ny) | Tabellen, periodeoppslag, utvalg |
+| `tiltaksgjennomforing/AvsluttTiltaksgjennomforing.kt` (ny) | `avsluttTiltaksgjennomforing` |
 | `tiltaksgjennomforing/TiltaksgjennomforingAvsluttetJobb.kt` (ny) | Jobben og oppstart |
 | `event/handlers/LagreSluttrapportVurdering.kt` | Publisering ved bekreftelse |
 | `infrastruktur/` og `tiltakshistorikk/Status.kt` | `idag(clock)` flyttes |
