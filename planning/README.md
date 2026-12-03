@@ -210,7 +210,7 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 25 | 🟢 📬 Vedtaksbrevet (dokdist) | Trello [599](https://trello.com/c/QA5bXVrf) \| PR [#311](https://github.com/navikt/ekspertbistand/pull/311) |
 | 26 | 🟢 🏦 Bestiller hos OeBS, setter av penger (kjører i dev) | Trello [650](https://trello.com/c/abzeX7gO), [704](https://trello.com/c/zUU0nQvu) \| PR [#224](https://github.com/navikt/ekspertbistand/pull/224), [#259](https://github.com/navikt/ekspertbistand/pull/259) |
 | 27 | 🟢 🏦 OeBS kvitterer, bestilling AKTIV, saksloggen viser status | Trello [705](https://trello.com/c/HShDcuFH), [726](https://trello.com/c/u2XIE5PJ) \| PR [#259](https://github.com/navikt/ekspertbistand/pull/259) |
-| 28 | 🟢 🏦 Alert til teamet, OeBS retter og kvitterer AKTIV på nytt | Trello [726](https://trello.com/c/u2XIE5PJ) \| PR [#259](https://github.com/navikt/ekspertbistand/pull/259). Flagging av saken: [724](https://trello.com/c/jgHBBvu3), etter lansering |
+| 28 | 🟢 🏦 Alert til teamet, OeBS retter og kvitterer AKTIV på nytt | Trello [726](https://trello.com/c/u2XIE5PJ) \| PR [#259](https://github.com/navikt/ekspertbistand/pull/259). Ingen flagging av saken: [724](https://trello.com/c/jgHBBvu3) |
 | 29 | 🟢 📡 Publiserer deltakelsen til tiltakshistorikken hos Team Valp | Trello [743](https://trello.com/c/eBs2DNWQ) \| PR [#309](https://github.com/navikt/ekspertbistand/pull/309) |
 | 30 | 🟢 🔔 Varsel om innvilget, lenke til vedtaket | Trello [645](https://trello.com/c/XZvrwKjG) \| PR [#252](https://github.com/navikt/ekspertbistand/pull/252) |
 | 31 | 🟢 🛤️ Åpner vedtaket på ny rute | Trello [693](https://trello.com/c/mmcwqp5V) \| PR [#250](https://github.com/navikt/ekspertbistand/pull/250) |
@@ -381,4 +381,5 @@ lanseringsplanen:
    og vises med feilkode i saksloggen. Teamet melder feilen til OeBS, og OeBS
    sender ny kvittering med `AKTIV` når feilen er rettet. Koden tar alltid
    siste status. Tiltaksøkonomi sender ikke faktura før bestillingen er
-   aktiv. Å flagge saken hos oss (724) venter til etter lansering.
+   aktiv. Vi flagger eller låser ikke saken (724). Må noe likevel gjøres hos
+   oss, tar vi det når det skjer.
