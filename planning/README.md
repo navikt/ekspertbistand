@@ -53,7 +53,7 @@ sequenceDiagram
     end
 
     rect rgba(6, 137, 58, 0.08)
-    Note over AG,EB: 2. Saksbehandling 🟢🟢🟢🟢🟢🟢🟢🟢🟡🔴🔴🔴🔴
+    Note over AG,EB: 2. Saksbehandling 🟢🟢🟢🟢🟢🟢🟢🟢🔴🔴🔴🔴🔴
     SB->>EB: 🟢 Tildeler seg saken
     Note over EB: Sak UNDER_BEHANDLING
     EB->>EB: 🟢 ⚖️ Vilkåret om arbeidsforhold oppfylt fra Aa-reg
@@ -73,7 +73,7 @@ sequenceDiagram
         EB-->>AG: 🔴 🚫 Informasjon om trukket eller avvist søknad
         EB-->>DT: 🔴 🚫 Informasjon om trukket eller avvist søknad (dokdist)
     end
-    SB->>EB: 🟡 🏦 Velger kostnadssted (foreløpig liste til 727 er klar)
+    EB->>EB: 🔴 🏦 Setter kostnadssted til behandlende enhet
     SB->>EB: 🟢 Sender foreløpig vedtak med brev
     Note over EB: Sak TIL_BESLUTNING
     BE->>EB: 🟢 Tildeler seg saken
@@ -168,9 +168,9 @@ sequenceDiagram
     end
 ```
 
-🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
 
-🟢 39 ferdig · 🟡 1 delvis · 🔴 21 mangler, av 61 steg i diagrammet. OeBS er ikke egen deltaker i
+🟢 39 ferdig · 🟡 0 delvis · 🔴 22 mangler, av 61 steg i diagrammet. OeBS er ikke egen deltaker i
 diagrammet. Kall til og svar fra OeBS vises som steg i Ekspertbistand.
 
 Deltaker får ikke varsel om refusjonen. Bare arbeidsgiver varsles når
@@ -200,7 +200,7 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 15 | 🔴 🚫 Registrerer trukket eller avvist søknad med årsak | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
 | 16 | 🔴 🚫 Informasjon om trukket eller avvist søknad | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
 | 17 | 🔴 🚫 Informasjon om trukket eller avvist søknad (dokdist) | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
-| 18 | 🟡 🏦 Velger kostnadssted (foreløpig liste til 727 er klar) | Trello [728](https://trello.com/c/gVCEUEry), [727](https://trello.com/c/6K5Czv2I) \| PR [#291](https://github.com/navikt/ekspertbistand/pull/291) |
+| 18 | 🔴 🏦 Setter kostnadssted til behandlende enhet. Velgeren fra 728 kobles fra. | Trello [772](https://trello.com/c/ofToRUYT), [727](https://trello.com/c/6K5Czv2I), [728](https://trello.com/c/gVCEUEry) \| PR [#291](https://github.com/navikt/ekspertbistand/pull/291) |
 | 19 | 🟢 Sender foreløpig vedtak med brev | Trello [473](https://trello.com/c/M6Ei4UAR), [468](https://trello.com/c/gh8l45zx) |
 | 20 | 🟢 Tildeler seg saken | Trello [476](https://trello.com/c/4kkrg41a) \| PR [#200](https://github.com/navikt/ekspertbistand/pull/200) |
 | 21 | 🟢 Returnerer med årsak | Trello [476](https://trello.com/c/4kkrg41a) \| PR [#200](https://github.com/navikt/ekspertbistand/pull/200) |
@@ -375,8 +375,8 @@ lanseringsplanen:
    [706](https://trello.com/c/qnJXAfzO)). [#259](https://github.com/navikt/ekspertbistand/pull/259) ble merget 20.11.: prosesseringen
    kjører i dev, og saksloggen viser status fra OeBS (726). Prod er ikke skrudd
    på, og lesetilgangen i prod venter på Valp ([#8573](https://github.com/navikt/mulighetsrommet/pull/8573)). Ingen flyt annullerer
-   ennå. Faktura og oppgjør (runde 2) venter på OeBS. Kostnadssted er ikke
-   behandlende enhet, så saksbehandler velger det (728, [#291](https://github.com/navikt/ekspertbistand/pull/291)).
+   ennå. Faktura og oppgjør (runde 2) venter på OeBS. Kostnadssted er
+   behandlende enhet (727, 4.12.), så velgeren fra 728 ([#291](https://github.com/navikt/ekspertbistand/pull/291)) kobles fra i GUI (772).
 8. **En feilet bestilling retter seg via OeBS.** `FEILET` gir alert i Slack
    og vises med feilkode i saksloggen. Teamet melder feilen til OeBS, og OeBS
    sender ny kvittering med `AKTIV` når feilen er rettet. Koden tar alltid

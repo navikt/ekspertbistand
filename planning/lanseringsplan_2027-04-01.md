@@ -140,14 +140,15 @@ Gjenstår: ingenting. Kortet «Send ut vedtaksbrev og tilsagnsbrev»
 | 🟢 | – | – | 🏦 Teste annullering mot OeBS i T1 (runde 1). Testet teknisk med rader lagt rett i `oebs_outbox`, fordi ingen flyt annullerer ennå. | [706](https://trello.com/c/qnJXAfzO) |
 | 🟢 | – | – | 🏦 Status fra OeBS til saksgangen: hendelser for status på bestilling og faktura. Saksloggen viser `SENDT`, `AKTIV` og `FEILET` med feilkode og feilmelding fra Valp. Prosesseringen kjører i dev ([#259](https://github.com/navikt/ekspertbistand/pull/259), 20.11.) | [726](https://trello.com/c/u2XIE5PJ) |
 | 🟢 | – | – | 🏦 Manuell test mot OeBS er avsluttet (30.11.). Testdataene blir liggende, og videre testing skjer via saksgangen i dev. | – (sjekkliste i specen `test_oebs_integrasjon_dev.md`) |
-| 🟢 | – | – | 🏦 Saksbehandler velger kostnadssted ved foreløpig vedtak. Kostnadssted er ikke behandlende enhet, slik vi antok. Velgeren starter på behandlende enhet og kan overstyres. Ligger saken hos Vikafossen, starter den på enheten saken ville fått uten adressebeskyttelse. Listen er foreløpig til 727 er klar ([#291](https://github.com/navikt/ekspertbistand/pull/291)). | [728](https://trello.com/c/gVCEUEry) |
-| 🟡 | uke 7 | `XS ▪` | 🏦 Liste over alle kostnadssteder i ekspertbistand, og bekreftelse på at de finnes i OeBS både i T1 og prod (1891 i T1, 1991 og 11 enheter i prod). OeBS bestemmer hvilke kostnadssteder som finnes. Ida har funnet regnearket «NAV-regioner og kostnadssteder». 8 av 12 fylker bruker arbeidslivssenteret. Oslo, Innlandet, Trøndelag og Troms og Finnmark har ikke svart (i DOING). | [727](https://trello.com/c/6K5Czv2I) |
+| 🟢 | – | – | 🏦 Saksbehandler velger kostnadssted ved foreløpig vedtak. Velgeren starter på behandlende enhet og kan overstyres. Ligger saken hos Vikafossen, starter den på enheten saken ville fått uten adressebeskyttelse ([#291](https://github.com/navikt/ekspertbistand/pull/291)). Velgeren kobles fra i GUI (772). | [728](https://trello.com/c/gVCEUEry) |
+| 🟢 | – | – | 🏦 Kostnadssted er behandlende enhet, altså arbeidslivssenteret i fylket der arbeidsgiver hører til. Trøndelag bruker også arbeidslivssenteret (Endre, 4.12.). Alle 12 står allerede i listen fra 728. | [727](https://trello.com/c/6K5Czv2I) |
+| 🔴 | uke 7 | `S  ■` | 🏦 Koble fra kostnadsstedvelgeren i GUI. Backend setter kostnadssted til behandlende enhet. Ligger saken hos Vikafossen, brukes enheten saken ville fått uten adressebeskyttelse. Koden til velgeren beholdes, så den kan kobles til igjen. | [772](https://trello.com/c/ofToRUYT) |
 | 🔴 | uke 7 | `XL ■■■■` | 💸 Fakturere i OeBS når refusjonskravet er godkjent, og gjøre opp bestillingen i samme melding. Avslag gir ingen faktura. Kontrakten har byttet `kid` med `referanse` (Valp [#8527](https://github.com/navikt/mulighetsrommet/pull/8527)), så speilingen vår må oppdateres. Testes mot T1 i runde 2 når OeBS er klare. | [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
 | 🟢 | – | – | 🏦 Ingen egen feilhåndtering mot OeBS: vi flagger eller låser ikke saken. OeBS retter feilen og sender ny kvittering, og saksloggen viser både feilen og rettingen. Unntak håndterer vi når de skjer (Ken og Sondre, 3.12.). | [724](https://trello.com/c/jgHBBvu3) |
 | 🔴 | uke 9 | `S  ■` | 🏦 Registrere ekspertbistand som økonomisystem (blant annet i Ardoq) | [690](https://trello.com/c/c6qNIdJK) |
 | 🔴 | uke 9 | `S  ■` | 🏦 Skru på OeBS i prod: start prosesseringen i prod og få lesetilgang i prod (Valp [#8573](https://github.com/navikt/mulighetsrommet/pull/8573)) | [757](https://trello.com/c/08gGKpzb) |
 
-Gjenstår: cirka 12 dager.
+Gjenstår: cirka 13 dager.
 
 ### Refusjon og sluttrapport
 
@@ -327,7 +328,7 @@ gjenbruker det samme:
 | 🏦 Teste bestilling og kvittering mot OeBS i T1 | 🟢 Runde 1 godkjent 13.11. (705). Bestillingen går fra `SENDT` til `AKTIV`, og samme melding to ganger gir ingen dobbel bestilling. |
 | 🏦 Teste annullering mot OeBS i T1 | 🟢 Testet teknisk 13.11. (706). Ingen flyt annullerer ennå, se spørsmål 3 og 4. |
 | 🏦 Status fra OeBS til saksgangen, med sakslogg for `SENDT`, `AKTIV` og `FEILET` | 🟢 Ferdig ([#259](https://github.com/navikt/ekspertbistand/pull/259), 726) |
-| 🏦 **Saksbehandler velger kostnadssted** ved foreløpig vedtak. Kostnadssted er ikke behandlende enhet. Alle kostnadsstedene må finnes i OeBS, både i T1 og prod. | 🟡 Velgeren er ferdig ([#291](https://github.com/navikt/ekspertbistand/pull/291), 728), med foreløpig liste. Listen kommer i 727 (i DOING). |
+| 🏦 **Kostnadssted er behandlende enhet**, uten velger. Ved Vikafossen brukes enheten saken ville fått uten adressebeskyttelse. Alle kostnadsstedene må finnes i OeBS, både i T1 og prod. | 🟡 Avklart 4.12. (727). Velgeren fra [#291](https://github.com/navikt/ekspertbistand/pull/291) (728) kobles fra i GUI (772). |
 | 🏦 Skru på OeBS i prod | 🔴 Kort finnes (757) |
 | 🔢 Sak-ID som løpenummer som matcher OeBS | 🟢 Ferdig |
 | 🏦 Sette av penger (bestilling) når vedtaket er innvilget | 🟢 Ferdig |
@@ -352,7 +353,7 @@ fra OeBS på nye feil. Ifølge Sondre skjer flere av feilene trolig bare i dev.
 |----------|-------------|--------|----------------|
 | `PO_PDOI_ZERO_QTY` | Feil: Mengden må være større enn 0. | Antall | Feil i meldingen vår. Rett og send ny bestilling. |
 | `PO_PDOI_INVALID_PROJ_INFO` | Feil: Prosjektopplysninger for konteringen er ikke gyldig. Valideringsfeil for prosjekt-/aktivitet. Kontakt Oracle Norge. | Prosjektopplysning | Feilkonfigurasjon hos OeBS, for eksempel tilsagnsår for langt fram i tid (Valp). Meld til OeBS. Send ny bestilling når det er rettet. |
-| `PO_PDOI_INVALID_CHG_ACCOUNT` | Feil: Kostnadskonto (verdi = 0) er ikke en gyldig kostnadskonto. | Kontering | Trolig feil kostnadssted. E-2026/1000008-1 feilet slik i dev før vi hadde kostnadssted (20.11.). Valp sender firesifret enhet, som OeBS mapper til sekssifret kostnadssted, så kostnadsstedet må finnes i OeBS. 728 er på plass, men listen er foreløpig til 727 er klar. |
+| `PO_PDOI_INVALID_CHG_ACCOUNT` | Feil: Kostnadskonto (verdi = 0) er ikke en gyldig kostnadskonto. | Kontering | Trolig feil kostnadssted. E-2026/1000008-1 feilet slik i dev før vi hadde kostnadssted (20.11.). Valp sender firesifret enhet, som OeBS mapper til sekssifret kostnadssted, så kostnadsstedet må finnes i OeBS. Kostnadssted er behandlende enhet (727). |
 | `PO_PDOI_CHARGE_FAILED` | Feil: Generering av Kostnadskonto mislyktes. | Kontering | Oppsett hos OeBS eller Valp, ifølge Hilde-Mari en annen konteringsfeil enn over. |
 | `PO_PDOI_INVALID_ACTION` | Feil: Handling (VERDI= ) er ugyldig. | | Feil i meldingen vår. |
 | `PO_PDOI_DOC_NUM_UNIQUE` | Feil: Dokumentnummeret må være unikt. ................. eksisterer allerede. | Tilsagnsnummer må være unikt | Nummeret er brukt før. Bekrefter at en ny bestilling må ha nytt nummer. |
@@ -576,7 +577,7 @@ Alle oppgavene i planen har kort, unntatt to:
 - Vedtaksbrevet om refusjonen til arbeidsgiver: endelig brevtekst og
   journalføring. [#308](https://github.com/navikt/ekspertbistand/pull/308) har bare et utkast.
 
-Kort laget 30.11. og 1.12.:
+Kort laget 30.11., 1.12. og 4.12.:
 
 1. 📣 Varsle arbeidsgiver når refusjonskravet er godkjent eller avslått: [752](https://trello.com/c/yPKPEVcv)
 2. 💸 Avslutte saken etter utbetaling eller avslag: [753](https://trello.com/c/QaGL2k56)
@@ -588,6 +589,7 @@ Kort laget 30.11. og 1.12.:
 8. 📡 Hendelse når tiltaksgjennomføringen er avsluttet: [759](https://trello.com/c/NX6zvUtS)
 9. 📣 Oppgave til arbeidsgiver om sluttrapporten: [760](https://trello.com/c/pnmicyKL)
 10. 📡 Tiltakshistorikk og saksstatistikk når tiltaksgjennomføringen er avsluttet: [761](https://trello.com/c/P5Xf7oqT)
+11. 🏦 Kostnadssted settes automatisk til behandlende enhet, og velgeren kobles fra: [772](https://trello.com/c/ofToRUYT)
 
 748, 749 og 750 er ikke lenger på boardet. 758 dekker godkjenning. Kortet
 752 viser fortsatt til de gamle kortene.
@@ -626,17 +628,21 @@ Kort laget 30.11. og 1.12.:
   leverandøren selv. Det trengs ingen registrering før vi bestiller. Slike
   feil meldes til OeBS. Valp har ikke sett problemer med nye leverandører i
   prod.
-- **Kostnadssted (Ken, 20.11. og 23.11.):** Kostnadssted er ikke
-  behandlende enhet. Saksbehandler velger kostnadssted ved foreløpig vedtak
-  (728, [#291](https://github.com/navikt/ekspertbistand/pull/291)). Velgeren starter på behandlende enhet og kan overstyres.
-  Ligger saken hos Vikafossen, starter den på enheten saken ville fått uten
+- **Kostnadssted er behandlende enhet (Hanna, Ida og Ken, 4.12.):**
+  Kostnadssted er arbeidslivssenteret i fylket der arbeidsgiver hører til.
+  Ligger saken hos Vikafossen, brukes enheten saken ville fått uten
   adressebeskyttelse, slått opp fra kommunen til virksomheten. Vikafossen blir
-  ikke eget kostnadssted. Vi lager ikke «sist brukt» eller «mest brukt»
-  (23.11.). Listen er foreløpig til 727 er klar. Alle kostnadsstedene må
-  finnes i OeBS, både i T1 og prod, og OeBS bestemmer hvilke som finnes.
-  8 av 12 fylker bruker arbeidslivssenteret som kostnadssted. Feil
-  kostnadssted godtas ofte av OeBS og må føres om i regnskapet etterpå, så
-  valget er viktig (Sondre).
+  ikke eget kostnadssted. Team Tiltakspenger gjør det samme, men med
+  enheten bruker hører til. Bestillingen til OeBS sier ingenting om deltaker,
+  så kostnadsstedet avslører ikke hvor personer med adressebeskyttelse bor.
+  Trøndelag brukte fylket, men Endre har bekreftet at arbeidslivssenteret
+  kan brukes. Saksbehandler trenger derfor ikke velge, og velgeren fra 728
+  ([#291](https://github.com/navikt/ekspertbistand/pull/291)) kobles fra i GUI (772). Koden beholdes, så
+  vi kan koble den til igjen hvis saksbehandler skal kunne endre kostnadssted. Det
+  erstatter avklaringen fra 20.11. og 23.11. om at saksbehandler velger. Alle
+  kostnadsstedene må finnes i OeBS, både i T1 og prod, og OeBS bestemmer
+  hvilke som finnes. Feil kostnadssted godtas ofte av OeBS og må føres om i
+  regnskapet etterpå (Sondre).
 - **Manuell OeBS-test avsluttet (Ken, 20.11., ferdig 30.11.):** Testdataene blir liggende i
   dev, hos Valp og i OeBS T1. Videre testing skjer via saksgangen i dev. Ny
   manuell test bare hvis OeBS ber om det.
@@ -813,8 +819,8 @@ xychart-beta
     title "Nedbrenning fram til go-live (dager)"
     x-axis "Uke" ["43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
     y-axis "Dager" 0 --> 220
-    bar "Ny scope" [0, 9, 6.5, 11.9, 21.1, 12.1, 12.6]
-    line "Gjenstår" [138, 120, 108.5, 99, 112, 100, 94]
+    bar "Ny scope" [0, 9, 6.5, 11.9, 21.1, 12.1, 13.6]
+    line "Gjenstår" [138, 120, 108.5, 99, 112, 100, 95]
     line "Ideell nedbrenning" [138, 130.3, 122.7, 115, 107.3, 99.7, 92, 84.3, 76.7, 76.7, 76.7, 69, 61.3, 53.7, 46, 38.3, 30.7, 23, 23, 15.3, 7.7, 0]
     line "Kapasitet igjen" [216, 204, 192, 180, 168, 156, 144, 132, 120, 120, 120, 108, 96, 84, 72, 60, 48, 36, 36, 24, 12, 0]
 ```
@@ -835,4 +841,4 @@ og avstanden øker uke for uke.
 | 46 | 15.11. | 99 | −3,6 | +5,4 | 180 | 🟢 55 % | Resten av uke 46. **OeBS runde 1 er godkjent**: bestilling, kvittering og annullering virker mot T1 fra dev (704, 705, 706). Runde 2 (faktura) venter på OeBS. Ferdig i dev: 🔔 varsel til arbeidsgiver om vedtak (645), 🧾 hendelser for mottatt refusjonskrav og sluttrapport (702), 🗄️ sladding av søknaden på arbeidsgivermappa (703), validering av klient i token (633), visning av innsendt søknad (707) og småfiks (652, 709, 713). Ny: 🐛 714, 708, 710, 711, 715, 716, rydding etter runde 1 og å skru på OeBS i prod. DOING er tom ved starten av uke 47. |
 | 47 | 20.11. | 112 | −8,5 | +21,1 | 168 | 🟢 66 % | **OeBS-prosesseringen kjører i dev** ([#259](https://github.com/navikt/ekspertbistand/pull/259)), og saksloggen viser `SENDT`, `AKTIV` og `FEILET` med feilkode fra Valp (726). Den manuelle testen er avsluttet, og testdataene blir liggende. Ferdig i dev: vilkåret om arbeidsforhold oppfylles fra Aa-reg (655), refusjonskrav på ny rute (683, 684), 🐛 kontrolltegn i utkastet og utkast først når deltaker er bekreftet (714, 708, [#269](https://github.com/navikt/ekspertbistand/pull/269)), 📜 hendelser for varsler til arbeidsgiver (598, [#266](https://github.com/navikt/ekspertbistand/pull/266)) og breadcrumb (653, [#265](https://github.com/navikt/ekspertbistand/pull/265)). Gotenberg 9 med PDF/A ([#275](https://github.com/navikt/ekspertbistand/pull/275)–[#277](https://github.com/navikt/ekspertbistand/pull/277)). Ny: trekke, avvise og avbryte (10 dager), påminnelser og frist for refusjonskrav (5), kostnadssted (728, 727), ny innsending av sluttrapport (717) og KRR-merking av deltaker (719). Kostnadssted er ikke behandlende enhet. Feilhåndtering mot OeBS (724) venter til etter lansering: OeBS retter feil og sender ny kvittering, og tiltaksøkonomi sender ikke faktura før bestillingen er aktiv. Leverandørfeil meldes til OeBS. Godkjenning av refusjonskrav går i to trinn, som avslag. I DOING: 656, 636, 685, 686 og 728. |
 | 48 | 30.11. | 100 | −24 | +12,1 | 156 | 🟢 64 % | Ferdig i dev: ⚖️ tre nye vilkår og låste vilkår for beslutter (656, 636, [#292](https://github.com/navikt/ekspertbistand/pull/292)), 🏦 kostnadssted ved foreløpig vedtak (728, [#291](https://github.com/navikt/ekspertbistand/pull/291)), 📤 refusjonskrav og sluttrapport etter Figma (685, 686, [#286](https://github.com/navikt/ekspertbistand/pull/286)), vurdering og ny innsending av sluttrapport (715, 717, [#297](https://github.com/navikt/ekspertbistand/pull/297)), notat i saken (736, [#302](https://github.com/navikt/ekspertbistand/pull/302)), virksomhetstype (737, [#296](https://github.com/navikt/ekspertbistand/pull/296)) og småfiks (731, 732, 733). Adressebeskyttelse i saksbehandling (592) var ferdig allerede i [#211](https://github.com/navikt/ekspertbistand/pull/211). 648 er lukket, og 744 ble «wont fix»: ingen aktivitetskort. Ny: tiltakshistorikk hos Team Valp i stedet for Modia-kortet (743), andre tiltak for deltaker (746), nytt refusjonskrav (729), oppgaven i sakslista (747), UU-fiks (745), Arena-saker i sakslista (734) og journalføring ved trekk og avvisning. Kort for trekk, avvisning og avbrudd (739, 740, 741) og for to trinn i refusjonsbehandlingen (748, 749, 750). Etterlevelse nedjustert: ROS er ferdig og venter på godkjenning, juridisk logg er dekket av egen arkitektur, 603 er lukket, og oppslagslogg og ArcSight er teknisk ferdig. Auditlogging av databaseendringer gjelder oss. Ny: forhåndsvarsel før avslag på refusjonskrav (750). Manuell OeBS-test avsluttet. Nye kort 751–757 for oppgaver som manglet kort. I DOING: 646, 599, 716, 729 og 727. |
-| 49 | 2.12. | 94 | −18 | +12,6 | 156 | 🟢 60 % | Salesforce (552) er nedjustert fra L til M. Hendelsen `TiltaksgjennomforingAvsluttet` (759) er flyttet til prodsetting i uke 50, sammen med 761 som bruker den. Vi lager ingen egen feilhåndtering mot OeBS (724): OeBS har rettet alle feil Valp har sett i prod, og saksloggen viser feilen og rettingen. **Tiltakshistorikken er merget** (743, [#309](https://github.com/navikt/ekspertbistand/pull/309), 2.12.): innvilgede deltakelser publiseres til Team Valp, bare i dev. **Vedtaksbrevet til deltaker er merget** (646, 599, [#311](https://github.com/navikt/ekspertbistand/pull/311), 2.12.): journalført på personmappa og sendt med dokdist. **Godkjenning av refusjonskrav i to trinn er merget** ([#308](https://github.com/navikt/ekspertbistand/pull/308), 1.12.): helt eller med redusert beløp, med beslutter og retur (758), én oppgave per sak og kontroll før sluttrapporten (747), og godkjent krav på ny rute for arbeidsgiver. Brevet er et utkast. Nytt refusjonskrav (729, [#299](https://github.com/navikt/ekspertbistand/pull/299)) er merget. 758 erstatter 748 og 749. Avslag med forhåndsvarsel får eget kort fra Jonas. Team Valp svarte 30.11. om tiltakshistorikken, og PR [#309](https://github.com/navikt/ekspertbistand/pull/309) er åpen (743, nedjustert til M). Ny: hendelsen `TiltaksgjennomforingAvsluttet` (759), oppgave til arbeidsgiver om sluttrapporten (760), oppdatering av tiltakshistorikken og saksstatistikken (761), vedtaksbrevet om refusjonen (mangler kort), kvitteringsside for refusjon (767), returkoder fra ClamAV (762), permalenker (764), gjennomgang av hendelsene (768) og to småfiks (765, 766). I DOING: 743, 599, 646, 727 og 716, og 758 og 747, som er ferdige. Tre faste spor fungerte ikke i praksis og er fjernet, sammen med milepælene. Planen har i stedet tre frister: klart til akseptansetest (uke 7), prodklar (uke 9) og go-live (uke 11). Tidslinjen viser ferdig, pågående og gjenstående arbeid per område. «Kort fortalt» er fjernet, fordi alt der også står i statusoversikten, fristene, «Avklart» eller endringsloggen. Innholdsfortegnelse er lagt til øverst. Informasjon til arbeidsgiver om at søknader slettes etter 1 år er ferdig (595). |
+| 49 | 4.12. | 95 | −18,1 | +13,6 | 156 | 🟢 61 % | **Kostnadssted er behandlende enhet** (727, 4.12.), og kostnadsstedvelgeren kobles fra i GUI (ny: 772). Salesforce (552) er nedjustert fra L til M. Hendelsen `TiltaksgjennomforingAvsluttet` (759) er flyttet til prodsetting i uke 50, sammen med 761 som bruker den. Vi lager ingen egen feilhåndtering mot OeBS (724): OeBS har rettet alle feil Valp har sett i prod, og saksloggen viser feilen og rettingen. **Tiltakshistorikken er merget** (743, [#309](https://github.com/navikt/ekspertbistand/pull/309), 2.12.): innvilgede deltakelser publiseres til Team Valp, bare i dev. **Vedtaksbrevet til deltaker er merget** (646, 599, [#311](https://github.com/navikt/ekspertbistand/pull/311), 2.12.): journalført på personmappa og sendt med dokdist. **Godkjenning av refusjonskrav i to trinn er merget** ([#308](https://github.com/navikt/ekspertbistand/pull/308), 1.12.): helt eller med redusert beløp, med beslutter og retur (758), én oppgave per sak og kontroll før sluttrapporten (747), og godkjent krav på ny rute for arbeidsgiver. Brevet er et utkast. Nytt refusjonskrav (729, [#299](https://github.com/navikt/ekspertbistand/pull/299)) er merget. 758 erstatter 748 og 749. Avslag med forhåndsvarsel får eget kort fra Jonas. Team Valp svarte 30.11. om tiltakshistorikken, og PR [#309](https://github.com/navikt/ekspertbistand/pull/309) er åpen (743, nedjustert til M). Ny: hendelsen `TiltaksgjennomforingAvsluttet` (759), oppgave til arbeidsgiver om sluttrapporten (760), oppdatering av tiltakshistorikken og saksstatistikken (761), vedtaksbrevet om refusjonen (mangler kort), kvitteringsside for refusjon (767), returkoder fra ClamAV (762), permalenker (764), gjennomgang av hendelsene (768) og to småfiks (765, 766). I DOING: 743, 599, 646, 727 og 716, og 758 og 747, som er ferdige. Tre faste spor fungerte ikke i praksis og er fjernet, sammen med milepælene. Planen har i stedet tre frister: klart til akseptansetest (uke 7), prodklar (uke 9) og go-live (uke 11). Tidslinjen viser ferdig, pågående og gjenstående arbeid per område. «Kort fortalt» er fjernet, fordi alt der også står i statusoversikten, fristene, «Avklart» eller endringsloggen. Innholdsfortegnelse er lagt til øverst. Informasjon til arbeidsgiver om at søknader slettes etter 1 år er ferdig (595). |
