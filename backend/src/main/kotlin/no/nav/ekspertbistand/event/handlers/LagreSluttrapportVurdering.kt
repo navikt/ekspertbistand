@@ -73,16 +73,18 @@ class LagreSluttrapportBekreftet(
  * Er sluttdatoen passert når sluttrapporten bekreftes, gjør ingenting:
  * [no.nav.ekspertbistand.tiltaksgjennomforing.TiltaksgjennomforingAvsluttetJobb] publiserer da med
  * årsak sluttdato passert.
+ *
+ * Vurderingsendepunktet tar bare imot saker med kilde `EKSPERTBISTAND` og status `INNVILGET`, og
+ * statusen skrives sammen med vedtaket. Mangler den innvilgede perioden, er dataene i ustand.
+ * Da kastes det, så vurderingen rulles tilbake og prøves på nytt.
  */
 @OptIn(ExperimentalTime::class)
 private fun JdbcTransaction.avsluttTiltaksgjennomforingVedBekreftelse(
     sakId: UUID,
     data: EventData.SluttrapportBekreftet,
 ) {
-    val sak = hentInnvilgetTiltaksperiode(sakId)
-    if (sak == null) {
-        log.warn("Sak sakId={} har ikke innvilget tiltaksperiode, tiltaksgjennomføringen avsluttes ikke", sakId)
-        return
+    val sak = checkNotNull(hentInnvilgetTiltaksperiode(sakId)) {
+        "Sluttrapport bekreftet på sakId=$sakId, men saken har ikke innvilget tiltaksperiode med kilde EKSPERTBISTAND"
     }
     if (datoIOslo(data.tidspunkt) > sak.tiltaksperiodeTil) return
 

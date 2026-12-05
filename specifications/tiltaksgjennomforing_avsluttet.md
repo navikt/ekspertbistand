@@ -197,8 +197,11 @@ til `infrastruktur/`, siden to pakker bruker den.
 
 `LagreSluttrapportBekreftet` får et steg etter lagringen. Når `oppdatert == 1`:
 
-1. Hent perioden med `hentInnvilgetTiltaksperiode`. Mangler den, logg `warn` med `sakId` og hopp
-   over. Kilde og utfall er da ikke slik kortet krever.
+1. Hent perioden med `hentInnvilgetTiltaksperiode`. Mangler den, kast. Vurderingsendepunktet tar
+   bare imot saker med kilde `EKSPERTBISTAND` og status `INNVILGET`, og statusen skrives i samme
+   transaksjon som vedtaket, som krever periode ved innvilgelse. Uten periode er dataene i ustand.
+   Vurderingen rulles da tilbake og prøves på nytt, i stedet for å bli lagret uten hendelsen (Ken i
+   PR-review 2026-12-05).
 2. Er datoen for `tidspunkt` etter `tiltaksperiodeTil`, hopp over. Jobben tar saken.
 3. Ellers `avsluttTiltaksgjennomforing(..., SLUTTRAPPORT_BEKREFTET, sluttrapportId, tidspunkt)`.
 
@@ -264,6 +267,9 @@ lagringen, slik at bare bekreftelsen bruker det.
 - **Sluttdato passert ved vedtak**: jobben publiserer ved neste kjøring.
 - **Avslag og Arena-saker**: ingen hendelse. Utvalget krever innvilget vedtak og kilde
   `EKSPERTBISTAND`.
+- **Bekreftet sluttrapport uten innvilget periode**: skal ikke kunne skje. Handleren kaster, og
+  `EventManager` logger `error` og prøver på nytt til dataene er rettet. Sluttrapporten forblir
+  `MOTTATT`.
 - **Avbrudd (741)**: når sluttdatoen kan endres, må jobben lese den nye. Hendelsen kan da ha kommet
   med den gamle perioden ved bekreftelse. 741 må ta stilling til om hendelsen skal kunne komme på
   nytt med ny periode.
