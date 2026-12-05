@@ -46,7 +46,7 @@ data class InnvilgetTiltaksperiode(
     val tiltaksperiodeTil: LocalDate,
 )
 
-private fun innvilgetTiltaksperiodeQuery(): Query =
+private fun selectVedtattTiltaksperiode(): Query =
     SakTable
         .join(VedtakTable, JoinType.INNER, SakTable.sakId, VedtakTable.sakId)
         .join(ForelopigVedtakTable, JoinType.INNER, VedtakTable.forelopigVedtakId, ForelopigVedtakTable.id)
@@ -81,7 +81,7 @@ private fun ResultRow.tilInnvilgetTiltaksperiode() = InnvilgetTiltaksperiode(
  * `EKSPERTBISTAND`. Må kalles i en transaksjon.
  */
 fun hentInnvilgetTiltaksperiode(sakId: UUID): InnvilgetTiltaksperiode? =
-    innvilgetTiltaksperiodeQuery()
+    selectVedtattTiltaksperiode()
         .where { (SakTable.sakId eq sakId) and innvilgetEkspertbistand() }
         .singleOrNull()
         ?.tilInnvilgetTiltaksperiode()
@@ -91,7 +91,7 @@ fun hentInnvilgetTiltaksperiode(sakId: UUID): InnvilgetTiltaksperiode? =
  * publisert. Må kalles i en transaksjon.
  */
 fun finnSakerMedPassertSluttdato(idag: LocalDate): List<InnvilgetTiltaksperiode> =
-    innvilgetTiltaksperiodeQuery()
+    selectVedtattTiltaksperiode()
         .where {
             innvilgetEkspertbistand() and
                 (ForelopigVedtakTable.tiltaksperiodeTil less idag) and
