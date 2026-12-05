@@ -55,7 +55,7 @@
         </dependency>
         <dependency>
             <groupId>org.jetbrains.kotlinx</groupId>
-            <artifactId>kotlinx-coroutines-core</artifactId>
+            <artifactId>kotlinx-coroutines-core-jvm</artifactId>
             <version>${kotlinx.coroutines.version}</version>
         </dependency>
         <dependency>
