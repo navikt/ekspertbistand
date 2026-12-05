@@ -48,14 +48,12 @@ fun JdbcTransaction.avsluttTiltaksgjennomforing(
             soknadId = sak.soknadId.toString(),
             utfortAvRolle = AktorRolle.SYSTEM,
             utfortAvIdent = null,
-            notat = saksloggNotat(arsak),
+            notat = when (arsak) {
+                SLUTTDATO_PASSERT -> "Tiltaksgjennomføringen er avsluttet: sluttdato passert"
+                SLUTTRAPPORT_BEKREFTET -> "Tiltaksgjennomføringen er avsluttet: sluttrapport bekreftet"
+            },
             tidspunkt = tidspunkt,
         )
     )
     return true
-}
-
-private fun saksloggNotat(arsak: TiltaksgjennomforingAvsluttetArsakDomain): String = when (arsak) {
-    SLUTTDATO_PASSERT -> "Tiltaksgjennomføringen er avsluttet: sluttdato passert"
-    SLUTTRAPPORT_BEKREFTET -> "Tiltaksgjennomføringen er avsluttet: sluttrapport bekreftet"
 }
