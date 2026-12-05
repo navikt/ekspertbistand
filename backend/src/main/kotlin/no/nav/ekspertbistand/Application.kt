@@ -60,6 +60,7 @@ import no.nav.ekspertbistand.pdl.PdlApiKlient
 import no.nav.ekspertbistand.pdl.PdlGraderingOppslag
 import no.nav.ekspertbistand.skjerming.SkjermedePersonerPipKlient
 import no.nav.ekspertbistand.tiltakshistorikk.startTiltakshistorikk
+import no.nav.ekspertbistand.tiltaksgjennomforing.startTiltaksgjennomforingAvsluttetJobb
 import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
 import no.nav.ekspertbistand.refusjon.configureRefusjonBeslutterApiV1
@@ -216,6 +217,9 @@ fun main() {
             dev = { startTiltakshistorikk(coroutineContext) },
             other = {},
         )
+
+        // Domenelogikk, ikke integrasjon: kjører i alle miljøer. Se specifications/tiltaksgjennomforing_avsluttet.md.
+        startTiltaksgjennomforingAvsluttetJobb(coroutineContext)
 
         // internal endpoints and lifecycle hooks
         configureInternal()
