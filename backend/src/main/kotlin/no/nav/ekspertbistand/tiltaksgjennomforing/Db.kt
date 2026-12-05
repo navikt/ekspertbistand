@@ -63,7 +63,7 @@ private fun selectVedtattTiltaksperiode(): Query =
             ForelopigVedtakTable.tiltaksperiodeTil,
         )
 
-private fun innvilgetEkspertbistand(): Op<Boolean> =
+private fun erInnvilgetMedKildeEkspertbistand(): Op<Boolean> =
     (SakTable.kildeTilBehandling eq KildeTilBehandling.EKSPERTBISTAND.name) and
         (VedtakTable.utfall eq Saksstatus.INNVILGET.name) and
         ForelopigVedtakTable.tiltaksperiodeFra.isNotNull() and
@@ -82,7 +82,7 @@ private fun ResultRow.tilInnvilgetTiltaksperiode() = InnvilgetTiltaksperiode(
  */
 fun hentInnvilgetTiltaksperiode(sakId: UUID): InnvilgetTiltaksperiode? =
     selectVedtattTiltaksperiode()
-        .where { (SakTable.sakId eq sakId) and innvilgetEkspertbistand() }
+        .where { (SakTable.sakId eq sakId) and erInnvilgetMedKildeEkspertbistand() }
         .singleOrNull()
         ?.tilInnvilgetTiltaksperiode()
 
@@ -93,7 +93,7 @@ fun hentInnvilgetTiltaksperiode(sakId: UUID): InnvilgetTiltaksperiode? =
 fun finnSakerMedPassertSluttdato(idag: LocalDate): List<InnvilgetTiltaksperiode> =
     selectVedtattTiltaksperiode()
         .where {
-            innvilgetEkspertbistand() and
+            erInnvilgetMedKildeEkspertbistand() and
                 (ForelopigVedtakTable.tiltaksperiodeTil less idag) and
                 TiltaksgjennomforingAvsluttetTable.sakId.isNull()
         }
