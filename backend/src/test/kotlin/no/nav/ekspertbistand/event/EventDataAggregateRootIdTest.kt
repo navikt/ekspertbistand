@@ -49,6 +49,7 @@ class EventDataAggregateRootIdTest {
             TestEventData.sluttrapportMottatt to soknadRoot,
             TestEventData.sluttrapportBekreftet to soknadRoot,
             TestEventData.sluttrapportNyInnsendingKrevd to soknadRoot,
+            TestEventData.tiltaksgjennomforingAvsluttet to soknadRoot,
             TestEventData.oebsBestillingStatusMottatt to soknadRoot,
             TestEventData.oebsFakturaStatusMottatt to soknadRoot,
             TestEventData.sakTildeltSaksbehandler to soknadRoot,

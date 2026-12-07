@@ -3,6 +3,7 @@
 package no.nav.ekspertbistand.tiltakshistorikk
 
 import kotlinx.datetime.LocalDate
+import no.nav.ekspertbistand.infrastruktur.idag
 import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding.Status
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
