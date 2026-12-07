@@ -1,4 +1,4 @@
-FROM gotenberg/gotenberg:9.10.2-chromium
+FROM gotenberg/gotenberg:9.12.0-chromium
 
 USER root
 
