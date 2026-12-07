@@ -1,15 +1,21 @@
 package no.nav.ekspertbistand.event.handlers
 
+import kotlinx.datetime.LocalDate
 import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventHandledResult
+import no.nav.ekspertbistand.event.domain.TiltaksgjennomforingAvsluttetArsakDomain
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
 import no.nav.ekspertbistand.sak.LagretSak
+import no.nav.ekspertbistand.sak.lagreFattetVedtak
 import no.nav.ekspertbistand.sak.lagreSoknadOgSak
 import no.nav.ekspertbistand.saksbehandling.AktorRolle
+import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.SakTable
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.saksbehandling.hentMottatteInnsendinger
+import no.nav.ekspertbistand.tiltaksgjennomforing.TiltaksgjennomforingAvsluttetJobb
+import no.nav.ekspertbistand.tiltaksgjennomforing.hentTiltaksgjennomforingAvsluttet
 import no.nav.ekspertbistand.vedlegg.SluttrapportKanIkkeSendesInnException
 import no.nav.ekspertbistand.vedlegg.SluttrapportStatus
 import no.nav.ekspertbistand.vedlegg.SluttrapportTable
@@ -28,6 +34,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -38,10 +45,17 @@ class LagreSluttrapportVurderingTest {
     private val tidspunkt = Instant.parse("2026-11-24T10:00:00Z")
     private val ident = "Z123456"
 
+    /** Innvilget sak med tiltaksperiode 2026-11-01 til og med 2026-12-31, fra [lagreFattetVedtak]. */
     private fun lagreSakMedSluttrapport(database: Database): Pair<LagretSak, UUID> {
-        val sak = lagreSoknadOgSak(database)
-        settStatus(database, sak, Saksstatus.INNVILGET)
+        val sak = lagreInnvilgetSak(database)
         return sak to lagreSluttrapport(database, sak)
+    }
+
+    private fun lagreInnvilgetSak(database: Database): LagretSak {
+        val sak = lagreSoknadOgSak(database)
+        transaction(database) { lagreFattetVedtak(sak.sakId, ForelopigUtfall.INNVILGE, 10_000) }
+        settStatus(database, sak, Saksstatus.INNVILGET)
+        return sak
     }
 
     private fun lagreSluttrapport(database: Database, sak: LagretSak, filnavn: String = "sluttrapport.pdf"): UUID =
@@ -53,14 +67,27 @@ class LagreSluttrapportVurderingTest {
                 .first()[SluttrapportTable.id]
         }
 
-    private fun bekreftet(sak: LagretSak, sluttrapportId: UUID) = EventData.SluttrapportBekreftet(
-        sluttrapportId = sluttrapportId.toString(),
-        sakId = sak.sakId.toString(),
-        soknadId = sak.soknadId.toString(),
-        vurdertAvIdent = ident,
-        vurdertAvNavn = "Sara Saksbehandler",
-        tidspunkt = tidspunkt,
+    private fun bekreftet(sak: LagretSak, sluttrapportId: UUID, tidspunkt: Instant = this.tidspunkt) =
+        EventData.SluttrapportBekreftet(
+            sluttrapportId = sluttrapportId.toString(),
+            sakId = sak.sakId.toString(),
+            soknadId = sak.soknadId.toString(),
+            vurdertAvIdent = ident,
+            vurdertAvNavn = "Sara Saksbehandler",
+            tidspunkt = tidspunkt,
+        )
+
+    private fun jobb(database: Database, naa: String) = TiltaksgjennomforingAvsluttetJobb(
+        database,
+        object : Clock {
+            override fun now() = Instant.parse(naa)
+        },
     )
+
+    private fun systemSakslogg(database: Database, sak: LagretSak): List<String> =
+        hentSakOppdatert(database)
+            .filter { it.sakId == sak.sakId.toString() && it.utfortAvRolle == AktorRolle.SYSTEM }
+            .map { it.notat }
 
     private fun nyInnsendingKrevd(sak: LagretSak, sluttrapportId: UUID) = EventData.SluttrapportNyInnsendingKrevd(
         sluttrapportId = sluttrapportId.toString(),
@@ -99,6 +126,87 @@ class LagreSluttrapportVurderingTest {
         val sakslogg = saksloggNotater(database, sak).single()
         assertEquals("Sluttrapport bekreftet", sakslogg.notat)
         assertEquals(ident, sakslogg.utfortAvIdent)
+    }
+
+    @Test
+    fun `bekreftet på sluttdatoen avslutter tiltaksgjennomføringen, og jobben publiserer ikke på nytt`() =
+        testApplicationWithDatabase {
+            val database = it.config.jdbcDatabase
+            val (sak, sluttrapportId) = lagreSakMedSluttrapport(database)
+            val paaSluttdatoen = Instant.parse("2026-12-31T22:30:00Z")
+
+            LagreSluttrapportBekreftet(database).handle(Event(1L, bekreftet(sak, sluttrapportId, paaSluttdatoen)))
+
+            val hendelse = hentTiltaksgjennomforingAvsluttet(database).single()
+            assertEquals(TiltaksgjennomforingAvsluttetArsakDomain.SLUTTRAPPORT_BEKREFTET, hendelse.arsak)
+            assertEquals(sluttrapportId.toString(), hendelse.sluttrapportId)
+            assertEquals(LocalDate(2026, 12, 31), hendelse.tiltaksperiodeTil)
+            assertEquals(paaSluttdatoen, hendelse.tidspunkt)
+            assertEquals(
+                listOf("Tiltaksgjennomføringen er avsluttet: sluttrapport bekreftet"),
+                systemSakslogg(database, sak),
+            )
+
+            assertEquals(0, jobb(database, "2027-01-02T12:00:00Z").kjor())
+            assertEquals(1, hentTiltaksgjennomforingAvsluttet(database).size)
+        }
+
+    @Test
+    fun `bekreftet etter sluttdatoen avslutter ikke, det gjør jobben`() = testApplicationWithDatabase {
+        val database = it.config.jdbcDatabase
+        val (sak, sluttrapportId) = lagreSakMedSluttrapport(database)
+
+        LagreSluttrapportBekreftet(database)
+            .handle(Event(1L, bekreftet(sak, sluttrapportId, Instant.parse("2026-12-31T23:00:00Z"))))
+
+        assertEquals(SluttrapportStatus.BEKREFTET.name, hentSluttrapport(database, sluttrapportId)[SluttrapportTable.status])
+        assertTrue(hentTiltaksgjennomforingAvsluttet(database).isEmpty())
+
+        assertEquals(1, jobb(database, "2027-01-01T00:00:00Z").kjor())
+        val hendelse = hentTiltaksgjennomforingAvsluttet(database).single()
+        assertEquals(TiltaksgjennomforingAvsluttetArsakDomain.SLUTTDATO_PASSERT, hendelse.arsak)
+        assertNull(hendelse.sluttrapportId)
+    }
+
+    @Test
+    fun `bekreftelse behandlet etter at jobben har publisert, gir ingen ny hendelse`() = testApplicationWithDatabase {
+        val database = it.config.jdbcDatabase
+        val (sak, sluttrapportId) = lagreSakMedSluttrapport(database)
+        assertEquals(1, jobb(database, "2027-01-01T00:00:00Z").kjor())
+
+        val resultat = LagreSluttrapportBekreftet(database)
+            .handle(Event(1L, bekreftet(sak, sluttrapportId, Instant.parse("2026-12-31T12:00:00Z"))))
+
+        assertIs<EventHandledResult.Success>(resultat)
+        assertEquals(SluttrapportStatus.BEKREFTET.name, hentSluttrapport(database, sluttrapportId)[SluttrapportTable.status])
+        assertEquals(1, hentTiltaksgjennomforingAvsluttet(database).size)
+        assertEquals(listOf("Tiltaksgjennomføringen er avsluttet: sluttdato passert"), systemSakslogg(database, sak))
+    }
+
+    @Test
+    fun `bekreftet uten innvilget vedtak feiler og lagrer ingenting`() = testApplicationWithDatabase {
+        val database = it.config.jdbcDatabase
+        val sak = lagreSoknadOgSak(database)
+        settStatus(database, sak, Saksstatus.INNVILGET)
+        val sluttrapportId = lagreSluttrapport(database, sak)
+
+        val resultat = LagreSluttrapportBekreftet(database).handle(Event(1L, bekreftet(sak, sluttrapportId)))
+
+        assertIs<EventHandledResult.TransientError>(resultat)
+        assertEquals(SluttrapportStatus.MOTTATT.name, hentSluttrapport(database, sluttrapportId)[SluttrapportTable.status])
+        assertTrue(saksloggNotater(database, sak).isEmpty())
+        assertTrue(hentTiltaksgjennomforingAvsluttet(database).isEmpty())
+    }
+
+    @Test
+    fun `ny innsending krevd avslutter ikke tiltaksgjennomføringen`() = testApplicationWithDatabase {
+        val database = it.config.jdbcDatabase
+        val (sak, sluttrapportId) = lagreSakMedSluttrapport(database)
+
+        LagreSluttrapportNyInnsendingKrevd(database).handle(Event(1L, nyInnsendingKrevd(sak, sluttrapportId)))
+
+        assertTrue(hentTiltaksgjennomforingAvsluttet(database).isEmpty())
+        assertTrue(systemSakslogg(database, sak).isEmpty())
     }
 
     @Test
@@ -195,8 +303,7 @@ class LagreSluttrapportVurderingTest {
     fun `oppgaven forsvinner når nyeste sluttrapport er vurdert, også om en eldre står som mottatt`() =
         testApplicationWithDatabase {
             val database = it.config.jdbcDatabase
-            val sak = lagreSoknadOgSak(database)
-            settStatus(database, sak, Saksstatus.INNVILGET)
+            val sak = lagreInnvilgetSak(database)
             val nyeste = lagreSluttrapport(database, sak, filnavn = "nyeste.pdf")
             // Før vakten på opplasting kunne en sak få flere sluttrapporter med status MOTTATT.
             transaction(database) {

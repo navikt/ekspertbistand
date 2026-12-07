@@ -13,6 +13,7 @@ import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.event.domain.ReturArsakDomain
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.SoknadDomainV2
+import no.nav.ekspertbistand.event.domain.TiltaksgjennomforingAvsluttetArsakDomain
 import no.nav.ekspertbistand.event.domain.VedleggDomain
 import no.nav.ekspertbistand.event.domain.VedtakDomain
 import no.nav.ekspertbistand.event.domain.VedtaksbrevDomain
@@ -179,6 +180,19 @@ object TestEventData {
             vurdertAvIdent = "Z123456",
             vurdertAvNavn = "Sara Saksbehandler",
             begrunnelse = "Vedlegget mangler signatur",
+            tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val tiltaksgjennomforingAvsluttet by lazy {
+        EventData.TiltaksgjennomforingAvsluttet(
+            sakId = sluttrapportMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            tiltaksperiodeFra = LocalDate(2026, 1, 1),
+            tiltaksperiodeTil = LocalDate(2026, 6, 30),
+            arsak = TiltaksgjennomforingAvsluttetArsakDomain.SLUTTRAPPORT_BEKREFTET,
+            sluttrapportId = sluttrapportMottatt.sluttrapportId,
             tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
         )
     }
@@ -819,6 +833,7 @@ object TestEventData {
         sluttrapportMottatt,
         sluttrapportBekreftet,
         sluttrapportNyInnsendingKrevd,
+        tiltaksgjennomforingAvsluttet,
         sakTildeltSaksbehandler,
         sakFrigjort,
         saksnotatOpprettet,
