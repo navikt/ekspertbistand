@@ -88,3 +88,7 @@ periode eller lignende), må endringen ta stilling til tiltakshistorikken:
       riktig.
 - [ ] Skal statusjobben la deltakelsen være? Jobben rører bare `KLAR_FOR_OPPSTART` og
       `GJENNOMFORES`.
+
+`TiltaksgjennomforingAvsluttet` publiseres når sluttdatoen har passert, eller når sluttrapporten
+er bekreftet senest på sluttdatoen. Kort 761 skal lytte på den og sette `AVSLUTTET`. Da forsvinner
+sluttdatologikken i statusjobben, og jobben setter bare `GJENNOMFORES`.

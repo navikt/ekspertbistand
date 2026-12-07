@@ -21,6 +21,7 @@ flowchart TD
     s_ArenaTilsagnsbrevProcessor[/"ArenaTilsagnsbrevProcessor"/]:::source
     s_ArenaTiltaksgjennomforingEndretProcessor[/"ArenaTiltaksgjennomforingEndretProcessor"/]:::source
     s_ArenaTiltakssakEndretProcessor[/"ArenaTiltakssakEndretProcessor"/]:::source
+    s_AvsluttTiltaksgjennomforing[/"AvsluttTiltaksgjennomforing"/]:::source
     s_BeslutterApi[/"BeslutterApi"/]:::source
     s_ForelopigVedtakApi[/"ForelopigVedtakApi"/]:::source
     s_RefusjonBeslutterApi[/"RefusjonBeslutterApi"/]:::source
@@ -73,6 +74,7 @@ flowchart TD
     e_TilskuddsbrevMottatt(["TilskuddsbrevMottatt"]):::event
     e_TilskuddsbrevMottattKildeAltinn(["TilskuddsbrevMottattKildeAltinn"]):::event
     e_TilskuddsbrevVist(["TilskuddsbrevVist"]):::event
+    e_TiltaksgjennomforingAvsluttet(["TiltaksgjennomforingAvsluttet"]):::event
     e_TiltaksgjennomforingOpprettet(["TiltaksgjennomforingOpprettet"]):::event
     e_VedtakFattet(["VedtakFattet"]):::event
     e_VedtaksbrevArbeidsgiverJournalfoert(["VedtaksbrevArbeidsgiverJournalfoert"]):::event
@@ -129,6 +131,7 @@ flowchart TD
     h_TildelRefusjonBeslutter["TildelRefusjonBeslutter"]:::handler
     h_TildelSaksbehandler["TildelSaksbehandler"]:::handler
     h_TilskuddsbrevVistNoop["TilskuddsbrevVistNoop"]:::handler
+    h_TiltaksgjennomforingAvsluttetNoop["TiltaksgjennomforingAvsluttetNoop"]:::handler
     h_VarsleArbeidsgiverSakOpprettet["VarsleArbeidsgiverSakOpprettet"]:::handler
     h_VarsleArbeidsgiverSoknadAvlyst["VarsleArbeidsgiverSoknadAvlyst"]:::handler
     h_VarsleArbeidsgiverSoknadGodkjent["VarsleArbeidsgiverSoknadGodkjent"]:::handler
@@ -146,6 +149,8 @@ flowchart TD
     s_ArenaTilsagnsbrevProcessor --> e_TilskuddsbrevMottattKildeAltinn
     s_ArenaTiltaksgjennomforingEndretProcessor --> e_SoknadAvlystIArena
     s_ArenaTiltakssakEndretProcessor --> e_SaksbehandlingStartetIArena
+    s_AvsluttTiltaksgjennomforing --> e_SakOppdatert
+    s_AvsluttTiltaksgjennomforing --> e_TiltaksgjennomforingAvsluttet
     s_BeslutterApi --> e_ForelopigVedtakReturnert
     s_BeslutterApi --> e_VedtakFattet
     h_DistribuerSoknadKopiDeltaker --> e_SoknadKopiDeltakerDistribuert
@@ -255,6 +260,7 @@ flowchart TD
     e_RefusjonskravTildeltBeslutter --> h_TildelRefusjonBeslutter
     e_SakTildeltSaksbehandler --> h_TildelSaksbehandler
     e_TilskuddsbrevVist --> h_TilskuddsbrevVistNoop
+    e_TiltaksgjennomforingAvsluttet --> h_TiltaksgjennomforingAvsluttetNoop
     e_SakOpprettet --> h_VarsleArbeidsgiverSakOpprettet
     e_SoknadAvlystIArena --> h_VarsleArbeidsgiverSoknadAvlyst
     e_TilsagnsdataLagret --> h_VarsleArbeidsgiverSoknadGodkjent
