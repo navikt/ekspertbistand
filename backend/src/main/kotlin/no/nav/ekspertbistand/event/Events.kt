@@ -18,6 +18,7 @@ import no.nav.ekspertbistand.event.domain.VedleggDomain
 import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
 import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.event.domain.ReturArsakDomain
+import no.nav.ekspertbistand.event.domain.TiltaksgjennomforingAvsluttetArsakDomain
 import no.nav.ekspertbistand.event.domain.VedtakDomain
 import no.nav.ekspertbistand.event.domain.VedtaksbrevDomain
 import no.nav.ekspertbistand.event.domain.tilSaksstatus
@@ -648,7 +649,8 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsument: [no.nav.ekspertbistand.event.handlers.LagreSluttrapportBekreftet].
+     * Konsument: [no.nav.ekspertbistand.event.handlers.LagreSluttrapportBekreftet], som også publiserer
+     * [TiltaksgjennomforingAvsluttet] når bekreftelsen kommer til og med sluttdatoen.
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -693,6 +695,43 @@ sealed interface EventData {
         init {
             require(vurdertAvNavn.isNotBlank()) { "vurdertAvNavn kan ikke være blank" }
             require(begrunnelse.isNotBlank()) { "begrunnelse kan ikke være blank" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Tiltaksgjennomføringen er avsluttet: sluttdatoen er passert, eller saksbehandler bekreftet
+     * sluttrapporten til og med sluttdatoen. Kommer én gang per sak, og bare for innvilgede saker med
+     * kilde `EKSPERTBISTAND`. Betyr ikke at saken er avsluttet.
+     *
+     * Publiseres av [no.nav.ekspertbistand.tiltaksgjennomforing.TiltaksgjennomforingAvsluttetJobb]
+     * ([TiltaksgjennomforingAvsluttetArsakDomain.SLUTTDATO_PASSERT]) eller av
+     * [no.nav.ekspertbistand.event.handlers.LagreSluttrapportBekreftet]
+     * ([TiltaksgjennomforingAvsluttetArsakDomain.SLUTTRAPPORT_BEKREFTET]), sammen med [SakOppdatert].
+     * [tiltaksperiodeTil] er inklusiv. [sluttrapportId] er satt bare ved bekreftelse. Har ingen
+     * personopplysninger. Se `specifications/tiltaksgjennomforing_avsluttet.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("tiltaksgjennomforingAvsluttet")
+    data class TiltaksgjennomforingAvsluttet(
+        val sakId: String,
+        val soknadId: String,
+        val tiltaksperiodeFra: LocalDate,
+        val tiltaksperiodeTil: LocalDate,
+        val arsak: TiltaksgjennomforingAvsluttetArsakDomain,
+        val sluttrapportId: String?,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require((arsak == TiltaksgjennomforingAvsluttetArsakDomain.SLUTTRAPPORT_BEKREFTET) == (sluttrapportId != null)) {
+                "sluttrapportId skal være satt bare når arsak er SLUTTRAPPORT_BEKREFTET"
+            }
         }
 
         override val aggregateRootId: String get() = soknadId
@@ -1360,6 +1399,10 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(SkrivSaksloggForSluttrapport::class))
         register(dependencies.create(LagreSluttrapportBekreftet::class))
         register(dependencies.create(LagreSluttrapportNyInnsendingKrevd::class))
+        register<EventData.TiltaksgjennomforingAvsluttet>("TiltaksgjennomforingAvsluttetNoop") { _ ->
+            // Konsumentene kommer i kort 760 (oppgave til arbeidsgiver) og 761 (tiltakshistorikk og statistikk).
+            EventHandledResult.Success()
+        }
         register(dependencies.create(LagreRefusjonskravNyInnsendingKrevd::class))
         register(dependencies.create(LagreRefusjonskravKontrollert::class))
         register(dependencies.create(LagreForelopigRefusjonsvurdering::class))
