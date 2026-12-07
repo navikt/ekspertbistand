@@ -159,14 +159,14 @@ Ingen.
 Ingen ny logikk. Filteret og mappingen er kopiert fra handleren, som ble gjennomgått i 743. Les
 likevel filteret, fordi det avgjør hvem som sendes til Team Valp.
 
-- [ ] Filteret: `VedtakFattet`, kilde `EKSPERTBISTAND`, utfall `INNVILGET`.
+- [x] Filteret: `VedtakFattet`, kilde `EKSPERTBISTAND`, utfall `INNVILGET`.
 
 ## Ferdig når
 
-- [ ] Test: innvilget sak uten deltakelse får deltakelse og én outbox-melding med samme innhold som
+- [x] Test: innvilget sak uten deltakelse får deltakelse og én outbox-melding med samme innhold som
       handleren lager.
-- [ ] Test: sak med deltakelse fra før får ingen ny outbox-melding.
-- [ ] Test: avslag, Arena-sak og vedtak uten tiltaksperiode gir ingen deltakelse, og
+- [x] Test: sak med deltakelse fra før får ingen ny outbox-melding.
+- [x] Test: avslag, Arena-sak og vedtak uten tiltaksperiode gir ingen deltakelse, og
       `handle` kaster ikke.
-- [ ] Deployet i dev. De 5 sakene har deltakelse, og outbox-meldingene er `PUBLISHED`.
+- [x] Deployet i dev. De 5 sakene har deltakelse, og outbox-meldingene er `PUBLISHED`.
 - [ ] Backfillen er fjernet, og raden i `projection_builder_state` er slettet i dev.
