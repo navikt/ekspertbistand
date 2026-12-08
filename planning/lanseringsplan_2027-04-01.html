@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidslinje: ekspertbistand fram til 1. april 2027</title>
+<style>
+  :root {
+    --w: 64px;
+    --label: 190px;
+    --ok: #06893a; --ok-1: #d3f0dc;
+    --wip: #c77300; --wip-1: #ffecc7;
+    --todo: #c30000; --todo-1: #fbe1e1;
+    --prod: #23262a;
+    --ferie: repeating-linear-gradient(45deg, #f1f2f4 0 6px, #e3e5e8 6px 12px);
+    --line: #d5d8dc;
+  }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #23262a; margin: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { margin: 0 0 20px; color: #4d545c; max-width: 80ch; }
+  .scroll { overflow-x: auto; padding-bottom: 8px; }
+  .chart { width: calc(var(--label) + 23 * var(--w)); position: relative; margin-top: 24px; }
+  .row { display: flex; border-bottom: 1px solid var(--line); }
+  .row > .label { width: var(--label); flex: none; padding: 8px 10px; font-weight: 600; position: sticky; left: 0; background: #fff; z-index: 3; }
+  .row > .label small { display: block; font-weight: 400; color: #5b6470; font-size: 12px; }
+  .lane { position: relative; width: calc(23 * var(--w)); flex: none; }
+  .lane.tall { height: 60px; }
+  .lane.mid { height: 40px; }
+  .lane.head { height: 24px; }
+  .bg { position: absolute; top: 0; bottom: 0; }
+  .bg.ferie { background: var(--ferie); }
+  .bg.wk { border-left: 1px solid #eef0f2; }
+  .cell { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #5b6470; }
+  .cell.month { justify-content: flex-start; padding-left: 6px; font-weight: 600; color: #23262a; border-left: 1px solid var(--line); }
+  .cell .d { display: block; font-size: 10px; color: #8a9199; }
+  .bar { position: absolute; top: 5px; bottom: 5px; border-radius: 6px; padding: 3px 6px; font-size: 12px; line-height: 1.2; overflow: hidden; border-left: 4px solid; display: flex; align-items: center; }
+  .bar span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .bar.ok { border-color: var(--ok); background: var(--ok-1); }
+  .bar.wip { border-color: var(--wip); background: var(--wip-1); }
+  .bar.todo { border-color: var(--todo); background: var(--todo-1); }
+  .bar.prod { background: var(--prod); border-color: var(--prod); color: #fff; font-weight: 600; justify-content: center; }
+  .bar.frist { background: #fff; border: 1px solid #aab0b7; border-left: 4px solid #c30000; font-weight: 600; }
+  .pin { position: absolute; top: 4px; font-size: 12px; white-space: nowrap; padding: 2px 6px; border-radius: 10px; background: #fff4d6; border: 1px solid #e5c766; }
+  .pin.low { top: 32px; }
+  .vline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid; z-index: 2; pointer-events: none; }
+  .vline .tag { position: absolute; top: -22px; left: -2px; font-size: 11px; font-weight: 600; white-space: nowrap; padding: 1px 5px; border-radius: 4px; color: #fff; }
+  .vline.na { border-color: #2f6fdb; } .vline.na .tag { background: #2f6fdb; }
+  .vline.fx { border-color: #c77300; border-left-style: dashed; } .vline.fx .tag { background: #c77300; }
+  .vline.frist { border-color: #c30000; } .vline.frist .tag { background: #c30000; }
+  .vline.april { border-color: #23262a; border-left-style: dashed; } .vline.april .tag { background: #23262a; }
+  .overlay { position: absolute; top: 24px; bottom: 0; left: var(--label); width: calc(23 * var(--w)); pointer-events: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0 24px; font-size: 13px; }
+  .legend i { display: inline-block; width: 22px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 6px; border-left: 4px solid; }
+  .frister { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 1200px; }
+  .frister section { border-top: 4px solid #c30000; padding-top: 6px; }
+  .frister h2 { font-size: 15px; margin: 0 0 6px; }
+  .frister p { margin: 0 0 6px; color: #4d545c; }
+  .frister ul { margin: 0; padding-left: 20px; }
+  .frister li { margin: 2px 0; }
+  @media print { body { margin: 8mm; } .scroll { overflow: visible; } }
+</style>
+</head>
+<body>
+<h1>Tidslinje: ekspertbistand fram til 1. april 2027</h1>
+<p class="lead">Én rad per område, som i statusoversikten i
+<a href="https://github.com/navikt/ekspertbistand/blob/lanseringsplan/planning/lanseringsplan_2027-04-01.md">lanseringsplanen</a>.
+Grønt er ferdig, gult pågår, og rødt gjenstår. Det grønne står i uka det ble ferdig. Det røde står i en mulig
+rekkefølge før fristen og er ikke fordelt på personer. Loddrette linjer viser fristene. Hold musepekeren over
+en stolpe for å se hele teksten. Status per 2.12.2026.</p>
+
+<div class="scroll"><div class="chart" id="chart"></div></div>
+<div class="legend" id="legend"></div>
+<div class="frister" id="frister"></div>
+
+<script>
+// Uke 44 2026 starter mandag 26.10.2026. Alle posisjoner regnes i uker fra den datoen.
+const START = new Date(2026, 9, 26);
+const WEEKS = [44,45,46,47,48,49,50,51,52,53,1,2,3,4,5,6,7,8,9,10,11,12,13];
+const idx = w => WEEKS.indexOf(w);
+const DAY = 864e5;
+const offsetOf = d => (d - START) / DAY / 7;
+
+// Status: ok = ferdig, wip = pågår eller delvis ferdig, todo = gjenstår, prod = i prod eller go-live.
+// [status, tekst, første uke, siste uke]
+const OMRADER = [
+  { navn: 'Søknad', gjenstar: 'ingenting', stolper: [
+    ['ok', '🧹 Makssats, sletterutiner, H1 og H2', 44, 44],
+    ['ok', '🧹 Utgiftsbeskrivelsen fjernet', 45, 45],
+    ['prod', '🚀 🪪 📨 Aa-reg og kopi til deltaker i prod', 46, 46],
+    ['ok', '🛤️ Ny rute, kvittering, 🐛 utkast', 47, 47],
+    ['ok', 'Info om sletting etter 1 år (595)', 49, 49],
+  ] },
+  { navn: 'Saksbehandling', gjenstar: 'cirka 10 dager', stolper: [
+    ['ok', '🧹 Småfiks i GUI', 46, 46],
+    ['ok', '⚖️ Automatiske vilkår, breadcrumb, 📜 598', 47, 47],
+    ['ok', '⚖️ Tre nye vilkår, notat, virksomhetstype', 48, 48],
+    ['wip', '📝 QA av brevmalene med fag (678)', 49, 50],
+    ['todo', 'Permalenker, KRR, småfiks (764, 719, 765, 766)', 51, 51],
+    ['todo', 'Idempotens i API-ene (694)', 1, 2],
+    ['todo', 'Andre tiltak, lenker, Arena-saker (746, 710, 734)', 3, 4],
+  ] },
+  { navn: 'Etter vedtak', sub: 'brev, journalføring, varsel', gjenstar: 'ingenting', stolper: [
+    ['ok', '🗄️📝 Vedtaksbrev til arbeidsgiver, 🛤️ vedtak på ny rute', 45, 46],
+    ['ok', '🔔 Varsel om vedtak, 🗄️ sladding', 47, 47],
+    ['ok', '🗄️📬 Vedtaksbrev til deltaker (646, 599)', 48, 49],
+  ] },
+  { navn: 'Økonomi (OeBS)', gjenstar: 'cirka 13 dager', stolper: [
+    ['ok', '🏦 Klient og bestilling, 🔢 sak-ID', 44, 44],
+    ['ok', '🏦 Runde 1 godkjent i T1', 46, 46],
+    ['ok', '🏦 Status fra OeBS, kjører i dev', 47, 47],
+    ['ok', '🏦 Kostnadssted (728)', 48, 48],
+    ['ok', '🏦 Kostnadssted er behandlende enhet (727)', 49, 49],
+    ['todo', '🏦 Koble fra kostnadsstedvelgeren (772)', 50, 50],
+    ['todo', '💸 Faktura og oppgjør (679)', 1, 4],
+    ['todo', '🏦 Runde 2 i T1 (756)', 5, 6],
+    ['todo', '🏦 Økonomisystem, OeBS i prod (690, 757)', 8, 9],
+  ] },
+  { navn: 'Refusjon og sluttrapport', gjenstar: 'cirka 22 dager', stolper: [
+    ['ok', '🧾 Refusjon på saken og i oversikten', 46, 46],
+    ['ok', '🛤️ Refusjon på ny rute, 🧾 mottatt', 47, 47],
+    ['ok', '📤 Figma, sluttrapport vurdert, nytt krav, 🧾 godkjenning (758)', 48, 48],
+    ['wip', '🧾 Avslag med forhåndsvarsel (716)', 49, 51],
+    ['todo', '📝🗄️ Vedtaksbrev om refusjonen, kvittering (767)', 1, 1],
+    ['todo', '🗄️ Journalføre sluttrapporten (701), 745', 2, 2],
+    ['todo', '📣 Oppgave om sluttrapport (760)', 3, 3],
+    ['todo', '📣 💸 Varsler, påminnelser, avslutte sak, frigjøre beløp (752, 751, 753)', 5, 6],
+    ['prod', '📤 Åpne i prod', 11, 11],
+  ] },
+  { navn: 'Trekke, avvise, avbryte', gjenstar: 'cirka 13 dager', stolper: [
+    ['todo', '🚫 Trekke og avvise (739, 740)', 50, 51],
+    ['todo', '🚫 Brev, varsel og journalføring', 1, 3],
+    ['todo', '🚫 Avbryte tiltaket (741)', 4, 6],
+  ] },
+  { navn: 'Prodsetting', sub: 'og overgang fra Arena', gjenstar: 'cirka 19 dager', stolper: [
+    ['ok', '📡 Tiltakshistorikk hos Valp (743)', 48, 49],
+    ['todo', '📡 Tiltaksgjennomføring avsluttet, tiltakshistorikk og saksstatistikk (759, 761)', 50, 50],
+    ['todo', '🧾 Rekkefølge på hendelsene (768)', 51, 51],
+    ['todo', '📡 Salesforce (552)', 5, 5],
+    ['todo', '📡 Hvor løsningen åpnes fra (711)', 6, 6],
+    ['todo', '🚦 Prod-manifest, Entra-grupper (754, 687)', 7, 7],
+    ['todo', '🧪 Akseptansetest og opplæring (755)', 8, 9],
+    ['prod', '🚀 Go-live', 11, 11],
+  ] },
+  { navn: 'Etterlevelse og drift', gjenstar: 'cirka 19 dager', stolper: [
+    ['ok', 'Klient i token (633)', 47, 47],
+    ['ok', 'ROS ferdig, 📜 ArcSight teknisk ferdig', 48, 48],
+    ['todo', 'ClamAV, alerts (762, 619)', 50, 50],
+    ['todo', '🛡️ Stanse og slette (584)', 1, 2],
+    ['todo', '🛡️ Slette ved trekk (607)', 3, 3],
+    ['todo', 'Auditlogging (554)', 4, 4],
+    ['todo', 'UU-tester (593)', 5, 5],
+    ['todo', 'DR testet (591)', 6, 6],
+    ['todo', 'Behandlingskatalog, ROS godkjent (665, 582)', 7, 7],
+    ['todo', '📜 Siste gjennomgang', 11, 11],
+  ] },
+];
+
+const FRISTER = [
+  { uke: 7, dato: new Date(2027, 1, 20), kort: 'Uke 7: klart til akseptansetest', cls: 'fx',
+    hvorfor: 'Akseptansetest og opplæring går i uke 8 og 9. Det vi endrer etterpå, må testes på nytt.',
+    hva: ['🧾 Avslag på refusjonskrav med forhåndsvarsel', '📝🗄️ Vedtaksbrevet om refusjonen', '💸 Utbetaling testet mot OeBS i T1', '💸 Avslutte saken og frigjøre beløpet', '📣 Varsler og påminnelser til arbeidsgiver', '🚫 Trekke, avvise og avbryte', '📡 Hendelsen når tiltaksgjennomføringen er avsluttet', '🧾 Rekkefølgen på hendelsene er gått gjennom'] },
+  { uke: 9, dato: new Date(2027, 2, 6), kort: 'Uke 9: prodklar', cls: 'fx',
+    hvorfor: 'To uker til å rette feil fra akseptansetesten og gjøre overgangen. Saksbehandlerne må rekke å be om tilgang.',
+    hva: ['ROS godkjent, behandlingskatalog', 'Auditlogging, alerts, UU-tester, DR testet', '🛡️ Stanse behandling og slette', '🚦 Saksbehandling i prod bak tilgangsgruppene, gruppene synlige', '🏦 OeBS skrudd på i prod, registrert som økonomisystem', '📡 Salesforce og Team Valp har testet mottaket', '🧪 Akseptansetest ferdig, generalprøve i dev'] },
+  { uke: 11, dato: new Date(2027, 2, 20), kort: 'Uke 11: go-live (19.3.)', cls: 'frist',
+    hvorfor: 'Fristen er 1. april. Påsken er i uke 12 og 13, og vi prodsetter ikke i påskeuka.',
+    hva: ['🚦 Arena stenger for nye saker, søknader går til oss', '📤 Refusjon og sluttrapport åpnet for arbeidsgiver i prod', '📜 Siste gjennomgang av oppslagsloggen og ArcSight'] },
+];
+const EKSTERNT = [[49,'📌 Salesforce: mottak av data'],[2,'📌 OeBS: klar for runde 2 (faktura)',true],[6,'📌 Valp: lesetilgang i prod']];
+const FERIE = [[52,53,'Jul og nyttår'],[8,8,'Vinterferie (uke 8 eller 9)'],[12,12,'Påske'],[13,13.2,'2. påskedag']];
+const LINJER = [
+  ['na', 'Nå', Math.max(0, Math.min(23, offsetOf(new Date())))],
+  ...FRISTER.map(f => [f.cls, f.kort.split(':')[0], offsetOf(f.dato)]),
+  ['april', '1.4', offsetOf(new Date(2027, 3, 1))],
+];
+
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const place = (e, from, to) => { e.style.left = `calc(${from} * var(--w))`; e.style.width = `calc(${to - from} * var(--w))`; return e; };
+const chart = document.getElementById('chart');
+
+function row(label, sub, laneCls) {
+  const r = el('div', 'row'); const l = el('div', 'label', label);
+  if (sub) l.appendChild(el('small', null, sub));
+  const lane = el('div', 'lane ' + laneCls);
+  WEEKS.forEach((_, i) => lane.appendChild(place(el('div', 'bg wk'), i, i + 1)));
+  FERIE.forEach(([a, b, t]) => { const f = place(el('div', 'bg ferie'), idx(a), idx(Math.floor(b)) + (b % 1 || 1)); f.title = t; lane.appendChild(f); });
+  r.append(l, lane); chart.appendChild(r); return lane;
+}
+
+// Måned og uke
+const mnd = ['jan','feb','mar','apr','mai','jun','jul','aug','sep','okt','nov','des'];
+const mLane = row('', null, 'head');
+let prev = -1, startI = 0;
+const flushMonth = (m, a, b) => mLane.appendChild(place(el('div', 'cell month', mnd[m] + (m === 0 ? ' 2027' : m === 9 ? ' 2026' : '')), a, b));
+for (let i = 0; i <= 23; i++) {
+  const m = i < 23 ? new Date(START.getTime() + (i * 7 + 3) * DAY).getMonth() : -2;
+  if (m !== prev) { if (prev !== -1) flushMonth(prev, startI, i); prev = m; startI = i; }
+}
+const wLane = row('Uke', null, 'mid');
+WEEKS.forEach((w, i) => {
+  const mon = new Date(START.getTime() + i * 7 * DAY);
+  const c = place(el('div', 'cell'), i, i + 1);
+  c.innerHTML = `<div style="text-align:center"><b>${w}</b><span class="d">${mon.getDate()}.${mon.getMonth() + 1}.</span></div>`;
+  wLane.appendChild(c);
+});
+
+// Frister
+const fLane = row('Frister', 'må være på plass innen', 'tall');
+FRISTER.forEach(f => { const x = offsetOf(f.dato); const b = place(el('div', 'bar frist'), x - 2, x); b.title = `${f.kort}. ${f.hvorfor}`; b.appendChild(el('span', null, f.kort.split(': ')[1])); fLane.appendChild(b); });
+
+// Områder
+for (const o of OMRADER) {
+  const lane = row(o.navn, (o.sub ? o.sub + ' · ' : '') + 'gjenstår ' + o.gjenstar, 'tall');
+  o.stolper.forEach(([st, t, a, b]) => {
+    const bar = place(el('div', 'bar ' + st), idx(a), idx(b) + 1);
+    bar.title = `${t} (uke ${a}${a === b ? '' : '–' + b})`;
+    bar.appendChild(el('span', null, t)); lane.appendChild(bar);
+  });
+}
+
+// Eksternt
+const eLane = row('Eksterne svar', 'må være på plass', 'tall');
+EKSTERNT.forEach(([w, t, low]) => { const p = el('div', 'pin' + (low ? ' low' : ''), t); p.style.left = `calc(${idx(w)} * var(--w) + 2px)`; eLane.appendChild(p); });
+
+// Loddrette linjer
+const ov = el('div', 'overlay');
+LINJER.forEach(([cls, t, x]) => { const v = el('div', 'vline ' + cls); v.style.left = `calc(${x} * var(--w))`; v.appendChild(el('span', 'tag', t)); ov.appendChild(v); });
+chart.appendChild(ov);
+
+document.getElementById('legend').innerHTML = `
+  <span><i style="background:var(--ok-1);border-color:var(--ok)"></i>Ferdig</span>
+  <span><i style="background:var(--wip-1);border-color:var(--wip)"></i>Pågår</span>
+  <span><i style="background:var(--todo-1);border-color:var(--todo)"></i>Gjenstår</span>
+  <span><i style="background:var(--prod);border-color:var(--prod)"></i>Prodsetting</span>
+  <span><i style="background:var(--ferie);border-color:#aab0b7"></i>Ferie og fridager</span>
+  <span><i style="background:#fff4d6;border-color:#e5c766"></i>Eksternt svar må være på plass</span>`;
+
+const fr = document.getElementById('frister');
+FRISTER.forEach(f => {
+  const sec = el('section'); sec.style.borderColor = f.cls === 'frist' ? '#c30000' : '#c77300';
+  sec.appendChild(el('h2', null, f.kort)); sec.appendChild(el('p', null, f.hvorfor));
+  const ul = el('ul'); f.hva.forEach(t => ul.appendChild(el('li', null, t))); sec.appendChild(ul);
+  fr.appendChild(sec);
+});
+</script>
+</body>
+</html>
