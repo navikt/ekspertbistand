@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_VEDTAK_SOKNAD_ID } from "../../mocks/handlers";
 import { server } from "../../test/server";
 import { renderSkjema } from "../../test/skjemaV2";
+import { refusjonsforhandsvarselPath } from "../api/refusjonsforhandsvarsel";
 import {
   EKSPERTBISTAND_API_PATH,
   EKSPERTBISTAND_REFUSJON_PATH,
@@ -79,6 +80,87 @@ const ventPaVedtak = (status: string) =>
   screen.findByRole("heading", { level: 2, name: status }, { timeout: 5000 });
 
 describe("VedtakPage", () => {
+  it("viser endelig refusjonsavslag med begrunnelse og brevutkast, ikke godkjenning med null kroner", async () => {
+    const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+    server.use(
+      http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
+        HttpResponse.json({ ...refusjon, status: "AVSLATT" })
+      ),
+      http.get(EKSPERTBISTAND_REFUSJON_VEDTAK_PATH(id), () =>
+        HttpResponse.json({
+          utfall: "AVSLAA",
+          godkjentBelopKroner: 0,
+          begrunnelseArbeidsgiver: "Utgiftene gjelder ikke ekspertbistand.",
+          vedtaksdato: "2026-11-26",
+        })
+      )
+    );
+    renderSkjema(vedtakssiden(id));
+    await ventPaVedtak("Refusjonskrav avslått");
+    expect(await screen.findByText("Utgiftene gjelder ikke ekspertbistand.")).toBeVisible();
+    expect(screen.getByText(/Brevet er et utkast/)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Last ned utkast til vedtaksbrev om avslag (PDF)" })
+    ).toHaveAttribute("href", EKSPERTBISTAND_REFUSJON_BREVUTKAST_PATH(id));
+    expect(screen.queryByText(/0 kr godkjent/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Søk refusjon" })).not.toBeInTheDocument();
+  });
+
+  it("lar arbeidsgiver åpne svarskjemaet etter fristen og returnere til kvittering på vedtakssiden", async () => {
+    const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+    const kravId = "00000000-0000-4000-8000-000000000075";
+    const varselPath = refusjonsforhandsvarselPath(id, kravId);
+    let harSvart = false;
+    server.use(
+      http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
+        HttpResponse.json({ ...refusjon, refusjonskravId: kravId })
+      ),
+      http.get(varselPath, () =>
+        HttpResponse.json({
+          id: "00000000-0000-4000-8000-000000000076",
+          status: "SENDT",
+          begrunnelseArbeidsgiver: "Vi trenger flere opplysninger.",
+          sendtTidspunkt: "2020-01-01T10:00:00Z",
+          svarfrist: "2020-01-22",
+          journalfoert: true,
+          varslet: true,
+          kanSvare: !harSvart,
+          stengtArsak: harSvart ? "ALLEREDE_BESVART" : null,
+          svar: harSvart
+            ? {
+                id: "00000000-0000-4000-8000-000000000077",
+                tekst: "Dette er nye opplysninger.",
+                innsendtTidspunkt: "2026-11-30T10:00:00Z",
+                vedlegg: [],
+              }
+            : null,
+        })
+      ),
+      http.get(
+        `${varselPath}/brev`,
+        () => new HttpResponse("%PDF-mock", { headers: { "Content-Type": "application/pdf" } })
+      ),
+      http.post(`${varselPath}/svar`, async ({ request }) => {
+        expect((await request.formData()).get("tekst")).toBe("Dette er nye opplysninger.");
+        harSvart = true;
+        return HttpResponse.json({ id: "svar-id" }, { status: 201 });
+      })
+    );
+    renderSkjema(vedtakssiden(id));
+    await userEvent.click(await screen.findByRole("button", { name: "Send nye opplysninger" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Send nye opplysninger" })
+    ).toBeVisible();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: /Nye opplysninger/ }),
+      "Dette er nye opplysninger."
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send inn" }));
+    expect(await screen.findByText("Nye opplysninger er sendt inn.")).toBeVisible();
+    expect(await screen.findByText("Dette er nye opplysninger.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Send nye opplysninger" })).not.toBeInTheDocument();
+  });
+
   it("viser åpent avvisningskort, beskjed og knapp for nytt refusjonskrav", async () => {
     const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
     server.use(

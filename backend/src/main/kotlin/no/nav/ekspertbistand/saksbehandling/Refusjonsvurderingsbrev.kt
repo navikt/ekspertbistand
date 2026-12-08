@@ -5,8 +5,8 @@ import kotlinx.serialization.Serializable
 import no.nav.ekspertbistand.refusjon.Refusjonsutfall
 
 /**
- * Payload til foreløpig vurdering og vedtak om refusjon (mal `refusjonsvurderingArbeidsgiverGodkjent`).
- * Brevet er et utkast. Bare forhåndsvisning, ingen journalføring. Se `specifications/godkjenn_refusjonskrav.md`.
+ * Payload til brevutkast for godkjenning eller avslag på refusjonskrav.
+ * Bare forhåndsvisning, ingen journalføring. Se `specifications/avsla_refusjonskrav.md`.
  */
 @Serializable
 data class RefusjonsvurderingsbrevData(
@@ -20,6 +20,7 @@ data class RefusjonsvurderingsbrevData(
     val begrunnelseArbeidsgiver: String?,
     val navEnhet: String?,
     val saksbehandler: String?,
+    val avslatt: Boolean = false,
 )
 
 fun refusjonsvurderingsbrevData(
@@ -44,4 +45,5 @@ fun refusjonsvurderingsbrevData(
     begrunnelseArbeidsgiver = begrunnelseArbeidsgiver,
     navEnhet = navEnhet,
     saksbehandler = saksbehandler,
+    avslatt = utfall == Refusjonsutfall.AVSLAA,
 )

@@ -1,0 +1,1 @@
+CREATE INDEX CONCURRENTLY idx_vedlegg_forhandsvarsel_svar ON vedlegg(forhandsvarsel_svar_id);

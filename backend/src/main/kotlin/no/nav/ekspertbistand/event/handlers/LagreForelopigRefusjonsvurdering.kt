@@ -7,6 +7,7 @@ import no.nav.ekspertbistand.event.EventHandler
 import no.nav.ekspertbistand.event.IdempotencyGuard.Companion.idempotencyGuard
 import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.refusjon.lagreForelopigRefusjonsvurdering
+import no.nav.ekspertbistand.refusjon.fullforRefusjonsvurderingSending
 import no.nav.ekspertbistand.saksbehandling.AktorRolle
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.slf4j.LoggerFactory
@@ -37,7 +38,11 @@ class LagreForelopigRefusjonsvurdering(private val database: Database) : EventHa
             soknadId = data.soknadId,
             refusjonskravId = data.refusjonskravId,
             tidspunkt = data.tidspunkt,
-            lagre = { ider -> lagreForelopigRefusjonsvurdering(ider.sakId, data, event.id) },
+            lagre = { ider ->
+                lagreForelopigRefusjonsvurdering(ider.sakId, data, event.id).also { lagret ->
+                    fullforRefusjonsvurderingSending(ider.refusjonskravId, event.id, lagret, data.tidspunkt)
+                }
+            },
             sakslogg = {
                 EventData.SakOppdatert(
                     sakId = data.sakId,
@@ -47,6 +52,7 @@ class LagreForelopigRefusjonsvurdering(private val database: Database) : EventHa
                     notat = when (data.utfall) {
                         RefusjonsutfallDomain.GODKJENN -> "Refusjonskrav sendt til beslutter"
                         RefusjonsutfallDomain.GODKJENN_REDUSERT -> "Refusjonskrav med redusert beløp sendt til beslutter"
+                        RefusjonsutfallDomain.AVSLAA -> "Avslag på refusjonskrav sendt til beslutter"
                     },
                     tidspunkt = data.tidspunkt,
                 )

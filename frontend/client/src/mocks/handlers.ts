@@ -35,8 +35,9 @@ type MockRefusjonVedlegg = { id: string; filnavn: string; storrelse: number; inn
 const refusjonStore = new Map<
   string,
   {
+    refusjonskravId: string;
     belopKroner: number;
-    status: "MOTTATT" | "NY_INNSENDING_KREVES" | "GODKJENT";
+    status: "MOTTATT" | "NY_INNSENDING_KREVES" | "GODKJENT" | "AVSLATT";
     vurdertTidspunkt: string | null;
     begrunnelse: string | null;
     opprettet: string;
@@ -936,6 +937,7 @@ export const handlers = [
       );
     }
     refusjonStore.set(id, {
+      refusjonskravId: randomId(),
       status: "MOTTATT",
       vurdertTidspunkt: null,
       begrunnelse: null,
@@ -962,6 +964,7 @@ export const handlers = [
     }
     return HttpResponse.json(
       {
+        refusjonskravId: status.refusjonskravId,
         belopKroner: status.belopKroner,
         status: status.status,
         vurdertTidspunkt: status.vurdertTidspunkt,
@@ -977,6 +980,39 @@ export const handlers = [
       { status: 200 }
     );
   }),
+  http.get(
+    `${EKSPERTBISTAND_API_PATH}/:id/refusjon/:refusjonskravId/forhandsvarsel`,
+    async ({ params }) => {
+      await ensureSkjemaStoreLoaded();
+      const id = getParamValue(params.id);
+      const refusjonskravId = getParamValue(params.refusjonskravId);
+      if (!id || !refusjonskravId) {
+        return HttpResponse.json({ message: "ugyldig id" }, { status: 400 });
+      }
+      if (!skjemaStore.has(id)) {
+        return HttpResponse.json({ message: "søknad ikke funnet" }, { status: 404 });
+      }
+      const status = refusjonStore.get(id);
+      if (!status || status.refusjonskravId !== refusjonskravId) {
+        return HttpResponse.json({ message: "forhåndsvarsel ikke funnet" }, { status: 404 });
+      }
+      return HttpResponse.json(
+        {
+          id: null,
+          status: "IKKE_SENDT",
+          begrunnelseArbeidsgiver: null,
+          sendtTidspunkt: null,
+          svarfrist: null,
+          journalfoert: false,
+          varslet: false,
+          kanSvare: false,
+          stengtArsak: null,
+          svar: null,
+        },
+        { status: 200 }
+      );
+    }
+  ),
   http.get(`${EKSPERTBISTAND_API_PATH}/:id/refusjon/vedlegg/:vedleggId`, async ({ params }) => {
     await ensureSkjemaStoreLoaded();
     const id = getParamValue(params.id);

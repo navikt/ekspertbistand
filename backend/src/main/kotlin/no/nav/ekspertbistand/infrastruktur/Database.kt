@@ -80,6 +80,7 @@ class DbConfig(
 
     val flywayConfig: FluentConfiguration by lazy {
         Flyway.configure()
+            .configuration(mapOf("flyway.postgresql.transactional.lock" to "false"))
             .initSql("select 1")
             .dataSource(hikari)
             .locations("db/migration") // default = db/migration, just being explicit

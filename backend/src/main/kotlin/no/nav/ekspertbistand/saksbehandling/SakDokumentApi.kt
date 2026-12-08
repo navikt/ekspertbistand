@@ -192,6 +192,7 @@ suspend fun Application.configureSakDokumentApiV1() {
                                     godkjentBelopKroner = it.godkjentBelopOre / 100,
                                     fattetAvNavn = it.fattetAvNavn,
                                     fattetTidspunkt = it.fattetTidspunkt,
+                                    begrunnelseArbeidsgiver = it.begrunnelseArbeidsgiver,
                                 )
                             },
                         )
@@ -225,12 +226,13 @@ suspend fun Application.configureSakDokumentApiV1() {
                             ?: return@transaction null
                         val vurdering = when (krav.status) {
                             RefusjonskravStatuskode.KONTROLLERT -> null
-                            RefusjonskravStatuskode.TIL_BESLUTNING, RefusjonskravStatuskode.GODKJENT ->
+                            RefusjonskravStatuskode.TIL_BESLUTNING,
+                            RefusjonskravStatuskode.GODKJENT, RefusjonskravStatuskode.AVSLATT ->
                                 krav.sisteVurdering ?: return@transaction null
                             RefusjonskravStatuskode.MOTTATT, RefusjonskravStatuskode.NY_INNSENDING_KREVES ->
                                 return@transaction null
                         }
-                        val vedtak = if (krav.status == RefusjonskravStatuskode.GODKJENT) {
+                        val vedtak = if (krav.status in setOf(RefusjonskravStatuskode.GODKJENT, RefusjonskravStatuskode.AVSLATT)) {
                             hentRefusjonsvedtak(kravId) ?: return@transaction null
                         } else null
                         hentRefusjonsvurderingsbrevData(

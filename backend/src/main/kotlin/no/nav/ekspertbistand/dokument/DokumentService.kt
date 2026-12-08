@@ -26,6 +26,7 @@ import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
 import no.nav.ekspertbistand.saksbehandling.somBrevdato
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrevMal
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
+import no.nav.ekspertbistand.event.domain.RefusjonsforhandsvarselDomain
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -44,6 +45,15 @@ class DokumentService(
     private val samtidigeKonverteringer: Int = 4,
 ) {
     private val semaphore = Semaphore(samtidigeKonverteringer)
+
+    suspend fun genererRefusjonsforhandsvarselPdf(data: RefusjonsforhandsvarselDomain): ByteArray {
+        require(data.malversjon == 1) { "Ukjent malversjon for forhåndsvarsel" }
+        val json = JsonObject(defaultJson.encodeToJsonElement(data.brev).jsonObject + mapOf(
+            "kravDato" to JsonPrimitive(data.kravDato),
+            "svarfrist" to JsonPrimitive(data.svarfrist),
+        ))
+        return renderPdf("refusjonsforhandsvarselArbeidsgiverV1", json)
+    }
 
     /**
      * Søknaden som journalføres på arbeidsgivermappa. Har deltakeren [adressebeskyttelse], sladdes navn og
@@ -110,7 +120,10 @@ class DokumentService(
 
     suspend fun genererRefusjonsvurderingsbrevPdf(data: RefusjonsvurderingsbrevData): ByteArray {
         val json = defaultJson.encodeToJsonElement(data).jsonObject
-        return renderPdf("refusjonsvurderingArbeidsgiverGodkjent", json)
+        return renderPdf(
+            if (data.avslatt) "refusjonsvurderingArbeidsgiverAvslatt" else "refusjonsvurderingArbeidsgiverGodkjent",
+            json,
+        )
     }
 
     private suspend fun renderPdf(templateName: String, data: JsonObject): ByteArray {

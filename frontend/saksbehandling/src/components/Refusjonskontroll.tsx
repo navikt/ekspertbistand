@@ -32,6 +32,7 @@ import ReturInfoKort from "./beslutning/ReturInfoKort";
 import { RefusjonGodkjent, RefusjonTilBeslutning } from "./refusjon/RefusjonBeslutning";
 import RefusjonVurderingSteg, {
   type RedusertRefusjonSkjema,
+  type RefusjonVurderingsvalg,
 } from "./refusjon/RefusjonVurderingSteg";
 
 type Props = {
@@ -52,9 +53,10 @@ export default function Refusjonskontroll({
   const sakId = sak.sakId;
   const erKontrollert = refusjon.status === "KONTROLLERT";
   // Et kontrollert krav har allerede fått «Ja» i steg 1.
-  const [valg, setValg] = useState(erKontrollert ? "ja" : "");
+  const [kontrollvalg, setKontrollvalg] = useState(erKontrollert ? "ja" : "");
   const [valgtSteg, setSteg] = useState<1 | 2 | null>(null);
-  const [utfall, setUtfall] = useState<Refusjonsutfall | null>(
+  const [kreverNyForhandsvisning, setKreverNyForhandsvisning] = useState(false);
+  const [utfall, setUtfall] = useState<RefusjonVurderingsvalg | null>(
     refusjon.sisteRetur ? (refusjon.forelopigVurdering?.utfall ?? null) : null
   );
   const [redusertSkjema, setRedusertSkjema] = useState<RedusertRefusjonSkjema>({
@@ -63,6 +65,10 @@ export default function Refusjonskontroll({
         ? String(refusjon.forelopigVurdering.godkjentBelopKroner)
         : "",
     begrunnelse: refusjon.forelopigVurdering?.begrunnelseArbeidsgiver ?? "",
+    avslagsbegrunnelse:
+      refusjon.forelopigVurdering?.utfall === "AVSLAA"
+        ? (refusjon.forelopigVurdering.begrunnelseArbeidsgiver ?? "")
+        : "",
   });
   const [arsaker, setArsaker] = useState<RefusjonskravArsak[]>([]);
   const [arsaksfeil, setArsaksfeil] = useState(false);
@@ -80,7 +86,7 @@ export default function Refusjonskontroll({
     return <RefusjonTilBeslutning sak={sak} refusjon={refusjon} />;
   }
 
-  if (refusjon.status === "GODKJENT") {
+  if (refusjon.status === "GODKJENT" || refusjon.status === "AVSLATT") {
     return <RefusjonGodkjent sak={sak} refusjon={refusjon} />;
   }
 
@@ -157,10 +163,12 @@ export default function Refusjonskontroll({
         <RefusjonVurderingSteg
           sak={sak}
           refusjon={refusjon}
-          utfall={utfall}
-          setUtfall={setUtfall}
+          valg={utfall}
+          setValg={setUtfall}
           skjema={redusertSkjema}
           setSkjema={setRedusertSkjema}
+          kreverNyForhandsvisning={kreverNyForhandsvisning}
+          onGrunnlagEndret={() => setKreverNyForhandsvisning(true)}
           onSendt={onSendt}
           onForrige={() => setSteg(1)}
         />
@@ -199,9 +207,9 @@ export default function Refusjonskontroll({
             <>
               <Select
                 label="Kan refusjonskravet behandles med dokumentasjonen som er mottatt?"
-                value={valg}
+                value={kontrollvalg}
                 onChange={(event) => {
-                  setValg(event.target.value);
+                  setKontrollvalg(event.target.value);
                   setArsaker([]);
                   setArsaksfeil(false);
                 }}
@@ -211,7 +219,7 @@ export default function Refusjonskontroll({
                 <option value="ja">Ja</option>
                 <option value="nei">Nei, arbeidsgiver må sende inn refusjonskravet på nytt</option>
               </Select>
-              {valg === "ja" && venterPåSluttrapport && sluttrapport.error && (
+              {kontrollvalg === "ja" && venterPåSluttrapport && sluttrapport.error && (
                 <LocalAlert status="warning" role="alert">
                   <LocalAlert.Header>
                     <LocalAlert.Title>Kunne ikke sjekke sluttrapporten</LocalAlert.Title>
@@ -219,7 +227,7 @@ export default function Refusjonskontroll({
                   <LocalAlert.Content>Last siden på nytt og prøv igjen.</LocalAlert.Content>
                 </LocalAlert>
               )}
-              {valg === "ja" && venterPåSluttrapport && !sluttrapport.error && (
+              {kontrollvalg === "ja" && venterPåSluttrapport && !sluttrapport.error && (
                 <LocalAlert status="warning">
                   <LocalAlert.Header>
                     <LocalAlert.Title>{SLUTTRAPPORT_IKKE_BEKREFTET_TEKST}</LocalAlert.Title>
@@ -230,7 +238,7 @@ export default function Refusjonskontroll({
                   </LocalAlert.Content>
                 </LocalAlert>
               )}
-              {valg === "ja" && !venterPåSluttrapport && (
+              {kontrollvalg === "ja" && !venterPåSluttrapport && (
                 <Button
                   type="button"
                   loading={kontroll.isSaving || sluttrapport.isLoading}
@@ -239,7 +247,7 @@ export default function Refusjonskontroll({
                   Neste
                 </Button>
               )}
-              {valg === "nei" && (
+              {kontrollvalg === "nei" && (
                 <>
                   <CheckboxGroup
                     legend="Beskriv hva arbeidsgiver må rette opp i"
@@ -269,7 +277,7 @@ export default function Refusjonskontroll({
               )}
             </>
           )}
-          {(valg === "nei" || erMottatt) && (
+          {(kontrollvalg === "nei" || erMottatt) && (
             <Button
               type="button"
               loading={isSaving}

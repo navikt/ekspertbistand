@@ -97,7 +97,7 @@ test("kan godkjenne refusjonskrav og sende til beslutter", async ({ page }) => {
   await kontrollvalg(page).selectOption("ja");
   await page.getByRole("button", { name: "Neste" }).click();
   await expect(page.getByRole("radio", { name: /Godkjenn med redusert beløp/ })).toBeEnabled();
-  await expect(page.getByRole("radio", { name: /Avslå refusjonskrav/ })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: /Avslå refusjonskrav/ })).toHaveCount(0);
   await page.getByRole("radio", { name: "Godkjenn refusjonskrav" }).check();
   await expect(page.getByText("Vurdering - godkjenn refusjonskrav")).toBeVisible();
   const uu = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -128,6 +128,9 @@ test("kan godkjenne refusjonskrav og sende til beslutter", async ({ page }) => {
 
 const klarSakId = "9c2f7a10-0000-4000-8000-000000002033";
 const begrunnelse = "Bare dokumenterte utgifter til ekspertbistand dekkes.";
+const forhandsvarselBegrunnelse =
+  "Utgiftene ser ikke ut til å gjelde nødvendig ekspertbistand. Send oss gjerne flere opplysninger.";
+const avslagsbegrunnelse = "Utgiftene gjelder ikke nødvendig ekspertbistand.";
 const belopFelt = (page: import("@playwright/test").Page) =>
   page.getByRole("textbox", { name: "Korrigert beløp", exact: true });
 const begrunnelseFelt = (page: import("@playwright/test").Page) =>
@@ -147,6 +150,95 @@ async function forhandsvisRedusert(page: import("@playwright/test").Page, belop:
   await expect(belopFelt(page)).toHaveAttribute("readonly", "");
   await expect(page.getByRole("button", { name: "Send til beslutter" })).toBeEnabled();
 }
+
+test("kan sende forhåndsvarsel, avslå refusjonskravet og fatte endelig avslagsvedtak", async ({
+  page,
+}) => {
+  await openMockedPage(page, `/oversikt/${klarSakId}?fane=refusjon`);
+  await kontrollvalg(page).selectOption("ja");
+  await page.getByRole("button", { name: "Neste" }).click();
+  const avslagsvalg = page.getByRole("radio", {
+    name: "Avslå refusjonskrav",
+    exact: true,
+  });
+  await expect(avslagsvalg).toHaveCount(0);
+
+  await page.getByRole("radio", { name: "Send forhåndsvarsel", exact: true }).check();
+  await page
+    .getByRole("textbox", { name: "Begrunnelse for forhåndsvarselet", exact: true })
+    .fill(forhandsvarselBegrunnelse);
+  await page.getByRole("button", { name: "Forhåndsvis forhåndsvarselet" }).click();
+  await expect(page.getByRole("button", { name: "Send forhåndsvarsel" })).toBeEnabled();
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations
+  ).toEqual([]);
+  await page.getByRole("button", { name: "Send forhåndsvarsel" }).click();
+  await expect(page.getByRole("heading", { name: "Forhåndsvarsel sendt" })).toBeVisible();
+  await expect(avslagsvalg).toBeEnabled();
+
+  await page.getByRole("tab", { name: "Forhåndsvarsel", exact: true }).click();
+  await expect(page).toHaveURL(/fane=forhandsvarsel/);
+  await expect(page.getByRole("heading", { name: "Begrunnelse i forhåndsvarselet" })).toBeVisible();
+  await expect(page.getByText(forhandsvarselBegrunnelse, { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Originalt forhåndsvarsel" })).toBeVisible();
+  await expect(page.getByText("Svar ikke mottatt", { exact: true })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Refusjon", exact: true }).click();
+  await avslagsvalg.check();
+  await page
+    .getByRole("textbox", { name: "Begrunnelse for avslaget", exact: true })
+    .fill(avslagsbegrunnelse);
+  await page.getByRole("button", { name: "Forhåndsvis foreløpig vurdering" }).click();
+  await expect(page.getByText("Vurdering - avslå refusjonskrav", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send til beslutter" })).toBeEnabled();
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations
+  ).toEqual([]);
+  await page.getByRole("button", { name: "Send til beslutter" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Avslagsvurdering sendt til beslutter", exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("row", { name: "Vurdering Avslå refusjonskrav", exact: true })
+  ).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations
+  ).toEqual([]);
+
+  await page.getByRole("link", { name: "Tilbake til liste av saker" }).first().click();
+  await expect(page).toHaveURL(/\/oversikt$/);
+  await page.goBack();
+  await expect(
+    page.getByRole("heading", { name: "Foreløpig vurdering sendt til beslutter", exact: true })
+  ).toBeVisible();
+  await page.evaluate(
+    async ({ sakId, id, navn }) => {
+      const { byttMockAnsatt } = await import("/e2e/sakstilstand.ts");
+      await byttMockAnsatt(sakId, { id, navn });
+    },
+    { sakId: klarSakId, id: "B123456", navn: "Bea Beslutter" }
+  );
+  await page.getByRole("tab", { name: "Forhåndsvarsel", exact: true }).click();
+  await expect(page.getByText(forhandsvarselBegrunnelse, { exact: true })).toBeVisible();
+  await expect(page.getByText(/Svarmuligheten er stengt/)).toBeVisible();
+  await expect(page.getByText("Svar ikke mottatt", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Refusjon", exact: true }).click();
+  await page.getByRole("button", { name: "Tildel meg som beslutter" }).click();
+  await expect(
+    page.getByRole("button", { name: "Avslå refusjonskrav", exact: true })
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Avslå refusjonskrav", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Refusjonskrav avslått", exact: true })
+  ).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Begrunnelse for avslaget" })).toHaveValue(
+    avslagsbegrunnelse
+  );
+  await expect(page.getByRole("link", { name: "Vedtak - refusjon.pdf" })).toBeVisible();
+  expect(
+    (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze()).violations
+  ).toEqual([]);
+});
 
 for (const tilskudd of [16000, null]) {
   test(`full godkjenning stoppes før brevforhåndsvisning når tilskuddet er ${tilskudd ?? "ukjent"}`, async ({

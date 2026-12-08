@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 enum class RefusjonsutfallDomain {
     GODKJENN,
     GODKJENN_REDUSERT,
+    AVSLAA,
 }
 
 /** Beslutters årsak til å returnere en foreløpig vurdering. */

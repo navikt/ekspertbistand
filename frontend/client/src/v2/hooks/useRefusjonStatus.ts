@@ -9,8 +9,9 @@ export type RefusjonVedlegg = {
 };
 
 export type RefusjonStatus = {
+  refusjonskravId: string;
   /** Backend viser `TIL_BESLUTNING` som `MOTTATT` for arbeidsgiver. */
-  status: "MOTTATT" | "NY_INNSENDING_KREVES" | "GODKJENT";
+  status: "MOTTATT" | "NY_INNSENDING_KREVES" | "GODKJENT" | "AVSLATT";
   vurdertTidspunkt: string | null;
   begrunnelse: string | null;
   belopKroner: number;

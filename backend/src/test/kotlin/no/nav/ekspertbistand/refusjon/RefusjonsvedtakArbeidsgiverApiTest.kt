@@ -55,7 +55,9 @@ class RefusjonsvedtakArbeidsgiverApiTest {
         with(client.get(sti(sak.soknadId, "")) { bearerAuth("faketoken") }) {
             assertEquals(HttpStatusCode.OK, status)
             assertEquals(
-                RefusjonsvedtakArbeidsgiverDto(Refusjonsutfall.GODKJENN_REDUSERT, 800, "2026-04-05"),
+                RefusjonsvedtakArbeidsgiverDto(
+                    Refusjonsutfall.GODKJENN_REDUSERT, 800, "2026-04-05", "Dette er den godkjente begrunnelsen.",
+                ),
                 body<RefusjonsvedtakArbeidsgiverDto>(),
             )
             assertTrue(headers[HttpHeaders.CacheControl].orEmpty().contains("no-store"))
@@ -73,7 +75,7 @@ class RefusjonsvedtakArbeidsgiverApiTest {
         val response = client.get(sti(sak.soknadId, "")) { bearerAuth("faketoken") }
         assertEquals(HttpStatusCode.OK, response.status)
         assertEquals(
-            RefusjonsvedtakArbeidsgiverDto(Refusjonsutfall.GODKJENN, 1000, "2026-04-05"),
+            RefusjonsvedtakArbeidsgiverDto(Refusjonsutfall.GODKJENN, 1000, "2026-04-05", null),
             response.body<RefusjonsvedtakArbeidsgiverDto>(),
         )
     }
@@ -167,7 +169,9 @@ class RefusjonsvedtakArbeidsgiverApiTest {
         val database = testDb.config.jdbcDatabase
         konfigurer(database, true, StubPdfKonverterer())
         val (sak, kravId) = opprettGodkjent(database, Refusjonsutfall.GODKJENN)
-        RefusjonskravStatuskode.entries.filter { it != RefusjonskravStatuskode.GODKJENT }.forEach { status ->
+        RefusjonskravStatuskode.entries.filter {
+            it !in setOf(RefusjonskravStatuskode.GODKJENT, RefusjonskravStatuskode.AVSLATT)
+        }.forEach { status ->
             transaction(database) {
                 RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[RefusjonskravTable.status] = status.name }
             }

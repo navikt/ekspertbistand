@@ -224,6 +224,7 @@ describe("SokRefusjonPage", () => {
 
   it("sender eksisterende krav til vedtakssiden uten ny innsendingsbekreftelse", () => {
     renderPage({
+      refusjonskravId: "krav-1",
       status: "MOTTATT",
       vurdertTidspunkt: null,
       begrunnelse: null,
@@ -243,6 +244,7 @@ describe("SokRefusjonPage", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(null, { status: 201 }));
     const { container, refreshStatus } = renderPage({
+      refusjonskravId: "krav-1",
       status: "NY_INNSENDING_KREVES",
       vurdertTidspunkt: "2026-11-26T12:00:00Z",
       begrunnelse: "Send refusjonskravet på nytt. Vedleggene må være leselige.",

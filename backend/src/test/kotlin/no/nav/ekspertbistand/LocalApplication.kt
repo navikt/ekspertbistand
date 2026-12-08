@@ -417,7 +417,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                         HttpStatusCode.OK,
                         headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                     )
-                }))
+                }), endpoint = ClamAvClient.endpointUrl)
             }
             provide<KontoregisterClient> {
                 KontoregisterClient(

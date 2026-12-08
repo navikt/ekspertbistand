@@ -38,6 +38,7 @@ const SoknaderV2Page = lazy(() => import("./v2/pages/SoknaderPage"));
 const TilskuddsbrevV2Page = lazy(() => import("./v2/pages/TilskuddsbrevPage"));
 const SluttrapportV2Page = lazy(() => import("./v2/pages/SluttrapportPage"));
 const SokRefusjonV2Page = lazy(() => import("./v2/pages/SokRefusjonPage"));
+const ForhandsvarselSvarV2Page = lazy(() => import("./v2/pages/ForhandsvarselSvarPage"));
 
 /** Med [nyttUtkast] finnes det ikke noe utkast ennå. Steg 1 oppretter det når deltakeren er bekreftet. */
 function SkjemaDraftRoute({ nyttUtkast = false }: { nyttUtkast?: boolean }) {
@@ -168,6 +169,10 @@ export default function App() {
                   <>
                     <Route path="skjema/:id/sluttrapport" element={<SluttrapportV2Page />} />
                     <Route path="skjema/:id/refusjon" element={<SokRefusjonV2Page />} />
+                    <Route
+                      path="skjema/:id/refusjon/:refusjonskravId/forhandsvarsel/svar"
+                      element={<ForhandsvarselSvarV2Page />}
+                    />
                   </>
                 )}
                 <Route path="skjema/ny" element={<SkjemaV2Layout nyttUtkast />}>

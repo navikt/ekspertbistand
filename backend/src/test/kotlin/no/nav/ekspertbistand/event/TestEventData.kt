@@ -10,6 +10,7 @@ import no.nav.ekspertbistand.event.domain.OebsFakturaStatusDomain
 import no.nav.ekspertbistand.event.domain.OebsKvitteringDomain
 import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
 import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
+import no.nav.ekspertbistand.event.domain.RefusjonsforhandsvarselDomain
 import no.nav.ekspertbistand.event.domain.ReturArsakDomain
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.SoknadDomainV2
@@ -128,6 +129,70 @@ object TestEventData {
             fattetAvIdent = "Z654321",
             fattetAvNavn = "Bjørn Beslutter",
             tidspunkt = Instant.parse("2026-04-06T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravAvslatt by lazy {
+        EventData.RefusjonskravAvslatt(
+            refusjonskravMottatt.refusjonskravId, refusjonskravMottatt.sakId, sampleSoknad.id!!,
+            1, "Z654321", "Beslutter", Instant.parse("2026-04-06T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravForhandsvarselBestilt by lazy {
+        EventData.RefusjonskravForhandsvarselBestilt(
+            varselId = UUID.randomUUID().toString(),
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            brev = RefusjonsforhandsvarselDomain(
+                brev = vedtaksbrevArbeidsgiverJournalfoert.vedtaksbrev.copy(begrunnelse = "Utgiftene oppfyller ikke vilkårene."),
+                kravDato = "2. april 2026",
+                svarfrist = "24. april 2026",
+                svarfristDato = LocalDate(2026, 4, 24),
+                malversjon = 1,
+            ),
+            adressebeskyttelse = SakDomain.Adressebeskyttelse.FORTROLIG,
+            bestiltAvIdent = "Z123456",
+            bestiltAvNavn = "Saksbehandler",
+            tidspunkt = Instant.parse("2026-04-03T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravForhandsvarslet by lazy {
+        val bestilt = refusjonskravForhandsvarselBestilt
+        EventData.RefusjonskravForhandsvarslet(
+            bestilt.varselId, bestilt.refusjonskravId, bestilt.sakId, bestilt.soknadId,
+            bestilt.brev, bestilt.adressebeskyttelse, bestilt.tidspunkt,
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravForhandsvarselJournalfoert by lazy {
+        val sendt = refusjonskravForhandsvarslet
+        EventData.RefusjonskravForhandsvarselJournalfoert(
+            sendt.varselId, sendt.refusjonskravId, sendt.sakId, sendt.soknadId,
+            sendt.brev, "1234", "9876", sendt.tidspunkt,
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravForhandsvarselVarslet by lazy {
+        val sendt = refusjonskravForhandsvarslet
+        EventData.RefusjonskravForhandsvarselVarslet(
+            sendt.varselId, sendt.refusjonskravId, sendt.sakId, sendt.soknadId, sendt.tidspunkt,
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonskravForhandsvarselBesvart by lazy {
+        val sendt = refusjonskravForhandsvarslet
+        EventData.RefusjonskravForhandsvarselBesvart(
+            sendt.varselId, UUID.randomUUID().toString(), sendt.refusjonskravId, sendt.sakId, sendt.soknadId,
+            "Nye opplysninger", emptyList(), sendt.tidspunkt,
         )
     }
 
@@ -829,6 +894,12 @@ object TestEventData {
         refusjonskravSendtTilBeslutter,
         refusjonskravTildeltBeslutter,
         refusjonskravGodkjent,
+        refusjonskravAvslatt,
+        refusjonskravForhandsvarselBestilt,
+        refusjonskravForhandsvarslet,
+        refusjonskravForhandsvarselJournalfoert,
+        refusjonskravForhandsvarselVarslet,
+        refusjonskravForhandsvarselBesvart,
         refusjonskravReturnert,
         sluttrapportMottatt,
         sluttrapportBekreftet,

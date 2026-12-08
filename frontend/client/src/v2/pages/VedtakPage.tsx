@@ -10,6 +10,7 @@ import {
   ExpansionCard,
   Heading,
   HStack,
+  Link,
   Loader,
   Skeleton,
   Tag,
@@ -34,7 +35,16 @@ import { useVedtaksbrev } from "../hooks/useVedtaksbrev";
 import { useSluttrapportStatus } from "../hooks/useSluttrapportStatus";
 import { useRefusjonStatus } from "../hooks/useRefusjonStatus";
 import { useRefusjonsvedtak } from "../hooks/useRefusjonsvedtak";
-import { EKSPERTBISTAND_API_PATH, SOKNADER_PATH } from "../utils/constants";
+import {
+  EKSPERTBISTAND_API_PATH,
+  EKSPERTBISTAND_REFUSJON_BREVUTKAST_PATH,
+  SOKNADER_PATH,
+} from "../utils/constants";
+import {
+  fetchRefusjonsforhandsvarsel,
+  refusjonsforhandsvarselPath,
+} from "../api/refusjonsforhandsvarsel";
+import { RefusjonsforhandsvarselKort } from "../components/RefusjonsforhandsvarselKort";
 
 const MINIATYR_BREDDE = 240;
 
@@ -68,22 +78,32 @@ export default function VedtakPage() {
   const navigeringsstate = location.state as {
     sluttrapportSendtInn?: boolean;
     refusjonSendtInn?: boolean;
+    forhandsvarselSvarSendtInn?: boolean;
   } | null;
   const fraSluttrapport = navigeringsstate?.sluttrapportSendtInn === true;
   const fraRefusjon = navigeringsstate?.refusjonSendtInn === true;
+  const fraForhandsvarselSvar = navigeringsstate?.forhandsvarselSvarSendtInn === true;
   const [innsending] = useState(() => ({
-    soknadId: fraSluttrapport || fraRefusjon ? id : null,
-    type: fraRefusjon ? "REFUSJON" : fraSluttrapport ? "SLUTTRAPPORT" : null,
+    soknadId: fraSluttrapport || fraRefusjon || fraForhandsvarselSvar ? id : null,
+    type: fraForhandsvarselSvar
+      ? "FORHÅNDSVARSEL_SVAR"
+      : fraRefusjon
+        ? "REFUSJON"
+        : fraSluttrapport
+          ? "SLUTTRAPPORT"
+          : null,
   }));
   const innsendingBekreftet = id !== undefined && innsending.soknadId === id;
   const sluttrapportSendtInn = innsendingBekreftet && innsending.type === "SLUTTRAPPORT";
   const refusjonSendtInn = innsendingBekreftet && innsending.type === "REFUSJON";
+  const forhandsvarselSvarSendtInn =
+    innsendingBekreftet && innsending.type === "FORHÅNDSVARSEL_SVAR";
 
   useEffect(() => {
-    if (fraSluttrapport || fraRefusjon) {
+    if (fraSluttrapport || fraRefusjon || fraForhandsvarselSvar) {
       navigate(".", { replace: true, state: null });
     }
-  }, [fraSluttrapport, fraRefusjon, navigate]);
+  }, [fraSluttrapport, fraRefusjon, fraForhandsvarselSvar, navigate]);
 
   const {
     data: draft,
@@ -103,11 +123,20 @@ export default function VedtakPage() {
     error: refusjonError,
   } = useRefusjonStatus(innvilgetSoknadId);
   const refusjonGodkjent = refusjon?.status === "GODKJENT";
+  const refusjonAvslatt = refusjon?.status === "AVSLATT";
   const {
     vedtak: refusjonsvedtak,
     error: refusjonsvedtakError,
     isLoading: refusjonsvedtakLoading,
-  } = useRefusjonsvedtak(refusjonGodkjent ? innvilgetSoknadId : undefined);
+  } = useRefusjonsvedtak(refusjonGodkjent || refusjonAvslatt ? innvilgetSoknadId : undefined);
+  const refusjonskravId = refusjon?.refusjonskravId ?? null;
+  const forhandsvarselUrl =
+    id && refusjonskravId ? refusjonsforhandsvarselPath(id, refusjonskravId) : null;
+  const {
+    data: forhandsvarsel,
+    error: forhandsvarselError,
+    isLoading: forhandsvarselLoading,
+  } = useSWR(forhandsvarselUrl, fetchRefusjonsforhandsvarsel);
   const [vedtakApent, setVedtakApent] = useState(false);
   const brev = useVedtaksbrev(id, vedtakApent);
 
@@ -197,6 +226,11 @@ export default function VedtakPage() {
           Refusjonskravet er sendt inn.
         </Alert>
       )}
+      {forhandsvarselSvarSendtInn && (
+        <Alert variant="success" role="status">
+          Nye opplysninger er sendt inn.
+        </Alert>
+      )}
 
       {(vedtakLoading || soknadLoading) && (
         <Box aria-live="polite">
@@ -214,7 +248,11 @@ export default function VedtakPage() {
         <VStack gap="space-24">
           <Box background={UTFALL[vedtak.utfall].bakgrunn} padding="space-24">
             <Heading level="2" size="large" align="center">
-              {refusjonGodkjent ? "Refusjonskrav godkjent" : UTFALL[vedtak.utfall].status}
+              {refusjonAvslatt
+                ? "Refusjonskrav avslått"
+                : refusjonGodkjent
+                  ? "Refusjonskrav godkjent"
+                  : UTFALL[vedtak.utfall].status}
             </Heading>
           </Box>
 
@@ -229,6 +267,37 @@ export default function VedtakPage() {
           {refusjonGodkjent && refusjonsvedtakError && (
             <Alert variant="error" role="alert">
               Kunne ikke hente refusjonsvedtaket. Prøv å laste siden på nytt.
+            </Alert>
+          )}
+          {refusjonAvslatt && (
+            <Alert variant="error">
+              <Heading level="3" size="small" spacing>
+                Refusjonskravet er avslått
+              </Heading>
+              {refusjonsvedtakLoading ? (
+                <Loader title="Laster begrunnelsen for avslaget" />
+              ) : refusjonsvedtakError ? (
+                <BodyLong>
+                  Kunne ikke hente begrunnelsen for avslaget. Prøv å laste siden på nytt.
+                </BodyLong>
+              ) : refusjonsvedtak?.utfall === "AVSLAA" &&
+                refusjonsvedtak.begrunnelseArbeidsgiver ? (
+                <BodyLong>{refusjonsvedtak.begrunnelseArbeidsgiver}</BodyLong>
+              ) : (
+                <BodyLong>
+                  Begrunnelsen for avslaget er ikke tilgjengelig akkurat nå. Prøv å laste siden på
+                  nytt.
+                </BodyLong>
+              )}
+              <BodyLong>
+                Brevet er et utkast. Det er ikke journalført eller sendt som endelig vedtaksbrev.
+              </BodyLong>
+              <Link
+                href={EKSPERTBISTAND_REFUSJON_BREVUTKAST_PATH(id)}
+                download="Utkast-vedtaksbrev-avslag-refusjonskrav.pdf"
+              >
+                Last ned utkast til vedtaksbrev om avslag (PDF)
+              </Link>
             </Alert>
           )}
           {!refusjonGodkjent && vedtak.utfall !== "AVSLATT" && vedtak.innvilgetBelop && (
@@ -262,11 +331,31 @@ export default function VedtakPage() {
           )}
 
           <VStack gap="space-16">
-            {refusjonGodkjent && refusjonsvedtak && !refusjonsvedtakError && (
-              <RefusjonskravGodkjentKort soknadId={id} vedtak={refusjonsvedtak} />
-            )}
-            {refusjon && !refusjonError && (
+            {refusjonGodkjent &&
+              refusjonsvedtak &&
+              refusjonsvedtak.utfall !== "AVSLAA" &&
+              !refusjonsvedtakError && (
+                <RefusjonskravGodkjentKort soknadId={id} vedtak={refusjonsvedtak} />
+              )}
+            {refusjon && !refusjonError && !refusjonAvslatt && (
               <RefusjonskravSendtInnKort soknadId={id} refusjon={refusjon} />
+            )}
+            {forhandsvarselLoading && (
+              <Box aria-live="polite">
+                <Loader title="Laster forhåndsvarsel om refusjonskravet" />
+              </Box>
+            )}
+            {forhandsvarselError && (
+              <Alert variant="error" role="alert">
+                Kunne ikke hente forhåndsvarselet. Prøv å laste siden på nytt.
+              </Alert>
+            )}
+            {id && refusjonskravId && forhandsvarsel?.id && !forhandsvarselError && (
+              <RefusjonsforhandsvarselKort
+                soknadId={id}
+                refusjonskravId={refusjonskravId}
+                forhandsvarsel={forhandsvarsel}
+              />
             )}
             {sluttrapport && !sluttrapportError && (
               <SluttrapportSendtInnKort sluttrapport={sluttrapport} />
