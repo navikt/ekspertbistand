@@ -8,16 +8,20 @@ Enkel oversikt over hvordan du kjører frontend lokalt.
 
 ## Komme i gang
 
-Sett `NODE_AUTH_TOKEN` i terminalmiljøet til et GitHub-token med `read:packages` og tilgang til pakkene.
-Legg denne linjen i din egen `~/.npmrc`, ikke i prosjektets `.npmrc`:
+Registeradressene er samlet i `pnpm-workspace.yaml`.
+GitHub CLI må være logget inn med et token som har `read:packages` og tilgang til pakkene.
+Installer avhengigheter fra rotmappen:
 
-```ini
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```bash
+NODE_AUTH_TOKEN="$(gh auth token)" \
+pnpm_config__auth='{"https://npm.pkg.github.com":{"@navikt":{"authToken":"${NODE_AUTH_TOKEN}"}}}' \
+pnpm install
 ```
 
-pnpm 12 utvider ikke tokenreferanser i prosjektets `.npmrc`.
+Tokenet gis bare til installasjonskommandoen. Oppsettet krever ingen tokenreferanse i `~/.npmrc`.
+Ikke eksporter `NODE_AUTH_TOKEN` for hele terminaløkten eller legg tokenet i `.env` eller `.zshrc`.
+Hvis variabelen allerede er eksportert, fjern den med `unset NODE_AUTH_TOKEN`.
 
-- Installer avhengigheter (fra rotmappen): `pnpm install`
 - Start utviklingsmiljø (kjører klient og BFF samtidig): `pnpm dev`
 
 ## Porter
@@ -64,8 +68,9 @@ Kjør nettlesertestene for begge flytene fra repo-roten:
 ## Lokalt med Docker Compose
 
 - Kopier miljøvariabler: `cp .env.example .env` (rediger ved behov)
-- Bygg og start: `docker compose up --build`
-- Kjør i bakgrunnen: `docker compose up -d --build`
+- Bygg: `NODE_AUTH_TOKEN="$(gh auth token)" docker compose build`
+- Start: `docker compose up --no-build`
+- Kjør i bakgrunnen: `docker compose up -d --no-build`
 - Stopp og rydd: `docker compose down`
 
 ### Miljøvariabler
@@ -74,21 +79,24 @@ Kjør nettlesertestene for begge flytene fra repo-roten:
 - `BASE_PATH`: standard `/` (bruk f.eks. `/ekspertbistand` for sub-path, uten trailing slash)
 - `VITE_APP_BASE_PATH`: settes lik `BASE_PATH`, må starte med `/` og kan ikke ha trailing slash; brukes av `BrowserRouter` og API-paths.
 - `VITE_BASE_PATH`: **kun** nødvendig når bygget lastes til CDN – sett til full URL (f.eks. `https://cdn.nav.no/fager/ekspertbistand/<sha>`).
-- `NODE_AUTH_TOKEN`: GitHub Packages token for å hente `@navikt`-pakker
+- `NODE_AUTH_TOKEN`: GitHub Packages-token som hentes fra GitHub CLI for byggekommandoen
 
-Compose sender `NODE_AUTH_TOKEN` som en BuildKit-secret til installasjonssteget, ikke som et buildargument.
+Compose sender `NODE_AUTH_TOKEN` som en BuildKit-secret til installasjon og `pnpm deploy`, ikke som et buildargument.
 
 ### Test Docker-bygg
 
-Kjør fra rotmappen med `NODE_AUTH_TOKEN` satt i terminalmiljøet. Begge byggene krever tilgang til Navs baseimage-register.
+Kjør fra rotmappen. Tokenet settes bare for den enkelte byggekommandoen.
+Begge byggene krever tilgang til Navs baseimage-register.
 Bruk `--no-cache` for å kjøre installasjonen på nytt og teste registertilgangen.
 
 ```bash
-rtk proxy docker build --no-cache --progress=plain \
+NODE_AUTH_TOKEN="$(gh auth token)" \
+docker build --no-cache --progress=plain \
   --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN \
   --file Dockerfile --tag ekspertbistand:pnpm12 .
 
-rtk proxy docker build --no-cache --progress=plain \
+NODE_AUTH_TOKEN="$(gh auth token)" \
+docker build --no-cache --progress=plain \
   --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN \
   --file frontend/saksbehandling-server/Dockerfile \
   --tag ekspertbistand-saksbehandling:pnpm12 .

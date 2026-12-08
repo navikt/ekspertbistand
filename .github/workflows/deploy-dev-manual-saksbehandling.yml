@@ -12,7 +12,6 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
-      - .npmrc
       - .dockerignore
       - nais/dev-gcp-saksbehandling.yaml
       - .github/workflows/deploy-dev-manual-saksbehandling.yml

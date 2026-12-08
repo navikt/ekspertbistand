@@ -4,6 +4,10 @@ packages:
   - frontend/saksbehandling-server
   - frontend/server
 
+registries:
+  default: https://registry.npmjs.org/
+  '@navikt': https://npm.pkg.github.com
+
 allowBuilds:
   esbuild: false
   msw: true

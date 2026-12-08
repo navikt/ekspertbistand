@@ -10,7 +10,7 @@ WORKDIR /workspace
 
 RUN corepack enable
 
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./.npmrc ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY frontend/client/package.json frontend/client/
 COPY frontend/server/package.json frontend/server/
 
