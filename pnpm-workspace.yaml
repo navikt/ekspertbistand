@@ -4,8 +4,13 @@ packages:
   - frontend/saksbehandling-server
   - frontend/server
 
-onlyBuiltDependencies:
-  - msw
+registries:
+  default: https://registry.npmjs.org/
+  '@navikt': https://npm.pkg.github.com
+
+allowBuilds:
+  esbuild: false
+  msw: true
 overrides:
   follow-redirects@<=1.15.11: '>=1.16.0'
   path-to-regexp@>=8.0.0 <8.4.0: '>=8.4.0'

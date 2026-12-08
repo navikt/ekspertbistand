@@ -11,7 +11,6 @@ on:
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
-      - .npmrc
       - nais/dev-gcp-frontend.yaml
       - nais/prod-gcp-frontend.yaml
   schedule:
@@ -42,7 +41,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 10.32.0
+          version: 12.26.0
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -94,8 +93,9 @@ jobs:
           tag: ${{ github.sha }}
           docker_context: .
           dockerfile: Dockerfile
-          build_args: |
+          build_secrets: |
             NODE_AUTH_TOKEN=${{ secrets.READER_TOKEN }}
+          build_args: |
             BASE_PATH=${{ env.BASE_PATH }}
             VITE_BASE_PATH=${{ env.CDN_PUBLIC_BASE }}
           salsa: true
