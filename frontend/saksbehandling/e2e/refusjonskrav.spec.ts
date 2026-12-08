@@ -207,6 +207,7 @@ test("kan sende forhåndsvarsel, avslå refusjonskravet og fatte endelig avslags
 
   await page.getByRole("link", { name: "Tilbake til liste av saker" }).first().click();
   await expect(page).toHaveURL(/\/oversikt$/);
+  await expect(page.getByRole("heading", { name: "Saker", exact: true })).toBeVisible();
   await page.goBack();
   await expect(
     page.getByRole("heading", { name: "Foreløpig vurdering sendt til beslutter", exact: true })

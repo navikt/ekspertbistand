@@ -103,34 +103,6 @@ afterEach(() => {
 });
 
 describe("ForhandsvarselSvarPage", () => {
-  it("sender tekst og valgfri PDF som multipart ved 201 og viser kvittering", async () => {
-    const user = userEvent.setup();
-    const file = pdf("nye-opplysninger.pdf");
-    const { container, fetchMock } = renderSvarside(fetcherWithStatus());
-
-    await user.type(
-      await screen.findByRole("textbox", { name: "Nye opplysninger" }),
-      "  Viktige opplysninger  "
-    );
-    await velgFiler(container, [file]);
-    await user.click(screen.getByRole("button", { name: "Send inn" }));
-
-    expect(await screen.findByText("V2-vedtak")).toBeInTheDocument();
-    expect(screen.getByLabelText("Navigeringstilstand")).toHaveTextContent(
-      JSON.stringify({ forhandsvarselSvarSendtInn: true })
-    );
-
-    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
-    expect(post?.[0]).toBe(svarPath);
-    expect(post?.[1]?.headers).toBeUndefined();
-    expect(post?.[1]?.body).toBeInstanceOf(FormData);
-    const body = post?.[1]?.body;
-    if (!(body instanceof FormData)) throw new Error("Mangler multipart-data for svaret");
-    expect(Array.from(body.keys())).toEqual(["tekst", "filer"]);
-    expect(body.get("tekst")).toBe("Viktige opplysninger");
-    expect(body.getAll("filer")).toEqual([file]);
-  });
-
   it("beholder tekst og fil ved 409 uten å vise kvittering", async () => {
     const user = userEvent.setup();
     const file = pdf("beholdt-vedlegg.pdf");
@@ -223,22 +195,6 @@ describe("ForhandsvarselSvarPage", () => {
     expect(screen.queryByText("V2-vedtak")).not.toBeInTheDocument();
   });
 
-  it("godtar nøyaktig 4000 tegn", async () => {
-    const { fetchMock } = renderSvarside(fetcherWithStatus());
-    const tekst = "x".repeat(4000);
-    const tekstfelt = await screen.findByRole("textbox", { name: "Nye opplysninger" });
-
-    fireEvent.change(tekstfelt, { target: { value: tekst } });
-    expect(tekstfelt).toHaveValue(tekst);
-    await userEvent.click(screen.getByRole("button", { name: "Send inn" }));
-    expect(await screen.findByText("V2-vedtak")).toBeInTheDocument();
-
-    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
-    const body = post?.[1]?.body;
-    if (!(body instanceof FormData)) throw new Error("Mangler multipart-data for svaret");
-    expect(body.get("tekst")).toBe(tekst);
-  });
-
   it("avviser 4001 tegn uten å sende", async () => {
     const { fetchMock } = renderSvarside(fetcherWithStatus());
     const tekstfelt = await screen.findByRole("textbox", { name: "Nye opplysninger" });
@@ -250,33 +206,6 @@ describe("ForhandsvarselSvarPage", () => {
       await screen.findByText("Teksten kan ikke være lengre enn 4000 tegn.")
     ).toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
-  });
-
-  it("godtar fem PDF-filer på inntil 10 MiB hver", async () => {
-    const { container, fetchMock } = renderSvarside(fetcherWithStatus());
-    const files = [
-      new File([new Uint8Array(10 * 1024 * 1024)], "stor-men-tillatt.pdf", {
-        type: "application/pdf",
-      }),
-      pdf("to.pdf"),
-      pdf("tre.pdf"),
-      pdf("fire.pdf"),
-      pdf("fem.pdf"),
-    ];
-
-    await screen.findByRole("textbox", { name: "Nye opplysninger" });
-    await velgFiler(container, files);
-    expect(screen.getByText("stor-men-tillatt.pdf")).toBeInTheDocument();
-    expect(screen.getByText("fem.pdf")).toBeInTheDocument();
-    await userEvent.type(screen.getByRole("textbox", { name: "Nye opplysninger" }), "Opplysninger");
-    await userEvent.click(screen.getByRole("button", { name: "Send inn" }));
-    expect(await screen.findByText("V2-vedtak")).toBeInTheDocument();
-
-    const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
-    const body = post?.[1]?.body;
-    if (!(body instanceof FormData)) throw new Error("Mangler multipart-data for svaret");
-    expect(body.getAll("filer")).toHaveLength(5);
-    expect((body.getAll("filer")[0] as File).size).toBe(10 * 1024 * 1024);
   });
 
   it("begrenser opplasting til fem PDF-filer", async () => {

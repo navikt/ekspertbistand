@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,6 +110,20 @@ describe("VedtakPage", () => {
     const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
     const kravId = "00000000-0000-4000-8000-000000000075";
     const varselPath = refusjonsforhandsvarselPath(id, kravId);
+    const svarTekst = "x".repeat(4000);
+    const filer = [
+      new File([new Uint8Array(10 * 1024 * 1024)], "stor-men-tillatt.pdf", {
+        type: "application/pdf",
+      }),
+      ...["to.pdf", "tre.pdf", "fire.pdf", "fem.pdf"].map(
+        (navn) => new File(["%PDF-1.4\n%%EOF\n"], navn, { type: "application/pdf" })
+      ),
+    ];
+    const vedlegg = filer.map((fil, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 78).padStart(12, "0")}`,
+      filnavn: fil.name,
+      storrelse: fil.size,
+    }));
     let harSvart = false;
     server.use(
       http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
@@ -129,9 +143,9 @@ describe("VedtakPage", () => {
           svar: harSvart
             ? {
                 id: "00000000-0000-4000-8000-000000000077",
-                tekst: "Dette er nye opplysninger.",
+                tekst: svarTekst,
                 innsendtTidspunkt: "2026-11-30T10:00:00Z",
-                vedlegg: [],
+                vedlegg,
               }
             : null,
         })
@@ -139,25 +153,48 @@ describe("VedtakPage", () => {
       http.get(
         `${varselPath}/brev`,
         () => new HttpResponse("%PDF-mock", { headers: { "Content-Type": "application/pdf" } })
-      ),
-      http.post(`${varselPath}/svar`, async ({ request }) => {
-        expect((await request.formData()).get("tekst")).toBe("Dette er nye opplysninger.");
+      )
+    );
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        if (String(input) !== `${varselPath}/svar` || init?.method !== "POST") {
+          return originalFetch(input, init);
+        }
+        expect(new Headers(init.headers).has("Content-Type")).toBe(false);
+        const formData = init.body;
+        if (!(formData instanceof FormData)) throw new Error("Svaret mangler multipart-data");
+        expect(Array.from(formData.keys())).toEqual(["tekst", ...Array(5).fill("filer")]);
+        expect(formData.get("tekst")).toBe(svarTekst);
+        const opplastedeFiler = formData.getAll("filer");
+        expect(opplastedeFiler).toHaveLength(5);
+        expect(
+          opplastedeFiler.map((fil) => {
+            if (typeof fil === "string") throw new Error("Ugyldig filfelt i multipart-svaret");
+            return { name: fil.name, size: fil.size, type: fil.type };
+          })
+        ).toEqual(filer.map((fil) => ({ name: fil.name, size: fil.size, type: fil.type })));
         harSvart = true;
         return HttpResponse.json({ id: "svar-id" }, { status: 201 });
       })
     );
-    renderSkjema(vedtakssiden(id));
+    const { container } = renderSkjema(vedtakssiden(id));
     await userEvent.click(await screen.findByRole("button", { name: "Send nye opplysninger" }));
     expect(
       await screen.findByRole("heading", { level: 1, name: "Send nye opplysninger" })
     ).toBeVisible();
-    await userEvent.type(
-      screen.getByRole("textbox", { name: /Nye opplysninger/ }),
-      "Dette er nye opplysninger."
-    );
+    const tekstfelt = screen.getByRole("textbox", { name: /Nye opplysninger/ });
+    fireEvent.change(tekstfelt, { target: { value: `  ${svarTekst}  ` } });
+    expect(tekstfelt).toHaveValue(`  ${svarTekst}  `);
+    const filvelger = container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!filvelger) throw new Error("Fant ikke filvelgeren for nye opplysninger");
+    await userEvent.upload(filvelger, filer);
+    expect(screen.getByText("stor-men-tillatt.pdf")).toBeVisible();
+    expect(screen.getByText("fem.pdf")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Send inn" }));
     expect(await screen.findByText("Nye opplysninger er sendt inn.")).toBeVisible();
-    expect(await screen.findByText("Dette er nye opplysninger.")).toBeVisible();
+    expect(await screen.findByText(svarTekst)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Send nye opplysninger" })).not.toBeInTheDocument();
   });
 

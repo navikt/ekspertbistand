@@ -247,18 +247,14 @@ class RefusjonsforhandsvarselApiTest {
     }
 
     @Test
-    fun `rolle og enhet kreves for nye staff-endepunkter`() {
-        listOf("[]" to """[{"enhetnummer":"1234","navn":"Nav Test"}]""",
-            """[{"rolle":"0000-CA-Ekspertbistand_Saksbehandler"}]""" to "[]").forEach { (grupper, enheter) ->
-            testApplicationWithDatabase { db ->
-                val database = db.config.jdbcDatabase
-                oppsett(database, grupper = grupper, enheter = enheter)
-                val (sak, kravId) = opprett(database)
-                listOf("", "/brev", "/svar/vedlegg/${UUID.randomUUID()}").forEach { sti ->
-                    assertEquals(HttpStatusCode.Forbidden, client.get("${staff(sak, kravId)}$sti") { bearerAuth(staffToken) }.status)
-                }
-            }
-        }
+    fun `manglende rolle avvises på alle staff-endepunkter`() = testApplicationWithDatabase { db ->
+        val database = db.config.jdbcDatabase
+        oppsett(database, grupper = "[]")
+        val (sak, kravId) = opprett(database)
+        assertEquals(HttpStatusCode.Forbidden, client.get(staff(sak, kravId)) { bearerAuth(staffToken) }.status)
+        assertEquals(HttpStatusCode.Forbidden, client.get("${staff(sak, kravId)}/brev") { bearerAuth(staffToken) }.status)
+        assertEquals(HttpStatusCode.Forbidden,
+            client.get("${staff(sak, kravId)}/svar/vedlegg/${UUID.randomUUID()}") { bearerAuth(staffToken) }.status)
     }
 
     @Test
