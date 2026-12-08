@@ -14,9 +14,12 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./.npmrc
 COPY frontend/client/package.json frontend/client/
 COPY frontend/server/package.json frontend/server/
 
-ARG NODE_AUTH_TOKEN
-
-RUN NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=NODE_AUTH_TOKEN,required=true \
+    NODE_AUTH_TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" && \
+    : "${NODE_AUTH_TOKEN:?NODE_AUTH_TOKEN BuildKit secret must not be empty}" && \
+    export NODE_AUTH_TOKEN && \
+    pnpm_config__auth='{"https://npm.pkg.github.com":{"@navikt":{"authToken":"${NODE_AUTH_TOKEN}"}}}' \
+    pnpm install --frozen-lockfile
 
 ARG BASE_PATH=/
 ARG VITE_BASE_PATH=/
@@ -33,7 +36,12 @@ RUN if [ ! -d frontend/client/dist ]; then \
     fi
 RUN pnpm --filter ./frontend/server build
 
-RUN pnpm --filter ./frontend/server deploy --prod --legacy /deploy/server
+RUN --mount=type=secret,id=NODE_AUTH_TOKEN,required=true \
+    NODE_AUTH_TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" && \
+    : "${NODE_AUTH_TOKEN:?NODE_AUTH_TOKEN BuildKit secret must not be empty}" && \
+    export NODE_AUTH_TOKEN && \
+    pnpm_config__auth='{"https://npm.pkg.github.com":{"@navikt":{"authToken":"${NODE_AUTH_TOKEN}"}}}' \
+    pnpm --filter ./frontend/server deploy --prod --legacy /deploy/server
 
 
 FROM ${RUNNER_IMAGE} AS runner

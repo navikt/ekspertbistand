@@ -94,8 +94,9 @@ jobs:
           tag: ${{ github.sha }}
           docker_context: .
           dockerfile: Dockerfile
-          build_args: |
+          build_secrets: |
             NODE_AUTH_TOKEN=${{ secrets.READER_TOKEN }}
+          build_args: |
             BASE_PATH=${{ env.BASE_PATH }}
             VITE_BASE_PATH=${{ env.CDN_PUBLIC_BASE }}
           salsa: true

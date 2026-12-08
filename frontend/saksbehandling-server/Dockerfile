@@ -12,9 +12,12 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./.npmrc
 COPY frontend/saksbehandling/package.json frontend/saksbehandling/
 COPY frontend/saksbehandling-server/package.json frontend/saksbehandling-server/
 
-ARG NODE_AUTH_TOKEN
-
-RUN NODE_AUTH_TOKEN=$NODE_AUTH_TOKEN pnpm install --frozen-lockfile
+RUN --mount=type=secret,id=NODE_AUTH_TOKEN,required=true \
+    NODE_AUTH_TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" && \
+    : "${NODE_AUTH_TOKEN:?NODE_AUTH_TOKEN BuildKit secret must not be empty}" && \
+    export NODE_AUTH_TOKEN && \
+    pnpm_config__auth='{"https://npm.pkg.github.com":{"@navikt":{"authToken":"${NODE_AUTH_TOKEN}"}}}' \
+    pnpm install --frozen-lockfile
 
 ARG VITE_LOKAL_BRUKERBYTTE
 ENV VITE_LOKAL_BRUKERBYTTE=${VITE_LOKAL_BRUKERBYTTE}
@@ -23,7 +26,12 @@ COPY frontend ./frontend
 
 RUN pnpm --filter ./frontend/saksbehandling build
 RUN pnpm --filter ./frontend/saksbehandling-server build
-RUN pnpm --filter ./frontend/saksbehandling-server deploy --prod --legacy /deploy/server
+RUN --mount=type=secret,id=NODE_AUTH_TOKEN,required=true \
+    NODE_AUTH_TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" && \
+    : "${NODE_AUTH_TOKEN:?NODE_AUTH_TOKEN BuildKit secret must not be empty}" && \
+    export NODE_AUTH_TOKEN && \
+    pnpm_config__auth='{"https://npm.pkg.github.com":{"@navikt":{"authToken":"${NODE_AUTH_TOKEN}"}}}' \
+    pnpm --filter ./frontend/saksbehandling-server deploy --prod --legacy /deploy/server
 
 
 FROM europe-north1-docker.pkg.dev/cgr-nav/pull-through/nav.no/node:24-slim AS runner

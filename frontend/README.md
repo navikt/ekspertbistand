@@ -8,6 +8,15 @@ Enkel oversikt over hvordan du kjører frontend lokalt.
 
 ## Komme i gang
 
+Sett `NODE_AUTH_TOKEN` i terminalmiljøet til et GitHub-token med `read:packages` og tilgang til pakkene.
+Legg denne linjen i din egen `~/.npmrc`, ikke i prosjektets `.npmrc`:
+
+```ini
+//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+```
+
+pnpm 12 utvider ikke tokenreferanser i prosjektets `.npmrc`.
+
 - Installer avhengigheter (fra rotmappen): `pnpm install`
 - Start utviklingsmiljø (kjører klient og BFF samtidig): `pnpm dev`
 
@@ -66,6 +75,24 @@ Kjør nettlesertestene for begge flytene fra repo-roten:
 - `VITE_APP_BASE_PATH`: settes lik `BASE_PATH`, må starte med `/` og kan ikke ha trailing slash; brukes av `BrowserRouter` og API-paths.
 - `VITE_BASE_PATH`: **kun** nødvendig når bygget lastes til CDN – sett til full URL (f.eks. `https://cdn.nav.no/fager/ekspertbistand/<sha>`).
 - `NODE_AUTH_TOKEN`: GitHub Packages token for å hente `@navikt`-pakker
+
+Compose sender `NODE_AUTH_TOKEN` som en BuildKit-secret til installasjonssteget, ikke som et buildargument.
+
+### Test Docker-bygg
+
+Kjør fra rotmappen med `NODE_AUTH_TOKEN` satt i terminalmiljøet. Begge byggene krever tilgang til Navs baseimage-register.
+Bruk `--no-cache` for å kjøre installasjonen på nytt og teste registertilgangen.
+
+```bash
+rtk proxy docker build --no-cache --progress=plain \
+  --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN \
+  --file Dockerfile --tag ekspertbistand:pnpm12 .
+
+rtk proxy docker build --no-cache --progress=plain \
+  --secret id=NODE_AUTH_TOKEN,env=NODE_AUTH_TOKEN \
+  --file frontend/saksbehandling-server/Dockerfile \
+  --tag ekspertbistand-saksbehandling:pnpm12 .
+```
 
 ### Verifisering
 
