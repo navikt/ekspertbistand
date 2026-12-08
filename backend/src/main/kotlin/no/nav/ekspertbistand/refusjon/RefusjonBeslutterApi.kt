@@ -64,6 +64,8 @@ data class ForelopigRefusjonsvurderingRequest(
     val utfall: Refusjonsutfall,
     val godkjentBelopKroner: Long? = null,
     val begrunnelseArbeidsgiver: String? = null,
+    val forhandsvarselId: String? = null,
+    val arbeidsgiverSvarId: String? = null,
 )
 
 const val MAKS_BEGRUNNELSE_REFUSJON = 4000
@@ -85,6 +87,17 @@ internal fun validerForelopigRefusjonsvurdering(
             val belop = request.godkjentBelopKroner
             if (belop == null || belop <= 0 || belop > Long.MAX_VALUE / 100) {
                 throw UgyldigInputException("godkjentBelopKroner", "må være et positivt heltall i kroner")
+            }
+            if (begrunnelse.isNullOrEmpty()) {
+                throw UgyldigInputException("begrunnelseArbeidsgiver", "påkrevd")
+            }
+            if (begrunnelse.length > MAKS_BEGRUNNELSE_REFUSJON) {
+                throw UgyldigInputException("begrunnelseArbeidsgiver", "for lang (over $MAKS_BEGRUNNELSE_REFUSJON tegn)")
+            }
+        }
+        Refusjonsutfall.AVSLAA -> {
+            if (request.godkjentBelopKroner != null) {
+                throw UgyldigInputException("godkjentBelopKroner", "skal ikke settes ved avslag")
             }
             if (begrunnelse.isNullOrEmpty()) {
                 throw UgyldigInputException("begrunnelseArbeidsgiver", "påkrevd")
@@ -305,7 +318,8 @@ internal fun JdbcTransaction.publiserForelopigRefusjonsvurdering(
     return when (val forberedt = forberedForelopigRefusjonsvurdering(sakId, kravId, request, navIdent, navn, tidspunkt)) {
         is ForberedtRefusjonsvurdering.Avvist -> forberedt.resultat
         is ForberedtRefusjonsvurdering.Klar -> {
-            publishEventQueue(forberedt.data)
+            val event = publishEventQueue(forberedt.data)
+            registrerRefusjonsvurderingSending(kravId, event.id, tidspunkt)
             resultat(HttpStatusCode.Accepted, "SENDT_TIL_BESLUTTER", "Refusjonskravet er sendt til beslutter")
         }
     }
@@ -342,12 +356,24 @@ internal fun JdbcTransaction.forberedForelopigRefusjonsvurdering(
     if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) {
         return ForberedtRefusjonsvurdering.Avvist(resultat(
             HttpStatusCode.Conflict, SLUTTRAPPORT_IKKE_BEKREFTET,
-            "Sluttrapporten må være bekreftet før refusjonskravet kan godkjennes",
+            "Sluttrapporten må være bekreftet før refusjonskravet kan vurderes",
+        ))
+    }
+    if (!kontrollerForhandsvarselGrunnlag(
+            kravId, gyldig.forhandsvarselId, gyldig.arbeidsgiverSvarId,
+            kreverVarsel = gyldig.utfall == Refusjonsutfall.AVSLAA,
+        )
+    ) {
+        return ForberedtRefusjonsvurdering.Avvist(resultat(
+            HttpStatusCode.Conflict,
+            "FORHANDSVARSEL_GRUNNLAG_ENDRET",
+            "Grunnlaget er endret eller forhåndsvarsel mangler. Hent saken på nytt og forhåndsvis vurderingen.",
         ))
     }
     val godkjentBelopOre = when (gyldig.utfall) {
         Refusjonsutfall.GODKJENN -> krav.belopOre
         Refusjonsutfall.GODKJENN_REDUSERT -> checkNotNull(gyldig.godkjentBelopKroner) * 100
+        Refusjonsutfall.AVSLAA -> 0L
     }
     if (gyldig.utfall == Refusjonsutfall.GODKJENN_REDUSERT && godkjentBelopOre >= krav.belopOre) {
         throw UgyldigInputException("godkjentBelopKroner", "må være lavere enn beløpet i refusjonskravet")
@@ -371,6 +397,8 @@ internal fun JdbcTransaction.forberedForelopigRefusjonsvurdering(
             innstiltAvIdent = navIdent,
             innstiltAvNavn = navn,
             tidspunkt = tidspunkt,
+            forhandsvarselId = gyldig.forhandsvarselId,
+            arbeidsgiverSvarId = gyldig.arbeidsgiverSvarId,
         )
     )
 }
@@ -430,6 +458,23 @@ internal fun JdbcTransaction.publiserRefusjonsvedtak(
     val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return kravIkkeFunnet
     refusjonBeslutningHindring(krav, versjon, navIdent, navIdent)?.let { return it.tilResultat() }
     val vurdering = krav.sisteVurdering ?: return vurderingEndret
+    if (vurdering.utfall == Refusjonsutfall.AVSLAA) {
+        if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) {
+            return resultat(HttpStatusCode.Conflict, SLUTTRAPPORT_IKKE_BEKREFTET, "Sluttrapporten må være bekreftet")
+        }
+        publishEventQueue(
+            EventData.RefusjonskravAvslatt(
+                refusjonskravId = kravId.toString(),
+                sakId = sakId.toString(),
+                soknadId = sak[SakTable.soknadId].toString(),
+                forelopigVurderingVersjon = vurdering.versjon,
+                fattetAvIdent = navIdent,
+                fattetAvNavn = navn,
+                tidspunkt = tidspunkt,
+            )
+        )
+        return resultat(HttpStatusCode.Accepted, "VEDTAK_MOTTATT", "Vedtaket er mottatt")
+    }
     publishEventQueue(
         EventData.RefusjonskravGodkjent(
             refusjonskravId = kravId.toString(),

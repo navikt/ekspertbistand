@@ -38,6 +38,7 @@ class RefusjonsvedtakArbeidsgiverApi(
                 utfall = vedtak.utfall,
                 godkjentBelopKroner = vedtak.godkjentBelopOre / 100,
                 vedtaksdato = vedtak.fattetTidspunkt.toLocalDateTime(TimeZone.of("Europe/Oslo")).date.toString(),
+                begrunnelseArbeidsgiver = vedtak.begrunnelseArbeidsgiver,
             )
         )
     }
@@ -97,4 +98,5 @@ data class RefusjonsvedtakArbeidsgiverDto(
     val utfall: Refusjonsutfall,
     val godkjentBelopKroner: Long,
     val vedtaksdato: String,
+    val begrunnelseArbeidsgiver: String?,
 )

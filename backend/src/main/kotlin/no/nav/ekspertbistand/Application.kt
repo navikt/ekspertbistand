@@ -64,6 +64,7 @@ import no.nav.ekspertbistand.tiltaksgjennomforing.startTiltaksgjennomforingAvslu
 import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
 import no.nav.ekspertbistand.refusjon.configureRefusjonBeslutterApiV1
+import no.nav.ekspertbistand.refusjon.configureRefusjonsforhandsvarselApiV1
 import no.nav.ekspertbistand.refusjon.configureRefusjonsvedtakArbeidsgiverApiV1
 import no.nav.ekspertbistand.saksbehandling.configureBeslutterApiV1
 import no.nav.ekspertbistand.saksbehandling.configureForelopigVedtakApiV1
@@ -124,7 +125,7 @@ fun main() {
             provide<AzureAdTokenExchanger>(AzureAdAuthClient::class)
 
             provide(AltinnTilgangerClient::class)
-            provide(ClamAvClient::class)
+            provide { ClamAvClient(defaultHttpClient = resolve(), endpoint = ClamAvClient.endpointUrl) }
             provide<PdfKonverterer>(GotenbergClient::class)
             provide<DokumentService> { DokumentService(resolve()) }
             provide(DokArkivClient::class)
@@ -173,6 +174,7 @@ fun main() {
                 configureVedtaksbrevApiV1()
                 configureRefusjonApiV1()
                 configureRefusjonsvedtakArbeidsgiverApiV1()
+                configureRefusjonsforhandsvarselApiV1()
             },
         )
         configureOrganisasjonerApiV1()

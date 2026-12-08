@@ -47,6 +47,7 @@ class GodkjennRefusjonskrav(private val database: Database) : EventHandler<Event
                     notat = when (data.utfall) {
                         RefusjonsutfallDomain.GODKJENN -> "Refusjonskrav godkjent"
                         RefusjonsutfallDomain.GODKJENN_REDUSERT -> "Refusjonskrav godkjent med redusert beløp"
+                        RefusjonsutfallDomain.AVSLAA -> error("Avslag skal bruke RefusjonskravAvslatt")
                     },
                     tidspunkt = data.tidspunkt,
                 )

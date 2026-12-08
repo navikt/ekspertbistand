@@ -3,11 +3,20 @@ import { z } from "zod";
 import { fetchJson } from "../../utils/api";
 import { EKSPERTBISTAND_REFUSJON_VEDTAK_PATH } from "../utils/constants";
 
-const refusjonsvedtakSchema = z.object({
-  utfall: z.enum(["GODKJENN", "GODKJENN_REDUSERT"]),
-  godkjentBelopKroner: z.number().int().positive(),
-  vedtaksdato: z.iso.date(),
-});
+const refusjonsvedtakSchema = z
+  .object({
+    utfall: z.enum(["GODKJENN", "GODKJENN_REDUSERT", "AVSLAA"]),
+    godkjentBelopKroner: z.number().int().nonnegative(),
+    vedtaksdato: z.iso.date(),
+    begrunnelseArbeidsgiver: z.string().nullable().optional(),
+  })
+  .refine(
+    (vedtak) =>
+      vedtak.utfall === "AVSLAA"
+        ? vedtak.godkjentBelopKroner === 0
+        : vedtak.godkjentBelopKroner > 0,
+    "Beløpet må være null ved avslag og positivt ved godkjenning"
+  );
 
 export type Refusjonsvedtak = z.infer<typeof refusjonsvedtakSchema>;
 

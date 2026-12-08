@@ -249,4 +249,5 @@ data class RefusjonsvedtakDto(
     val godkjentBelopKroner: Long,
     val fattetAvNavn: String,
     val fattetTidspunkt: Instant,
+    val begrunnelseArbeidsgiver: String?,
 )

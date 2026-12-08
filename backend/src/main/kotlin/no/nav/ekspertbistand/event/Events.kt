@@ -506,17 +506,26 @@ sealed interface EventData {
         val innstiltAvNavn: String,
         val tidspunkt: Instant,
         val begrunnelseArbeidsgiver: String?,
+        val forhandsvarselId: String? = null,
+        val arbeidsgiverSvarId: String? = null,
     ) : EventData {
         init {
-            require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
+            require(godkjentBelop >= 0) { "godkjentBelop kan ikke være negativt" }
             require(godkjentBelop <= innvilgetBelop) { "godkjentBelop kan ikke være over innvilget beløp" }
             when (utfall) {
                 RefusjonsutfallDomain.GODKJENN -> {
+                    require(godkjentBelop > 0)
                     require(godkjentBelop == kravBelop)
                     require(begrunnelseArbeidsgiver == null)
                 }
                 RefusjonsutfallDomain.GODKJENN_REDUSERT -> {
+                    require(godkjentBelop > 0)
                     require(godkjentBelop < kravBelop)
+                    require(!begrunnelseArbeidsgiver.isNullOrBlank() && begrunnelseArbeidsgiver.length <= 4000)
+                }
+                RefusjonsutfallDomain.AVSLAA -> {
+                    require(godkjentBelop == 0L)
+                    require(forhandsvarselId != null)
                     require(!begrunnelseArbeidsgiver.isNullOrBlank() && begrunnelseArbeidsgiver.length <= 4000)
                 }
             }
@@ -577,9 +586,106 @@ sealed interface EventData {
     ) : EventData {
         init {
             require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
+            require(utfall != RefusjonsutfallDomain.AVSLAA)
             require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
         }
 
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravAvslatt")
+    data class RefusjonskravAvslatt(
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val forelopigVurderingVersjon: Int,
+        val fattetAvIdent: String,
+        val fattetAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(forelopigVurderingVersjon > 0)
+            require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
+        }
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravForhandsvarselBestilt")
+    data class RefusjonskravForhandsvarselBestilt(
+        val varselId: String,
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val brev: no.nav.ekspertbistand.event.domain.RefusjonsforhandsvarselDomain,
+        val adressebeskyttelse: SakDomain.Adressebeskyttelse?,
+        val bestiltAvIdent: String,
+        val bestiltAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravForhandsvarslet")
+    data class RefusjonskravForhandsvarslet(
+        val varselId: String,
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val brev: no.nav.ekspertbistand.event.domain.RefusjonsforhandsvarselDomain,
+        val adressebeskyttelse: SakDomain.Adressebeskyttelse?,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravForhandsvarselJournalfoert")
+    data class RefusjonskravForhandsvarselJournalfoert(
+        val varselId: String,
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val brev: no.nav.ekspertbistand.event.domain.RefusjonsforhandsvarselDomain,
+        val journalpostId: String,
+        val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravForhandsvarselVarslet")
+    data class RefusjonskravForhandsvarselVarslet(
+        val varselId: String,
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonskravForhandsvarselBesvart")
+    data class RefusjonskravForhandsvarselBesvart(
+        val varselId: String,
+        val svarId: String,
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val tekst: String,
+        val vedlegg: List<VedleggDomain>,
+        val tidspunkt: Instant,
+    ) : EventData {
         override val aggregateRootId: String get() = soknadId
     }
 
@@ -1408,6 +1514,16 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(LagreForelopigRefusjonsvurdering::class))
         register(dependencies.create(TildelRefusjonBeslutter::class))
         register(dependencies.create(GodkjennRefusjonskrav::class))
+        register(dependencies.create(AvslaRefusjonskrav::class))
+        register(dependencies.create(SendRefusjonsforhandsvarsel::class))
+        register(dependencies.create(JournalfoerRefusjonsforhandsvarsel::class))
+        register(dependencies.create(VarsleRefusjonsforhandsvarsel::class))
+        register<EventData.RefusjonskravForhandsvarselVarslet>("RefusjonskravForhandsvarselVarsletNoop") {
+            EventHandledResult.Success()
+        }
+        register<EventData.RefusjonskravForhandsvarselBesvart>("RefusjonskravForhandsvarselBesvartNoop") {
+            EventHandledResult.Success()
+        }
         register(dependencies.create(ReturnerRefusjonsvurdering::class))
         register(dependencies.create(SkrivSaksloggForOebsBestillingStatus::class))
         register<EventData.OebsFakturaStatusMottatt>("OebsFakturaStatusMottattNoop") { _ ->

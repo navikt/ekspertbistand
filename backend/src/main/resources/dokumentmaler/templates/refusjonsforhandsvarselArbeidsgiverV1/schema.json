@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Forhåndsvarsel om avslag på refusjonskrav",
+  "type": "object",
+  "properties": {
+    "dato": { "type": "string" },
+    "deltaker": {
+      "type": "object",
+      "properties": { "navn": { "type": "string" } },
+      "required": ["navn"]
+    },
+    "arbeidsgiver": {
+      "type": "object",
+      "properties": { "navn": { "type": "string" }, "orgnr": { "type": "string" } },
+      "required": ["navn", "orgnr"]
+    },
+    "soknadssum": { "type": "string" },
+    "kravDato": { "type": "string" },
+    "svarfrist": { "type": "string" },
+    "begrunnelse": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "navEnhet": { "type": ["string", "null"] },
+    "saksbehandler": { "type": ["string", "null"] }
+  },
+  "required": ["dato", "deltaker", "arbeidsgiver", "soknadssum", "kravDato", "svarfrist", "begrunnelse", "navEnhet", "saksbehandler"]
+}

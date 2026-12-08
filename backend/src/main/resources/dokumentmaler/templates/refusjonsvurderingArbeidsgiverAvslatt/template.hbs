@@ -1,0 +1,13 @@
+{{> felles/vedtakHodeArbeidsgiver}}
+
+<h1>{{#if fattet}}Avslag på refusjonskrav{{else}}Foreløpig vurdering om avslag på refusjonskrav{{/if}}</h1>
+
+<p>Utkast. Teksten i brevet er ikke ferdig.</p>
+
+<p>Vi viser til refusjonskravet på {{kravBelop}} kroner for ekspertbistand til {{deltaker.navn}}.</p>
+<p>{{#if fattet}}Nav har avslått refusjonskravet.{{else}}Nav vurderer å avslå refusjonskravet.{{/if}}</p>
+
+<h2>Begrunnelse</h2>
+<p style="white-space: pre-wrap">{{begrunnelseArbeidsgiver}}</p>
+
+{{> felles/vedtakHilsen}}

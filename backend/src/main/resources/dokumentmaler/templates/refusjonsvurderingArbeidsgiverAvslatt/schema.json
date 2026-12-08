@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Brevutkast om avslag på refusjonskrav",
+  "type": "object",
+  "properties": {
+    "fattet": { "type": "boolean" },
+    "dato": { "type": "string" },
+    "deltaker": {
+      "type": "object",
+      "properties": { "navn": { "type": "string" } },
+      "required": ["navn"]
+    },
+    "arbeidsgiver": {
+      "type": "object",
+      "properties": { "navn": { "type": "string" }, "orgnr": { "type": "string" } },
+      "required": ["navn", "orgnr"]
+    },
+    "kravBelop": { "type": "string" },
+    "godkjentBelop": { "type": "string" },
+    "redusert": { "type": "boolean" },
+    "avslatt": { "type": "boolean" },
+    "begrunnelseArbeidsgiver": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "navEnhet": { "type": ["string", "null"] },
+    "saksbehandler": { "type": ["string", "null"] }
+  },
+  "required": ["fattet", "dato", "deltaker", "arbeidsgiver", "kravBelop", "begrunnelseArbeidsgiver", "navEnhet", "saksbehandler"]
+}

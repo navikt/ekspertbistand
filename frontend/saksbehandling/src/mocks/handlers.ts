@@ -8,6 +8,7 @@ import {
   REFUSJON_ÅRSAKSREKKEFØLGE,
   MAKS_BEGRUNNELSE_REFUSJON,
   type RefusjonStatusDto,
+  type Refusjonsforhandsvarsel,
   type Refusjonsutfall,
 } from "../hooks/useRefusjon";
 import type { Mottaker } from "../hooks/useVedtaksbrev";
@@ -986,6 +987,28 @@ const mockDokumenter = (sakId: string) => {
   return tilstand;
 };
 
+const mockForhandsvarselTilstand = new Map<string, Refusjonsforhandsvarsel>();
+const mockForhandsvarselFor = (sakId: string, kravId: string) => {
+  const nokkel = `${sakId}/${kravId}`;
+  let varsel = mockForhandsvarselTilstand.get(nokkel);
+  if (!varsel) {
+    varsel = {
+      id: null,
+      status: "IKKE_SENDT",
+      begrunnelseArbeidsgiver: null,
+      sendtTidspunkt: null,
+      svarfrist: null,
+      journalfoert: false,
+      varslet: false,
+      kanSvare: false,
+      stengtArsak: null,
+      svar: null,
+    };
+    mockForhandsvarselTilstand.set(nokkel, varsel);
+  }
+  return varsel;
+};
+
 // Speiler beslutterhindringen for refusjonskrav i backend.
 const kanTildeleMegSomRefusjonsbeslutter = (refusjon: RefusjonStatusDto) =>
   mockRoller.beslutter &&
@@ -1439,6 +1462,26 @@ function finnMockRefusjonskrav(sakId: string, kravId: string) {
   return { sak, refusjon, sluttrapport };
 }
 
+function forberedMockForhandsvarsel(sakId: string, kravId: string) {
+  const funnet = finnMockRefusjonskrav(sakId, kravId);
+  if (funnet instanceof Response) return funnet;
+  const { sak, refusjon, sluttrapport } = funnet;
+  if (!mockRoller.saksbehandler || sak.saksbehandlerIdent !== mockInnloggetAnsatt.id)
+    return HttpResponse.json({ kode: "IKKE_TILDELT_SAK" }, { status: 403 });
+  if (sak.kildeTilBehandling === "ARENA")
+    return HttpResponse.json({ kode: "SAK_UGYLDIG_KILDE" }, { status: 409 });
+  if (sak.status !== "INNVILGET")
+    return HttpResponse.json({ kode: "SAK_UGYLDIG_STATUS" }, { status: 409 });
+  if (refusjon.status !== "KONTROLLERT")
+    return HttpResponse.json({ kode: "REFUSJONSKRAV_ENDRET" }, { status: 409 });
+  if (sluttrapport.status !== "BEKREFTET")
+    return HttpResponse.json({ kode: "SLUTTRAPPORT_IKKE_BEKREFTET" }, { status: 409 });
+  const varsel = mockForhandsvarselFor(sak.sakId, kravId);
+  if (varsel.status === "SENDT" || varsel.status === "BESTILT")
+    return HttpResponse.json({ kode: "FORHÅNDSVARSEL_ALLEREDE_SENDT" }, { status: 409 });
+  return { sak, refusjon, varsel };
+}
+
 async function forberedMockRefusjonsvurdering(sakId: string, kravId: string, request: Request) {
   const funnet = finnMockRefusjonskrav(sakId, kravId);
   if (funnet instanceof Response) return funnet;
@@ -1457,17 +1500,61 @@ async function forberedMockRefusjonsvurdering(sakId: string, kravId: string, req
   if (
     !body ||
     typeof body !== "object" ||
+    Array.isArray(body) ||
     !("utfall" in body) ||
-    (body.utfall !== "GODKJENN" && body.utfall !== "GODKJENN_REDUSERT")
+    (body.utfall !== "GODKJENN" &&
+      body.utfall !== "GODKJENN_REDUSERT" &&
+      body.utfall !== "AVSLAA") ||
+    !("forhandsvarselId" in body) ||
+    !("arbeidsgiverSvarId" in body) ||
+    (body.forhandsvarselId !== null && typeof body.forhandsvarselId !== "string") ||
+    (body.arbeidsgiverSvarId !== null && typeof body.arbeidsgiverSvarId !== "string")
   )
     return HttpResponse.json({ message: "Ugyldig utfall" }, { status: 400 });
+  if (
+    Object.keys(body).some(
+      (key) =>
+        ![
+          "utfall",
+          "forhandsvarselId",
+          "arbeidsgiverSvarId",
+          "godkjentBelopKroner",
+          "begrunnelseArbeidsgiver",
+        ].includes(key)
+    )
+  )
+    return HttpResponse.json({ message: "Ugyldige vurderingsfelter" }, { status: 400 });
   const utfall: Refusjonsutfall = body.utfall;
+  const forhandsvarsel = mockForhandsvarselFor(sak.sakId, kravId);
+  if (forhandsvarsel.status === "SENDT") {
+    if (
+      body.forhandsvarselId !== forhandsvarsel.id ||
+      body.arbeidsgiverSvarId !== (forhandsvarsel.svar?.id ?? null)
+    )
+      return HttpResponse.json({ kode: "FORHÅNDSVARSEL_ENDRET" }, { status: 409 });
+  } else if (forhandsvarsel.status !== "IKKE_SENDT" && forhandsvarsel.status !== "FEILET") {
+    return HttpResponse.json({ kode: "FORHÅNDSVARSEL_IKKE_KLART" }, { status: 409 });
+  } else if (body.forhandsvarselId !== null || body.arbeidsgiverSvarId !== null) {
+    return HttpResponse.json({ kode: "FORHÅNDSVARSEL_ENDRET" }, { status: 409 });
+  }
   const foreslattBelop = "godkjentBelopKroner" in body ? body.godkjentBelopKroner : null;
   const foreslattBegrunnelse =
     "begrunnelseArbeidsgiver" in body ? body.begrunnelseArbeidsgiver : null;
   let godkjentBelopKroner = refusjon.belopKroner;
   let begrunnelseArbeidsgiver: string | null = null;
-  if (utfall === "GODKJENN_REDUSERT") {
+  if (utfall === "AVSLAA") {
+    if (forhandsvarsel.status !== "SENDT" || !forhandsvarsel.id)
+      return HttpResponse.json({ kode: "FORHÅNDSVARSEL_IKKE_SENDT" }, { status: 409 });
+    if (
+      "godkjentBelopKroner" in body ||
+      typeof foreslattBegrunnelse !== "string" ||
+      !foreslattBegrunnelse.trim() ||
+      foreslattBegrunnelse.trim().length > MAKS_BEGRUNNELSE_REFUSJON
+    )
+      return HttpResponse.json({ message: "Ugyldig avslagsbegrunnelse" }, { status: 400 });
+    godkjentBelopKroner = 0;
+    begrunnelseArbeidsgiver = foreslattBegrunnelse.trim();
+  } else if (utfall === "GODKJENN_REDUSERT") {
     if (
       typeof foreslattBelop !== "number" ||
       !Number.isSafeInteger(foreslattBelop) ||
@@ -1483,12 +1570,23 @@ async function forberedMockRefusjonsvurdering(sakId: string, kravId: string, req
       return HttpResponse.json({ message: "Ugyldig begrunnelse" }, { status: 400 });
     godkjentBelopKroner = foreslattBelop;
     begrunnelseArbeidsgiver = foreslattBegrunnelse.trim();
-  } else if (foreslattBelop !== null || foreslattBegrunnelse !== null) {
+  } else if ("godkjentBelopKroner" in body || "begrunnelseArbeidsgiver" in body) {
     return HttpResponse.json({ message: "Reduksjonsfelter skal ikke settes" }, { status: 400 });
   }
-  if (refusjon.innvilgetBelopKroner === null || godkjentBelopKroner > refusjon.innvilgetBelopKroner)
+  if (
+    utfall !== "AVSLAA" &&
+    (refusjon.innvilgetBelopKroner === null || godkjentBelopKroner > refusjon.innvilgetBelopKroner)
+  )
     return HttpResponse.json({ kode: "BELOP_OVER_TILSKUDD" }, { status: 409 });
-  return { sak, refusjon, utfall, godkjentBelopKroner, begrunnelseArbeidsgiver };
+  return {
+    sak,
+    refusjon,
+    utfall,
+    godkjentBelopKroner,
+    begrunnelseArbeidsgiver,
+    forhandsvarselId: body.forhandsvarselId,
+    arbeidsgiverSvarId: body.arbeidsgiverSvarId,
+  };
 }
 
 function finnSakMedTilgang(sakId: string): MockListeElement | Response {
@@ -1652,6 +1750,101 @@ export const handlers = [
       kanTildeleMegSomBeslutter: kanTildeleMegSomRefusjonsbeslutter(refusjon),
     });
   }),
+  http.get("/api/saksbehandling/v1/saker/:sakId/refusjon/:kravId/forhandsvarsel", ({ params }) => {
+    const funnet = finnMockRefusjonskrav(String(params.sakId), String(params.kravId));
+    if (funnet instanceof Response) return funnet;
+    return HttpResponse.json(mockForhandsvarselFor(funnet.sak.sakId, String(params.kravId)));
+  }),
+  http.get(
+    "/api/saksbehandling/v1/saker/:sakId/refusjon/:kravId/forhandsvarsel/brev",
+    async ({ params }) => {
+      const funnet = finnMockRefusjonskrav(String(params.sakId), String(params.kravId));
+      if (funnet instanceof Response) return funnet;
+      const varsel = mockForhandsvarselFor(funnet.sak.sakId, String(params.kravId));
+      if (varsel.status !== "SENDT" || !varsel.id)
+        return HttpResponse.json({ message: "Fant ikke forhåndsvarselet." }, { status: 404 });
+      return mockVedtaksbrev();
+    }
+  ),
+  http.get(
+    "/api/saksbehandling/v1/saker/:sakId/refusjon/:kravId/forhandsvarsel/svar/vedlegg/:vedleggId",
+    ({ params }) => {
+      const funnet = finnMockRefusjonskrav(String(params.sakId), String(params.kravId));
+      if (funnet instanceof Response) return funnet;
+      const varsel = mockForhandsvarselFor(funnet.sak.sakId, String(params.kravId));
+      const vedlegg = varsel.svar?.vedlegg.find((element) => element.id === params.vedleggId);
+      if (!vedlegg) return HttpResponse.json({ message: "Fant ikke vedlegget." }, { status: 404 });
+      return new HttpResponse(mockPdfBytes, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${vedlegg.filnavn}"`,
+        },
+      });
+    }
+  ),
+  http.post(
+    "/api/saksbehandling/v1/saker/:sakId/refusjon/:kravId/forhandsvarsel/forhandsvisning",
+    async ({ params, request }) => {
+      const forberedt = forberedMockForhandsvarsel(String(params.sakId), String(params.kravId));
+      if (forberedt instanceof Response) return forberedt;
+      const body: unknown = await request.json();
+      if (
+        !body ||
+        typeof body !== "object" ||
+        Array.isArray(body) ||
+        !("begrunnelseArbeidsgiver" in body) ||
+        typeof body.begrunnelseArbeidsgiver !== "string" ||
+        !body.begrunnelseArbeidsgiver.trim() ||
+        body.begrunnelseArbeidsgiver.trim().length > MAKS_BEGRUNNELSE_REFUSJON
+      )
+        return HttpResponse.json({ message: "Ugyldig begrunnelse" }, { status: 400 });
+      return mockVedtaksbrev();
+    }
+  ),
+  http.post(
+    "/api/saksbehandling/v1/saker/:sakId/refusjon/:kravId/forhandsvarsel",
+    async ({ params, request }) => {
+      const forberedt = forberedMockForhandsvarsel(String(params.sakId), String(params.kravId));
+      if (forberedt instanceof Response) return forberedt;
+      const body: unknown = await request.json();
+      if (
+        !body ||
+        typeof body !== "object" ||
+        Array.isArray(body) ||
+        !("begrunnelseArbeidsgiver" in body) ||
+        typeof body.begrunnelseArbeidsgiver !== "string" ||
+        !body.begrunnelseArbeidsgiver.trim() ||
+        body.begrunnelseArbeidsgiver.trim().length > MAKS_BEGRUNNELSE_REFUSJON
+      )
+        return HttpResponse.json({ message: "Ugyldig begrunnelse" }, { status: 400 });
+      const begrunnelseArbeidsgiver = body.begrunnelseArbeidsgiver.trim();
+      const sendtTidspunkt = new Date().toISOString();
+      const svarfrist = new Date(
+        new Date(sendtTidspunkt).getTime() + 21 * 24 * 60 * 60 * 1000
+      ).toISOString();
+      Object.assign(forberedt.varsel, {
+        id: crypto.randomUUID(),
+        status: "SENDT" as const,
+        begrunnelseArbeidsgiver,
+        sendtTidspunkt,
+        svarfrist,
+        journalfoert: true,
+        varslet: true,
+        kanSvare: true,
+        stengtArsak: null,
+      });
+      mockSakslogg.unshift(
+        innslag(
+          `forhandsvarsel-${Date.now()}`,
+          sendtTidspunkt,
+          "SAKSBEHANDLER",
+          mockInnloggetAnsatt.navn,
+          "Forhåndsvarsel om avslagsvurdering sendt"
+        )
+      );
+      return new HttpResponse(null, { status: 202 });
+    }
+  ),
   http.get(SAKSBEHANDLING_REFUSJON_VEDLEGG_URL(":sakId", ":vedleggId"), ({ params }) => {
     const sak = finnSakMedTilgang(String(params.sakId));
     if (sak instanceof Response) return sak;
@@ -1674,7 +1867,9 @@ export const handlers = [
       const sak = finnSakMedTilgang(String(params.sakId));
       if (sak instanceof Response) return sak;
       const { refusjon: mockRefusjon } = mockDokumenter(sak.sakId);
-      const harBrev = ["KONTROLLERT", "TIL_BESLUTNING", "GODKJENT"].includes(mockRefusjon.status);
+      const harBrev = ["KONTROLLERT", "TIL_BESLUTNING", "GODKJENT", "AVSLATT"].includes(
+        mockRefusjon.status
+      );
       if (
         !harMockInnsending(sak.sakId, "REFUSJON") ||
         params.kravId !== mockRefusjon.refusjonskravId ||
@@ -1793,7 +1988,15 @@ export const handlers = [
     async ({ params, request }) => {
       const forberedt = await forberedMockRefusjonsvurdering(params.sakId, params.kravId, request);
       if (forberedt instanceof Response) return forberedt;
-      const { sak, refusjon, utfall, godkjentBelopKroner, begrunnelseArbeidsgiver } = forberedt;
+      const {
+        sak,
+        refusjon,
+        utfall,
+        godkjentBelopKroner,
+        begrunnelseArbeidsgiver,
+        forhandsvarselId,
+        arbeidsgiverSvarId,
+      } = forberedt;
       const tidspunkt = new Date().toISOString();
       refusjon.status = "TIL_BESLUTNING";
       refusjon.forelopigVurdering = {
@@ -1801,10 +2004,17 @@ export const handlers = [
         utfall,
         godkjentBelopKroner,
         begrunnelseArbeidsgiver,
+        forhandsvarselId,
+        arbeidsgiverSvarId,
         innstiltAvIdent: mockInnloggetAnsatt.id,
         innstiltAvNavn: mockInnloggetAnsatt.navn,
         sendtTidspunkt: tidspunkt,
       };
+      if (forhandsvarselId) {
+        const varsel = mockForhandsvarselFor(sak.sakId, params.kravId);
+        varsel.kanSvare = false;
+        varsel.stengtArsak = "VURDERING_SENDT_TIL_BESLUTTER";
+      }
       settInnsendingsoppgave(sak.sakId, mockRefusjonsoppgave(sak.sakId), "REFUSJON_BESLUTTER");
       mockSakslogg.unshift(
         innslag(
@@ -1812,9 +2022,11 @@ export const handlers = [
           tidspunkt,
           "SAKSBEHANDLER",
           mockInnloggetAnsatt.navn,
-          utfall === "GODKJENN_REDUSERT"
-            ? "Foreløpig vurdering av refusjonskrav med redusert beløp sendt til beslutter"
-            : "Foreløpig vurdering av refusjonskrav sendt til beslutter"
+          utfall === "AVSLAA"
+            ? "Foreløpig avslagsvurdering av refusjonskrav sendt til beslutter"
+            : utfall === "GODKJENN_REDUSERT"
+              ? "Foreløpig vurdering av refusjonskrav med redusert beløp sendt til beslutter"
+              : "Foreløpig vurdering av refusjonskrav sendt til beslutter"
         )
       );
       return new HttpResponse(null, { status: 202 });
@@ -1859,7 +2071,7 @@ export const handlers = [
       if (body?.forelopigVurderingVersjon !== vurdering.versjon)
         return HttpResponse.json({ kode: "REFUSJONSVURDERING_ENDRET" }, { status: 409 });
       const tidspunkt = new Date().toISOString();
-      refusjon.status = "GODKJENT";
+      refusjon.status = vurdering.utfall === "AVSLAA" ? "AVSLATT" : "GODKJENT";
       refusjon.vedtak = {
         forelopigVurderingVersjon: vurdering.versjon,
         utfall: vurdering.utfall,
@@ -1874,9 +2086,11 @@ export const handlers = [
           tidspunkt,
           "BESLUTTER",
           mockInnloggetAnsatt.navn,
-          vurdering.utfall === "GODKJENN_REDUSERT"
-            ? "Refusjonskrav godkjent med redusert beløp"
-            : "Refusjonskrav godkjent"
+          vurdering.utfall === "AVSLAA"
+            ? "Refusjonskrav avslått"
+            : vurdering.utfall === "GODKJENN_REDUSERT"
+              ? "Refusjonskrav godkjent med redusert beløp"
+              : "Refusjonskrav godkjent"
         )
       );
       return new HttpResponse(null, { status: 202 });

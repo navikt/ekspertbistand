@@ -6,6 +6,7 @@ import {
   ClockDashedIcon,
   ExternalLinkIcon,
   FigureOutwardIcon,
+  FileTextIcon,
   NotePencilIcon,
 } from "@navikt/aksel-icons";
 import {
@@ -16,13 +17,16 @@ import {
   Box,
   Button,
   CopyButton,
+  Detail,
   ExpansionCard,
   HGrid,
   HStack,
   Heading,
+  InfoCard,
   Label,
   Link,
   Loader,
+  LocalAlert,
   Show,
   Tabs,
   VStack,
@@ -44,11 +48,13 @@ import Sluttrapportkontroll from "../components/Sluttrapportkontroll";
 import SluttrapportVisning from "../components/SluttrapportVisning";
 import Tildeling from "../components/Tildeling";
 import VilkårItem from "../components/VilkårItem";
-import { type PdfFil, PdfForhandsvisningListe } from "../components/pdf";
+import { type PdfFil, PdfForhandsvisning, PdfForhandsvisningListe } from "../components/pdf";
 import Beslutterhandlinger from "../components/beslutning/Beslutterhandlinger";
 import ReturInfoKort from "../components/beslutning/ReturInfoKort";
 import VedtakKvittering from "../components/beslutning/VedtakKvittering";
-import ForelopigVedtakKvittering from "../components/forelopigVedtak/ForelopigVedtakKvittering";
+import ForelopigVedtakKvittering, {
+  Kvitteringsvisning,
+} from "../components/forelopigVedtak/ForelopigVedtakKvittering";
 import ForelopigVedtakOppsummering from "../components/forelopigVedtak/ForelopigVedtakOppsummering";
 import ForelopigVedtakSkjema, {
   type OppdaterSkjema,
@@ -64,7 +70,14 @@ import { useBeslutning } from "../hooks/useBeslutning";
 import { useForelopigVedtak } from "../hooks/useForelopigVedtak";
 import { useSaksnotater } from "../hooks/useSaksnotater";
 import { type Kostnadssted, useForelopigVedtakOppsett } from "../hooks/useForelopigVedtakOppsett";
-import { type Refusjonsutfall, useRefusjon } from "../hooks/useRefusjon";
+import {
+  type Refusjonsforhandsvarsel,
+  type Refusjonsutfall,
+  useRefusjon,
+  useRefusjonsforhandsvarsel,
+  useRefusjonsforhandsvarselBrev,
+  refusjonsforhandsvarselSvarvedleggFilUrl,
+} from "../hooks/useRefusjon";
 import { type ForelopigVedtak, type SakDetaljer, useSak } from "../hooks/useSak";
 import { useSluttrapport } from "../hooks/useSluttrapport";
 import { type Vilkår, useVilkår } from "../hooks/useVilkår";
@@ -110,10 +123,10 @@ const DEMO_VEDLEGG: PdfFil[] = [
 ];
 
 type Fane = "vilkarsvurdering" | "forelopig-vedtak";
-type SaksFane = "soknad" | "sluttrapport" | "refusjon";
+type SaksFane = "soknad" | "sluttrapport" | "refusjon" | "forhandsvarsel";
 
 const tilSaksFane = (verdi: string | null): SaksFane =>
-  verdi === "sluttrapport" || verdi === "refusjon" ? verdi : "soknad";
+  verdi === "sluttrapport" || verdi === "refusjon" || verdi === "forhandsvarsel" ? verdi : "soknad";
 type Kvitteringstilstand = { sakId: string } & (
   { type: "forelopig-vedtak" | "vedtak" } | { type: "refusjon"; utfall: Refusjonsutfall }
 );
@@ -340,6 +353,182 @@ function Saksopplysninger({ soknad }: { soknad: SakDetaljer["soknad"] }) {
   );
 }
 
+function formatDatoTidspunkt(iso: string | null) {
+  if (!iso) return "Ikke oppgitt";
+  return new Intl.DateTimeFormat("nb-NO", {
+    dateStyle: "long",
+    timeStyle: "short",
+  }).format(new Date(iso));
+}
+
+function ForhandsvarselVisning({
+  sakId,
+  refusjonskravId,
+  forhandsvarsel,
+  error,
+  isLoading,
+  hentStatusPåNytt,
+  brev,
+}: {
+  sakId: string;
+  refusjonskravId: string;
+  forhandsvarsel: Refusjonsforhandsvarsel | null;
+  error?: HttpError;
+  isLoading: boolean;
+  hentStatusPåNytt: () => Promise<unknown>;
+  brev: { fil?: PdfFil; error: string | null; isLoading: boolean };
+}) {
+  if (isLoading) return <Loader size="medium" title="Laster forhåndsvarsel" />;
+  if (error) {
+    return (
+      <LocalAlert status="error" role="alert">
+        <LocalAlert.Header>
+          <LocalAlert.Title>Kunne ikke hente forhåndsvarselet</LocalAlert.Title>
+        </LocalAlert.Header>
+        <LocalAlert.Content>Last siden på nytt og prøv igjen.</LocalAlert.Content>
+      </LocalAlert>
+    );
+  }
+  if (!forhandsvarsel || forhandsvarsel.status === "IKKE_SENDT") {
+    return <BodyShort>Det er ikke sendt forhåndsvarsel for dette refusjonskravet.</BodyShort>;
+  }
+  if (forhandsvarsel.status === "BESTILT") {
+    return (
+      <InfoCard data-color="info" size="small">
+        <InfoCard.Header icon={<FileTextIcon aria-hidden />}>
+          <InfoCard.Title as="h3">Forhåndsvarselet er bestilt</InfoCard.Title>
+        </InfoCard.Header>
+        <InfoCard.Content>
+          <VStack gap="space-8">
+            <BodyShort>
+              Brevet er ikke bekreftet tilgjengelig ennå. Hent status på nytt om litt.
+            </BodyShort>
+            <Button type="button" variant="secondary" onClick={() => void hentStatusPåNytt()}>
+              Hent status på nytt
+            </Button>
+          </VStack>
+        </InfoCard.Content>
+      </InfoCard>
+    );
+  }
+  if (forhandsvarsel.status === "FEILET") {
+    return (
+      <LocalAlert status="error" role="alert">
+        <LocalAlert.Header>
+          <LocalAlert.Title>Forhåndsvarselet ble ikke sendt</LocalAlert.Title>
+        </LocalAlert.Header>
+        <LocalAlert.Content>
+          Brevet er ikke tilgjengelig for arbeidsgiver. Gå til refusjonskravet for å prøve igjen.
+        </LocalAlert.Content>
+      </LocalAlert>
+    );
+  }
+
+  const vedlegg =
+    forhandsvarsel.svar?.vedlegg.map((fil) => ({
+      url: refusjonsforhandsvarselSvarvedleggFilUrl(sakId, refusjonskravId, fil.id),
+      filnavn: fil.filnavn,
+    })) ?? [];
+
+  return (
+    <VStack gap="space-24" align="start" padding="space-16" paddingBlock="space-32">
+      <Heading level="2" size="small">
+        Forhåndsvarsel
+      </Heading>
+      <InfoCard data-color="info" size="small">
+        <InfoCard.Header icon={<FileTextIcon aria-hidden />}>
+          <InfoCard.Title as="h3">Forhåndsvarsel sendt</InfoCard.Title>
+        </InfoCard.Header>
+        <InfoCard.Content>
+          <VStack gap="space-8">
+            <VStack gap="space-2">
+              <Detail weight="semibold">Sendt</Detail>
+              <Detail>{formatDatoTidspunkt(forhandsvarsel.sendtTidspunkt)}</Detail>
+            </VStack>
+            <VStack gap="space-2">
+              <Detail weight="semibold">Svarfrist</Detail>
+              <Detail>
+                {forhandsvarsel.svarfrist
+                  ? new Intl.DateTimeFormat("nb-NO", {
+                      dateStyle: "long",
+                      timeZone: "Europe/Oslo",
+                    }).format(new Date(forhandsvarsel.svarfrist))
+                  : "Ikke oppgitt"}
+              </Detail>
+            </VStack>
+            {!forhandsvarsel.kanSvare && (
+              <BodyShort>
+                Svarmuligheten er stengt. Arbeidsgiver kan fortsatt lese varselet og svaret.
+              </BodyShort>
+            )}
+          </VStack>
+        </InfoCard.Content>
+      </InfoCard>
+
+      <VStack gap="space-8">
+        <Heading level="3" size="xsmall">
+          Begrunnelse i forhåndsvarselet
+        </Heading>
+        <BodyLong style={{ whiteSpace: "pre-line" }}>
+          {forhandsvarsel.begrunnelseArbeidsgiver || "Begrunnelse mangler."}
+        </BodyLong>
+      </VStack>
+
+      <VStack gap="space-8">
+        <Heading level="3" size="xsmall">
+          Originalt forhåndsvarsel
+        </Heading>
+        {brev.isLoading ? (
+          <Loader size="small" title="Laster brevet" />
+        ) : brev.error ? (
+          <LocalAlert status="error" role="alert">
+            <LocalAlert.Header>
+              <LocalAlert.Title>Kunne ikke hente brevet</LocalAlert.Title>
+            </LocalAlert.Header>
+            <LocalAlert.Content>{brev.error}</LocalAlert.Content>
+          </LocalAlert>
+        ) : brev.fil ? (
+          <PdfForhandsvisning bredde={360} fil={brev.fil} />
+        ) : null}
+      </VStack>
+
+      <VStack gap="space-8">
+        <Heading level="3" size="xsmall">
+          Arbeidsgivers svar
+        </Heading>
+        {forhandsvarsel.svar ? (
+          <VStack gap="space-16">
+            <VStack gap="space-2">
+              <Detail weight="semibold">Mottatt</Detail>
+              <Detail>{formatDatoTidspunkt(forhandsvarsel.svar.innsendtTidspunkt)}</Detail>
+            </VStack>
+            <VStack gap="space-2">
+              <Detail weight="semibold">Svar</Detail>
+              <BodyLong style={{ whiteSpace: "pre-line" }}>{forhandsvarsel.svar.tekst}</BodyLong>
+            </VStack>
+            <VStack gap="space-8">
+              <Heading level="4" size="xsmall">
+                Vedlegg
+              </Heading>
+              {vedlegg.length ? (
+                <PdfForhandsvisningListe filer={vedlegg} />
+              ) : (
+                <BodyShort>Ingen vedlegg.</BodyShort>
+              )}
+            </VStack>
+          </VStack>
+        ) : (
+          <InfoCard data-color="info" size="small">
+            <InfoCard.Content>
+              <BodyShort>Svar ikke mottatt</BodyShort>
+            </InfoCard.Content>
+          </InfoCard>
+        )}
+      </VStack>
+    </VStack>
+  );
+}
+
 function SaksinnholdLayout({
   soknad,
   midtreStandardstorrelse,
@@ -459,10 +648,35 @@ export default function SakPage() {
   const visSluttrapportFane = !erArenaSak && !!sak?.harSluttrapport;
   const visRefusjonFane = !erArenaSak && !!sak?.harRefusjonskrav;
   const ønsketSaksFane = tilSaksFane(searchParams.get("fane"));
+  const {
+    refusjon,
+    error: refusjonError,
+    isLoading: refusjonLaster,
+  } = useRefusjon(sakId ?? "", visRefusjonFane);
+  const {
+    forhandsvarsel,
+    error: forhandsvarselError,
+    isLoading: forhandsvarselLaster,
+    hentStatusPåNytt: hentForhandsvarselStatusPåNytt,
+  } = useRefusjonsforhandsvarsel(
+    sakId ?? "",
+    refusjon?.refusjonskravId ?? "",
+    visRefusjonFane && !!refusjon
+  );
+  const visForhandsvarselFane =
+    visRefusjonFane &&
+    ((!!forhandsvarsel && forhandsvarsel.status !== "IKKE_SENDT") ||
+      searchParams.get("fane") === "forhandsvarsel" ||
+      (forhandsvarselLaster && ønsketSaksFane === "forhandsvarsel"));
   // Fanen fra URL-en brukes bare når saken har noe å vise i den.
   const saksFane: SaksFane =
     (ønsketSaksFane === "sluttrapport" && visSluttrapportFane) ||
-    (ønsketSaksFane === "refusjon" && visRefusjonFane)
+    (ønsketSaksFane === "refusjon" && visRefusjonFane) ||
+    (ønsketSaksFane === "forhandsvarsel" &&
+      visRefusjonFane &&
+      ((!!forhandsvarsel && forhandsvarsel.status !== "IKKE_SENDT") ||
+        forhandsvarselLaster ||
+        !!forhandsvarselError))
       ? ønsketSaksFane
       : "soknad";
   const setSaksFane = (nyFane: SaksFane) =>
@@ -475,11 +689,11 @@ export default function SakPage() {
       },
       { replace: true }
     );
-  const {
-    refusjon,
-    error: refusjonError,
-    isLoading: refusjonLaster,
-  } = useRefusjon(sakId ?? "", saksFane === "refusjon");
+  const refusjonForhandsvarselBrev = useRefusjonsforhandsvarselBrev(
+    sakId ?? "",
+    refusjon?.refusjonskravId ?? "",
+    saksFane === "forhandsvarsel" && forhandsvarsel?.status === "SENDT" && !!refusjon
+  );
   const {
     sluttrapport,
     error: sluttrapportError,
@@ -709,7 +923,19 @@ export default function SakPage() {
       </Box>
 
       {visRefusjonKvittering ? (
-        <RefusjonKvittering sak={sak} utfall={kvittering.utfall} />
+        kvittering.utfall === "AVSLAA" ? (
+          <Kvitteringsvisning
+            tittel="Avslagsvurdering sendt til beslutter"
+            tekst="Avslagsvurderingen er sendt til beslutter. Endelig vedtak er ikke fattet."
+            rader={[
+              { label: "Vurdering", verdi: "Avslå refusjonskrav" },
+              { label: "Arbeidsgiver", verdi: sak.soknad.virksomhet.virksomhetsnavn },
+              { label: "Deltakere", verdi: sak.soknad.ansatt.navn },
+            ]}
+          />
+        ) : (
+          <RefusjonKvittering sak={sak} utfall={kvittering.utfall} />
+        )
       ) : visKvittering && sak.forelopigVedtak ? (
         <div>
           {kvittering?.type === "vedtak" ? (
@@ -726,6 +952,9 @@ export default function SakPage() {
                 <Tabs.Tab value="soknad" label="Søknad" />
                 {visSluttrapportFane && <Tabs.Tab value="sluttrapport" label="Sluttrapport" />}
                 {visRefusjonFane && <Tabs.Tab value="refusjon" label="Refusjon" />}
+                {visForhandsvarselFane && (
+                  <Tabs.Tab value="forhandsvarsel" label="Forhåndsvarsel" />
+                )}
               </Tabs.List>
               <Tabs.Panel value="soknad">
                 <SaksinnholdLayout
@@ -935,6 +1164,21 @@ export default function SakPage() {
                       orgnr={soknad.virksomhet.virksomhetsnummer}
                       error={refusjonError}
                       isLoading={refusjonLaster}
+                    />
+                  </SaksinnholdLayout>
+                </Tabs.Panel>
+              )}
+              {visForhandsvarselFane && (
+                <Tabs.Panel value="forhandsvarsel">
+                  <SaksinnholdLayout soknad={soknad} midtreStandardstorrelse="75%">
+                    <ForhandsvarselVisning
+                      sakId={sak.sakId}
+                      refusjonskravId={refusjon?.refusjonskravId ?? ""}
+                      forhandsvarsel={forhandsvarsel}
+                      error={forhandsvarselError ?? refusjonError}
+                      isLoading={refusjonLaster || forhandsvarselLaster}
+                      hentStatusPåNytt={hentForhandsvarselStatusPåNytt}
+                      brev={refusjonForhandsvarselBrev}
                     />
                   </SaksinnholdLayout>
                 </Tabs.Panel>
