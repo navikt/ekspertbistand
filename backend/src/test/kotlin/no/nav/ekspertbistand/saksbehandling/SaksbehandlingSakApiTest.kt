@@ -596,8 +596,8 @@ class SaksbehandlingSakApiTest {
 
     @Test
     fun `foreslått kostnadssted er behandlende enhet når den står på lista`() = testApplicationWithDatabase { db ->
-        val paaLista = lagreSak(db, lagreSoknad(db), behandlendeEnhet = "1291")
-        val ikkePaaLista = lagreSak(db, lagreSoknad(db))
+        val paaLista = lagreSak(db, lagreSoknad(db), behandlendeEnhet = "1291", kilde = KildeTilBehandling.EKSPERTBISTAND)
+        val ikkePaaLista = lagreSak(db, lagreSoknad(db), kilde = KildeTilBehandling.EKSPERTBISTAND)
         val oppsett = oppsett(db, enheter = {
             """[{ "enhetnummer": "1291", "navn": "Nav arbeidslivssenter Vestland" }, { "enhetnummer": "$egenEnhet", "navn": "Nav Test" }]"""
         })
@@ -608,8 +608,17 @@ class SaksbehandlingSakApiTest {
     }
 
     @Test
+    fun `Arena-sak får ikke foreslått kostnadssted`() = testApplicationWithDatabase { db ->
+        val arena = lagreSak(db, lagreSoknad(db), behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN)
+        val oppsett = oppsett(db, enheter = { vikafossenOgEgenEnhet })
+
+        assertNull(oppsett.hentDetalj(arena).foreslattKostnadssted)
+        assertTrue(oppsett.eregKall.isEmpty())
+    }
+
+    @Test
     fun `foreslått kostnadssted på Vikafossen er enheten for virksomhetens kommune`() = testApplicationWithDatabase { db ->
-        val vikafossen = lagreSak(db, lagreSoknad(db), behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN)
+        val vikafossen = lagreSak(db, lagreSoknad(db), behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN, kilde = KildeTilBehandling.EKSPERTBISTAND)
         val oppsett = oppsett(db, enheter = { vikafossenOgEgenEnhet }, norgEnhet = "0391")
 
         val forslag = oppsett.hentDetalj(vikafossen).foreslattKostnadssted
@@ -620,7 +629,7 @@ class SaksbehandlingSakApiTest {
 
     @Test
     fun `foreslått kostnadssted på Vikafossen er null når oppslaget feiler`() = testApplicationWithDatabase { db ->
-        val vikafossen = lagreSak(db, lagreSoknad(db), behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN)
+        val vikafossen = lagreSak(db, lagreSoknad(db), behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN, kilde = KildeTilBehandling.EKSPERTBISTAND)
         val oppsett = oppsett(
             db,
             enheter = { vikafossenOgEgenEnhet },

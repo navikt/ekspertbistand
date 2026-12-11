@@ -11,9 +11,14 @@ import io.ktor.server.testing.*
 import no.nav.ekspertbistand.configureServer
 import no.nav.ekspertbistand.entraproxy.EntraBerikelseCache
 import no.nav.ekspertbistand.entraproxy.EntraProxyClient
+import no.nav.ekspertbistand.ereg.EregClient
 import no.nav.ekspertbistand.infrastruktur.*
 import no.nav.ekspertbistand.mocks.mockEntraProxyFull
+import no.nav.ekspertbistand.norg.BehandlendeEnhetService
+import no.nav.ekspertbistand.norg.BehandlendeEnhetUtleder
+import no.nav.ekspertbistand.norg.NorgKlient
 import no.nav.ekspertbistand.oebs.integration.NavEnhetNummer
+import no.nav.ekspertbistand.pdl.PdlApiKlient
 import no.nav.ekspertbistand.tilgangsmaskin.TilgangsmaskinClient
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.junit.jupiter.api.Test
@@ -43,7 +48,7 @@ class ForelopigVedtakOppsettTest {
     }
 
     @Test
-    fun `oppsett gir standardtekster, maks satser og kostnadssteder`() = testApplicationWithDatabase { db ->
+    fun `oppsett gir standardtekster, maks satser, kostnadssteder og om kostnadssted kan velges`() = testApplicationWithDatabase { db ->
         val client = oppsett(db, """[{ "rolle": "${Role.SAKSBEHANDLER.groupId}" }]""")
 
         val response = client.get(url) { bearerAuth(gyldigToken) }
@@ -53,6 +58,7 @@ class ForelopigVedtakOppsettTest {
         assertEquals(lastStandardtekster(), oppsett.standardtekster)
         assertEquals(MAKS_SATSER, oppsett.maksSatser)
         assertEquals(KOSTNADSSTEDER, oppsett.kostnadssteder)
+        assertEquals(KOSTNADSSTED_KAN_VELGES, oppsett.kostnadsstedKanVelges)
     }
 
     @Test
@@ -93,6 +99,11 @@ class ForelopigVedtakOppsettTest {
                 provide(EntraProxyClient::class)
                 provide<EntraBerikelseCache> { EntraBerikelseCache(resolve()) }
                 provide(TilgangsmaskinClient::class)
+                provide(NorgKlient::class)
+                provide(EregClient::class)
+                provide(PdlApiKlient::class)
+                provide(BehandlendeEnhetService::class)
+                provide(BehandlendeEnhetUtleder::class)
                 provide<AzureAdTokenIntrospector> {
                     MockAzureAdIntrospector {
                         if (it == gyldigToken) mockAzureAdIntrospectionResponse.withNavIdent(navIdent) else null

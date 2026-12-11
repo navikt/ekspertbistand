@@ -667,6 +667,7 @@ const mockOppsett: ForelopigVedtakOppsett = {
   },
   maksSatser: MOCK_MAKS_SATSER,
   kostnadssteder: MOCK_KOSTNADSSTEDER,
+  kostnadsstedKanVelges: false,
 };
 
 const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
@@ -1278,7 +1279,10 @@ const lagSakDetaljerFraSak = (
   forelopigVedtak: forelopigVedtakStore.get(sak.sakId) ?? null,
   sisteRetur: returStore.get(sak.sakId) ?? null,
   vedtak: vedtakStore.get(sak.sakId) ?? null,
-  foreslattKostnadssted: foreslattKostnadssted(sak.behandlendeEnhet),
+  foreslattKostnadssted:
+    sak.kildeTilBehandling === "EKSPERTBISTAND"
+      ? foreslattKostnadssted(sak.behandlendeEnhet)
+      : null,
   innsendinger: mockInnsendinger(sak.sakId),
   harSluttrapport: harMockInnsending(sak.sakId, "SLUTTRAPPORT"),
   harRefusjonskrav: harMockInnsending(sak.sakId, "REFUSJON"),
@@ -2233,6 +2237,12 @@ export const handlers = [
           return ugyldig();
         }
         if (!finnKostnadssted(body.kostnadssted)) return ugyldig();
+        if (
+          !mockOppsett.kostnadsstedKanVelges &&
+          body.kostnadssted !== foreslattKostnadssted(sak.behandlendeEnhet)
+        ) {
+          return ugyldig();
+        }
         const belop = body.innvilgetBelop;
         if (utfall === "INNVILGE" && (belop != null || body.begrunnelseArbeidsgiver != null)) {
           return ugyldig();

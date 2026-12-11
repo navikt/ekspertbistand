@@ -3,6 +3,8 @@
 Trello: https://trello.com/c/gVCEUEry/728-velge-kostnadssted-ved-forel%C3%B8pig-vedtak
 Kort-ID: `6afeb9240dab8d1c38e6ad38`
 
+Kort 772 har låst valget til forslaget, se [kostnadssted_behandlende_enhet.md](kostnadssted_behandlende_enhet.md).
+
 Henger sammen med:
 
 - Kort 727, «Skaffe liste over alle koststed som skal brukes i ekspertbistand».

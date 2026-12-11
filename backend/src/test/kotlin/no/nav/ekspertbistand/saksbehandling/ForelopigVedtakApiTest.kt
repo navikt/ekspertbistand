@@ -19,12 +19,17 @@ import no.nav.ekspertbistand.audit.ArcSightAuditClient
 import no.nav.ekspertbistand.configureServer
 import no.nav.ekspertbistand.entraproxy.EntraBerikelseCache
 import no.nav.ekspertbistand.entraproxy.EntraProxyClient
+import no.nav.ekspertbistand.ereg.EregClient
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.QueuedEvent.Companion.tilQueuedEvent
 import no.nav.ekspertbistand.event.QueuedEvents
 import no.nav.ekspertbistand.event.handlers.OpprettSak.Companion.opprettVilkarForSak
 import no.nav.ekspertbistand.infrastruktur.*
 import no.nav.ekspertbistand.mocks.mockEntraProxyFull
+import no.nav.ekspertbistand.norg.BehandlendeEnhetService
+import no.nav.ekspertbistand.norg.BehandlendeEnhetUtleder
+import no.nav.ekspertbistand.norg.NorgKlient
+import no.nav.ekspertbistand.pdl.PdlApiKlient
 import no.nav.ekspertbistand.soknad.SoknadStatus
 import no.nav.ekspertbistand.soknad.SoknadTable
 import no.nav.ekspertbistand.tilgangsmaskin.TilgangsmaskinClient
@@ -54,9 +59,16 @@ class ForelopigVedtakApiTest {
     private val saksbehandlerGrupper = """[{ "rolle": "${Role.SAKSBEHANDLER.groupId}" }]"""
     private val beslutterGrupper = """[{ "rolle": "${Role.BESLUTTER.groupId}" }]"""
 
-    private val egenEnhet = "1234"
+    private val egenEnhet = "0491"
     private val annenEnhet = "5678"
-    private val egneEnheter = """[{ "enhetnummer": "$egenEnhet", "navn": "Nav Test" }]"""
+    private val trondelag = "5772"
+    private val ikkeKostnadssted = "1234"
+    private val egneEnheter = """
+        [{ "enhetnummer": "$egenEnhet", "navn": "Nav arbeidslivssenter Innlandet" },
+         { "enhetnummer": "$trondelag", "navn": "Nav arbeidslivssenter Trøndelag" },
+         { "enhetnummer": "$ikkeKostnadssted", "navn": "Nav Test" },
+         { "enhetnummer": "${BehandlendeEnhetService.NAV_VIKAFOSSEN}", "navn": "Nav Vikafossen" }]
+    """.trimIndent()
 
     private val sats = gjeldendeMaksSats(LocalDate(2026, 11, 22))!!.belop
 
@@ -64,15 +76,22 @@ class ForelopigVedtakApiTest {
 
     private val innvilge = """
         { "utfall": "INNVILGE", "tiltaksperiodeFra": "2026-11-22", "tiltaksperiodeTil": "2026-12-31",
-          "begrunnelseDeltaker": "  Begrunnelse til deltaker  ", "kostnadssted": "0491" }
+          "begrunnelseDeltaker": "  Begrunnelse til deltaker  ", "kostnadssted": "$egenEnhet" }
     """.trimIndent()
 
-    private fun redusert(belop: Int, fra: String = "2026-11-22", til: String = "2026-12-31") = """
+    private fun redusert(
+        belop: Int,
+        fra: String = "2026-11-22",
+        til: String = "2026-12-31",
+        kostnadssted: String = egenEnhet,
+    ) = """
         { "utfall": "INNVILGE_REDUSERT", "innvilgetBelop": $belop,
           "tiltaksperiodeFra": "$fra", "tiltaksperiodeTil": "$til",
           "begrunnelseDeltaker": "Til deltaker", "begrunnelseArbeidsgiver": "Til arbeidsgiver",
-          "kostnadssted": "5772" }
+          "kostnadssted": "$kostnadssted" }
     """.trimIndent()
+
+    private fun innvilge(kostnadssted: String) = innvilge.replace("\"$egenEnhet\"", "\"$kostnadssted\"")
 
     private val avslaa = """
         { "utfall": "AVSLAA", "begrunnelseDeltaker": "Til deltaker", "begrunnelseArbeidsgiver": "Til arbeidsgiver" }
@@ -194,23 +213,23 @@ class ForelopigVedtakApiTest {
         assertEquals("Begrunnelse til deltaker", event.begrunnelseDeltaker)
         assertNull(event.begrunnelseArbeidsgiver)
         assertEquals(navIdent, event.innstiltAvIdent)
-        assertEquals("0491", event.kostnadssted)
+        assertEquals(egenEnhet, event.kostnadssted)
         assertIngenEndring(db, sakId)
     }
 
     @Test
     fun `innvilge redusert publiserer event med beløpet`() = testApplicationWithDatabase { db ->
-        val sakId = lagreVurdertSak(db)
+        val sakId = lagreVurdertSak(db, behandlendeEnhet = trondelag)
         val oppsett = oppsett(db)
 
-        val response = oppsett.send(url(sakId), redusert(5000))
+        val response = oppsett.send(url(sakId), redusert(5000, kostnadssted = trondelag))
 
         assertEquals(HttpStatusCode.Accepted, response.status)
         val event = assertIs<EventData.ForelopigVedtakSendtTilBeslutter>(hentEvents(db).single())
         assertEquals(ForelopigUtfall.INNVILGE_REDUSERT, event.utfall)
         assertEquals(5000, event.innvilgetBelop)
         assertEquals("Til arbeidsgiver", event.begrunnelseArbeidsgiver)
-        assertEquals("5772", event.kostnadssted)
+        assertEquals(trondelag, event.kostnadssted)
     }
 
     @Test
@@ -306,6 +325,74 @@ class ForelopigVedtakApiTest {
         }
     }
 
+    // Kostnadssted mot forslaget, se specifications/kostnadssted_behandlende_enhet.md
+
+    @Test
+    fun `innvilge med et annet kostnadssted enn forslaget gir 400 på kostnadssted`() = testApplicationWithDatabase { db ->
+        val oppsett = oppsett(db)
+        val ugyldige = mapOf(
+            "innvilge" to innvilge(trondelag),
+            "redusert" to redusert(5000, kostnadssted = trondelag),
+        )
+
+        ugyldige.forEach { (navn, body) ->
+            val sakId = lagreVurdertSak(db)
+            val response = oppsett.send(url(sakId), body)
+
+            assertEquals(HttpStatusCode.BadRequest, response.status, navn)
+            assertTrue(response.bodyAsText().contains("kostnadssted"), "$navn: ${response.bodyAsText()}")
+            assertIngenEvent(db, sakId)
+        }
+    }
+
+    @Test
+    fun `sak med behandlende enhet som ikke er et kostnadssted gir 400 på kostnadssted`() =
+        testApplicationWithDatabase { db ->
+            val sakId = lagreVurdertSak(db, behandlendeEnhet = ikkeKostnadssted)
+            val oppsett = oppsett(db)
+
+            val response = oppsett.send(url(sakId), innvilge)
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(response.bodyAsText().contains("kostnadssted"), response.bodyAsText())
+            assertIngenEvent(db, sakId)
+        }
+
+    @Test
+    fun `sak hos Vikafossen godtar enheten for virksomhetens kommune`() = testApplicationWithDatabase { db ->
+        val sakId = lagreVurdertSak(db, behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN)
+        val oppsett = oppsett(db, norgEnhet = trondelag)
+
+        val response = oppsett.send(url(sakId), innvilge(trondelag))
+
+        assertEquals(HttpStatusCode.Accepted, response.status)
+        val event = assertIs<EventData.ForelopigVedtakSendtTilBeslutter>(hentEvents(db).single())
+        assertEquals(trondelag, event.kostnadssted)
+    }
+
+    @Test
+    fun `sak hos Vikafossen der oppslaget feiler gir 400 på kostnadssted`() = testApplicationWithDatabase { db ->
+        val sakId = lagreVurdertSak(db, behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN)
+        val oppsett = oppsett(db, eregSvar = { it.respond(HttpStatusCode.InternalServerError) })
+
+        val response = oppsett.send(url(sakId), innvilge)
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertTrue(response.bodyAsText().contains("kostnadssted"), response.bodyAsText())
+        assertIngenEvent(db, sakId)
+    }
+
+    @Test
+    fun `avslag slår ikke opp kostnadssted`() = testApplicationWithDatabase { db ->
+        val sakId = lagreVurdertSak(db, behandlendeEnhet = BehandlendeEnhetService.NAV_VIKAFOSSEN)
+        val oppsett = oppsett(db, eregSvar = { it.respond(HttpStatusCode.InternalServerError) })
+
+        val response = oppsett.send(url(sakId), avslaa)
+
+        assertEquals(HttpStatusCode.Accepted, response.status)
+        assertTrue(oppsett.eregKall.isEmpty())
+    }
+
     @Test
     fun `startdato før første sats gir 400 på tiltaksperiodeFra`() = testApplicationWithDatabase { db ->
         val sakId = lagreVurdertSak(db)
@@ -396,6 +483,7 @@ class ForelopigVedtakApiTest {
         val client: HttpClient,
         private val token: String,
         private val tilgangsmaskinTeller: () -> Int,
+        val eregKall: List<String>,
     ) {
         val tilgangsmaskinKall get() = tilgangsmaskinTeller()
 
@@ -412,8 +500,16 @@ class ForelopigVedtakApiTest {
         tilgangsmaskinSvar: suspend (io.ktor.server.application.ApplicationCall) -> Unit = {
             it.respond(HttpStatusCode.NoContent)
         },
+        eregSvar: suspend (io.ktor.server.application.ApplicationCall) -> Unit = {
+            it.respondText(
+                """{"organisasjonsnummer": "123456780", "organisasjonDetaljer": {"forretningsadresser": [{"kommunenummer": "5001"}]}}""",
+                ContentType.Application.Json,
+            )
+        },
+        norgEnhet: String = egenEnhet,
     ): Oppsett {
         var tilgangsmaskinKall = 0
+        val eregKall = mutableListOf<String>()
 
         mockEntraProxyFull(
             enheterProvider = { egneEnheter },
@@ -425,6 +521,21 @@ class ForelopigVedtakApiTest {
                     post("/api/v1/kjerne") {
                         tilgangsmaskinKall++
                         tilgangsmaskinSvar(call)
+                    }
+                }
+            }
+            hosts(NorgKlient.baseUrl) {
+                routing {
+                    post("/norg2/api/v1/arbeidsfordeling/enheter/bestmatch") {
+                        call.respondText("""[{"enhetNr": "$norgEnhet", "status": "Aktiv"}]""", ContentType.Application.Json)
+                    }
+                }
+            }
+            hosts(EregClient.ingress) {
+                routing {
+                    get("${EregClient.API_PATH}{orgnr}") {
+                        eregKall.add(call.parameters["orgnr"].orEmpty())
+                        eregSvar(call)
                     }
                 }
             }
@@ -448,6 +559,11 @@ class ForelopigVedtakApiTest {
                 provide(EntraProxyClient::class)
                 provide<EntraBerikelseCache> { EntraBerikelseCache(resolve()) }
                 provide(TilgangsmaskinClient::class)
+                provide(NorgKlient::class)
+                provide(EregClient::class)
+                provide(PdlApiKlient::class)
+                provide(BehandlendeEnhetService::class)
+                provide(BehandlendeEnhetUtleder::class)
                 provide<ArcSightAuditClient> { ArcSightAuditClient(auditLogger = NoopAuditLogger) }
                 provide<AzureAdTokenIntrospector> {
                     MockAzureAdIntrospector {
@@ -461,7 +577,7 @@ class ForelopigVedtakApiTest {
             configureServer()
         }
 
-        return Oppsett(client, gyldigToken) { tilgangsmaskinKall }
+        return Oppsett(client, gyldigToken, { tilgangsmaskinKall }, eregKall)
     }
 
     private object NoopAuditLogger : no.nav.common.audit_log.log.AuditLogger {

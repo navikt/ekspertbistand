@@ -122,7 +122,17 @@ suspend fun Application.configureSaksbehandlingSakApiV1() {
                         tillatt = true,
                         melding = "Saksbehandler har sett sak om ekspertbistand",
                     )
-                    call.respond(sak.copy(foreslattKostnadssted = foreslaKostnadssted(sak, behandlendeEnhetUtleder)))
+                    val foreslattKostnadssted = if (sak.kildeTilBehandling == KildeTilBehandling.EKSPERTBISTAND) {
+                        foreslaKostnadssted(
+                            sakId = sakId,
+                            behandlendeEnhet = sak.behandlendeEnhet,
+                            virksomhetsnummer = sak.soknad.virksomhet.virksomhetsnummer,
+                            utleder = behandlendeEnhetUtleder,
+                        )
+                    } else {
+                        null
+                    }
+                    call.respond(sak.copy(foreslattKostnadssted = foreslattKostnadssted))
                 }
 
                 route("/{sakId}/tildeling") {
@@ -246,27 +256,6 @@ suspend fun Application.configureSaksbehandlingSakApiV1() {
 }
 
 private val log = LoggerFactory.getLogger("SaksbehandlingSakApi")
-
-/**
- * Kostnadsstedet skjemaet for foreløpig vedtak starter med: sakens behandlende enhet. For saker hos
- * [BehandlendeEnhetService.NAV_VIKAFOSSEN] er det enheten saken hadde fått uten adressebeskyttelse, slått opp i
- * Ereg og Norg ved hvert kall. Null når enheten ikke står i [KOSTNADSSTEDER] eller oppslaget feiler.
- * Se `specifications/kostnadssted_forelopig_vedtak.md`.
- */
-private suspend fun foreslaKostnadssted(sak: SakDetaljer, utleder: BehandlendeEnhetUtleder): String? {
-    val enhet = when (sak.behandlendeEnhet) {
-        BehandlendeEnhetService.NAV_VIKAFOSSEN -> try {
-            utleder.enhetForVirksomhet(sak.soknad.virksomhet.virksomhetsnummer)
-        } catch (e: Exception) {
-            e.rethrowIfCancellation()
-            log.warn("Fant ikke forslag til kostnadssted for sakId={}", sak.sakId, e)
-            null
-        }
-
-        else -> sak.behandlendeEnhet
-    }
-    return enhet?.takeIf { finnKostnadssted(it) != null }
-}
 
 const val SAK_UGYLDIG_STATUS = "SAK_UGYLDIG_STATUS"
 
