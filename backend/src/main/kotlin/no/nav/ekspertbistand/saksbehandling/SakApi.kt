@@ -122,12 +122,16 @@ suspend fun Application.configureSaksbehandlingSakApiV1() {
                         tillatt = true,
                         melding = "Saksbehandler har sett sak om ekspertbistand",
                     )
-                    val foreslattKostnadssted = foreslaKostnadssted(
-                        sakId = sakId,
-                        behandlendeEnhet = sak.behandlendeEnhet,
-                        virksomhetsnummer = sak.soknad.virksomhet.virksomhetsnummer,
-                        utleder = behandlendeEnhetUtleder,
-                    )
+                    val foreslattKostnadssted = if (sak.kildeTilBehandling == KildeTilBehandling.EKSPERTBISTAND) {
+                        foreslaKostnadssted(
+                            sakId = sakId,
+                            behandlendeEnhet = sak.behandlendeEnhet,
+                            virksomhetsnummer = sak.soknad.virksomhet.virksomhetsnummer,
+                            utleder = behandlendeEnhetUtleder,
+                        )
+                    } else {
+                        null
+                    }
                     call.respond(sak.copy(foreslattKostnadssted = foreslattKostnadssted))
                 }
 

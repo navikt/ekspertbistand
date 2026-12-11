@@ -1279,7 +1279,10 @@ const lagSakDetaljerFraSak = (
   forelopigVedtak: forelopigVedtakStore.get(sak.sakId) ?? null,
   sisteRetur: returStore.get(sak.sakId) ?? null,
   vedtak: vedtakStore.get(sak.sakId) ?? null,
-  foreslattKostnadssted: foreslattKostnadssted(sak.behandlendeEnhet),
+  foreslattKostnadssted:
+    sak.kildeTilBehandling === "EKSPERTBISTAND"
+      ? foreslattKostnadssted(sak.behandlendeEnhet)
+      : null,
   innsendinger: mockInnsendinger(sak.sakId),
   harSluttrapport: harMockInnsending(sak.sakId, "SLUTTRAPPORT"),
   harRefusjonskrav: harMockInnsending(sak.sakId, "REFUSJON"),
