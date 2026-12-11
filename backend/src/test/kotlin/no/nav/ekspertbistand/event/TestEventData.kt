@@ -445,6 +445,32 @@ object TestEventData {
     }
 
     @OptIn(ExperimentalTime::class)
+    val avsluttUtenVedtakBrevArbeidsgiverJournalfoert by lazy {
+        EventData.AvsluttUtenVedtakBrevArbeidsgiverJournalfoert(
+            sakId = soknadAvsluttetUtenVedtakLagret.sakId,
+            soknadId = soknadAvsluttetUtenVedtakLagret.soknadId,
+            arsak = soknadAvsluttetUtenVedtakLagret.arsak,
+            virksomhetsnummer = soknadAvsluttetUtenVedtakLagret.soknad.virksomhet.virksomhetsnummer,
+            virksomhetsnavn = soknadAvsluttetUtenVedtakLagret.soknad.virksomhet.virksomhetsnavn,
+            journalpostId = "jp-avsluttet-arbeidsgiver-1",
+            dokumentInfoId = "dok-avsluttet-arbeidsgiver-1",
+            tidspunkt = Instant.parse("2026-04-04T09:05:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val arbeidsgiverVarsletSoknadAvsluttet by lazy {
+        EventData.ArbeidsgiverVarsletSoknadAvsluttet(
+            sakId = avsluttUtenVedtakBrevArbeidsgiverJournalfoert.sakId,
+            soknadId = avsluttUtenVedtakBrevArbeidsgiverJournalfoert.soknadId,
+            arsak = avsluttUtenVedtakBrevArbeidsgiverJournalfoert.arsak,
+            journalpostId = avsluttUtenVedtakBrevArbeidsgiverJournalfoert.journalpostId,
+            varsel = arbeidsgiverVarsel(avsluttUtenVedtakBrevArbeidsgiverJournalfoert),
+            tidspunkt = Instant.parse("2026-04-04T09:06:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
     val vedtaksbrevArbeidsgiverJournalfoert by lazy {
         EventData.VedtaksbrevArbeidsgiverJournalfoert(
             sakId = UUID.randomUUID().toString(),
@@ -918,6 +944,8 @@ object TestEventData {
         soknadAvsluttetUtenVedtakLagret,
         avsluttUtenVedtakBrevDeltakerJournalfoert,
         avsluttUtenVedtakBrevDeltakerDistribuert,
+        avsluttUtenVedtakBrevArbeidsgiverJournalfoert,
+        arbeidsgiverVarsletSoknadAvsluttet,
         vedtaksbrevArbeidsgiverJournalfoert,
         vedtaksbrevDeltakerJournalfoert,
         vedtaksbrevDeltakerDistribuert,

@@ -496,17 +496,7 @@ suspend fun Application.configureSakDokumentApiV1() {
                     )
                     val (avsluttet, soknad) = lagret
 
-                    val data = avsluttUtenVedtakBrevData(
-                        deltakerNavn = soknad.ansatt.navn,
-                        arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
-                            navn = soknad.virksomhet.virksomhetsnavn,
-                            orgnr = soknad.virksomhet.virksomhetsnummer,
-                        ),
-                        tekstDeltaker = avsluttet.tekstDeltaker,
-                        tekstArbeidsgiver = avsluttet.tekstArbeidsgiver,
-                        mottaker = mottaker,
-                        dato = avsluttet.tidspunkt.toLocalDateTime(OSLO).date,
-                    )
+                    val data = avsluttet.brev(soknad, mottaker)
                     val pdf = call.genererBrev(sak.sakId, mottaker) {
                         dokumentService.genererAvsluttUtenVedtakBrevPdf(avsluttet.arsak, mottaker, data)
                     } ?: return@get

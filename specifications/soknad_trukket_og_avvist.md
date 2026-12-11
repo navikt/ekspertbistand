@@ -338,7 +338,9 @@ noop-handler. Ingen `SakOppdatert`.
 `JournalfoerAvsluttUtenVedtakBrevArbeidsgiver` lytter på `SoknadAvsluttetUtenVedtakLagret` og følger `JournalfoerVedtaksbrevArbeidsgiver`: orgnr som
 `bruker` og `avsenderMottaker`, sladdet navn ved kode 6 og 7, samme titler som over og
 `eksternReferanseId = "<soknadId>-avslutt-uten-vedtak-brev-arbeidsgiver"`. Publiserer
-`AvsluttUtenVedtakBrevArbeidsgiverJournalfoert` og `SakOppdatert` («Brev til arbeidsgiver journalført»).
+`AvsluttUtenVedtakBrevArbeidsgiverJournalfoert` (sakId, soknadId, årsak, virksomhetsnummer, virksomhetsnavn, journalpostId,
+dokumentInfoId, tidspunkt) og `SakOppdatert` («Brev til arbeidsgiver journalført»). Brevet til arbeidsgiveren har
+ikke deltakers navn i dag, men sladdingen gjøres likevel, så den gjelder hvis malen endres.
 
 `VarsleArbeidsgiverSoknadAvsluttet` følger `VarsleArbeidsgiverVedtakFattet`, med tre vakter:
 
@@ -364,7 +366,11 @@ Publiserer `ArbeidsgiverVarsletSoknadAvsluttet` med varselet (`ArbeidsgiverVarse
 | `GET /api/soknad/v1/{id}/avslutt-uten-vedtak` | `{ arsak, dato, deltakerNavn, virksomhetsnavn, soknadssum }` |
 | `GET /api/soknad/v1/{id}/avslutt-uten-vedtak/brev-pdf` | Brevet til arbeidsgiveren, usladdet, som vedlegg |
 
-Brevet bygges fra `soknad_avsluttet_uten_vedtak` og søknaden. Det publiseres ingen event om at brevet er vist.
+`arsak` er `SOKNAD_TRUKKET` eller `SOKNAD_AVVIST`, som i saksbehandlernes API. `dato` er brevdatoen, og
+`soknadssum` er formatert som i brevene. Brevet bygges fra `soknad_avsluttet_uten_vedtak` og søknaden med
+`AvsluttUtenVedtakDTO.brev`, som også `SakDokumentApi` bruker, og heter `soknad-trukket-arbeidsgiver.pdf` eller
+`soknad-avvist-arbeidsgiver.pdf`. Det publiseres ingen event om at brevet er vist. Som `VedtaksbrevApi` er rutene
+bare slått på utenfor prod.
 
 ### 9. Saksbehandlingsløsningen
 

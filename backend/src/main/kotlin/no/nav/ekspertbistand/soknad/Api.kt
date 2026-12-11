@@ -637,6 +637,9 @@ fun kvitteringsLenkeV2(soknadId: String): String =
 fun vedtakLenke(soknadId: String): String =
     "$arbeidsgiverDomene/ekspertbistand/v2/skjema/$soknadId/vedtak"
 
+fun avsluttetLenke(soknadId: String): String =
+    "$arbeidsgiverDomene/ekspertbistand/v2/skjema/$soknadId/avsluttet"
+
 private val arbeidsgiverDomene: String
     get() = basedOnEnv(
         prod = "https://arbeidsgiver.nav.no",

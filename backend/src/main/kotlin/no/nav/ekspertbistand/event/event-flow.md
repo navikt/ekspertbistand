@@ -38,9 +38,11 @@ flowchart TD
     s_VedtaksbrevApi[/"VedtaksbrevApi"/]:::source
     s_VilkarsvurderingApi[/"VilkarsvurderingApi"/]:::source
     e_ArbeidsgiverVarsletSoknadAvlyst(["ArbeidsgiverVarsletSoknadAvlyst"]):::event
+    e_ArbeidsgiverVarsletSoknadAvsluttet(["ArbeidsgiverVarsletSoknadAvsluttet"]):::event
     e_ArbeidsgiverVarsletSoknadGodkjent(["ArbeidsgiverVarsletSoknadGodkjent"]):::event
     e_ArbeidsgiverVarsletSoknadMottatt(["ArbeidsgiverVarsletSoknadMottatt"]):::event
     e_ArbeidsgiverVarsletVedtakFattet(["ArbeidsgiverVarsletVedtakFattet"]):::event
+    e_AvsluttUtenVedtakBrevArbeidsgiverJournalfoert(["AvsluttUtenVedtakBrevArbeidsgiverJournalfoert"]):::event
     e_AvsluttUtenVedtakBrevDeltakerDistribuert(["AvsluttUtenVedtakBrevDeltakerDistribuert"]):::event
     e_AvsluttUtenVedtakBrevDeltakerJournalfoert(["AvsluttUtenVedtakBrevDeltakerJournalfoert"]):::event
     e_ForelopigVedtakReturnert(["ForelopigVedtakReturnert"]):::event
@@ -88,6 +90,7 @@ flowchart TD
     e_VedtaksbrevVist(["VedtaksbrevVist"]):::event
     e_VilkarsvurderingOppdatert(["VilkarsvurderingOppdatert"]):::event
     h_ArbeidsgiverVarsletSoknadAvlystNoop["ArbeidsgiverVarsletSoknadAvlystNoop"]:::handler
+    h_ArbeidsgiverVarsletSoknadAvsluttetNoop["ArbeidsgiverVarsletSoknadAvsluttetNoop"]:::handler
     h_ArbeidsgiverVarsletSoknadGodkjentNoop["ArbeidsgiverVarsletSoknadGodkjentNoop"]:::handler
     h_ArbeidsgiverVarsletSoknadMottattNoop["ArbeidsgiverVarsletSoknadMottattNoop"]:::handler
     h_ArbeidsgiverVarsletVedtakFattetNoop["ArbeidsgiverVarsletVedtakFattetNoop"]:::handler
@@ -100,6 +103,7 @@ flowchart TD
     h_FattVedtak["FattVedtak"]:::handler
     h_FrigjoerSak["FrigjoerSak"]:::handler
     h_GodkjennRefusjonskrav["GodkjennRefusjonskrav"]:::handler
+    h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver["JournalfoerAvsluttUtenVedtakBrevArbeidsgiver"]:::handler
     h_JournalfoerAvsluttUtenVedtakBrevDeltaker["JournalfoerAvsluttUtenVedtakBrevDeltaker"]:::handler
     h_JournalfoerInnsendtSoknad["JournalfoerInnsendtSoknad"]:::handler
     h_JournalfoerNotatArenaSakOpprettet["JournalfoerNotatArenaSakOpprettet"]:::handler
@@ -143,6 +147,7 @@ flowchart TD
     h_TiltaksgjennomforingAvsluttetNoop["TiltaksgjennomforingAvsluttetNoop"]:::handler
     h_VarsleArbeidsgiverSakOpprettet["VarsleArbeidsgiverSakOpprettet"]:::handler
     h_VarsleArbeidsgiverSoknadAvlyst["VarsleArbeidsgiverSoknadAvlyst"]:::handler
+    h_VarsleArbeidsgiverSoknadAvsluttet["VarsleArbeidsgiverSoknadAvsluttet"]:::handler
     h_VarsleArbeidsgiverSoknadGodkjent["VarsleArbeidsgiverSoknadGodkjent"]:::handler
     h_VarsleArbeidsgiverSoknadGodkjentKildeAltinn["VarsleArbeidsgiverSoknadGodkjentKildeAltinn"]:::handler
     h_VarsleArbeidsgiverSoknadMottattBehandlesIArena["VarsleArbeidsgiverSoknadMottattBehandlesIArena"]:::handler
@@ -170,6 +175,8 @@ flowchart TD
     h_FattVedtak --> e_SakOppdatert
     s_ForelopigVedtakApi --> e_ForelopigVedtakSendtTilBeslutter
     h_FrigjoerSak --> e_SakOppdatert
+    h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver --> e_AvsluttUtenVedtakBrevArbeidsgiverJournalfoert
+    h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver --> e_SakOppdatert
     h_JournalfoerAvsluttUtenVedtakBrevDeltaker --> e_AvsluttUtenVedtakBrevDeltakerJournalfoert
     h_JournalfoerAvsluttUtenVedtakBrevDeltaker --> e_SakOppdatert
     h_JournalfoerInnsendtSoknad --> e_InnsendtSoknadJournalfoert
@@ -219,6 +226,8 @@ flowchart TD
     s_TiltaksokonomiConsumer --> e_OebsFakturaStatusMottatt
     h_VarsleArbeidsgiverSakOpprettet --> e_ArbeidsgiverVarsletSoknadMottatt
     h_VarsleArbeidsgiverSoknadAvlyst --> e_ArbeidsgiverVarsletSoknadAvlyst
+    h_VarsleArbeidsgiverSoknadAvsluttet --> e_ArbeidsgiverVarsletSoknadAvsluttet
+    h_VarsleArbeidsgiverSoknadAvsluttet --> e_SakOppdatert
     h_VarsleArbeidsgiverSoknadGodkjent --> e_ArbeidsgiverVarsletSoknadGodkjent
     h_VarsleArbeidsgiverSoknadMottattBehandlesIArena --> e_ArbeidsgiverVarsletSoknadMottatt
     h_VarsleArbeidsgiverVedtakFattet --> e_ArbeidsgiverVarsletVedtakFattet
@@ -227,6 +236,7 @@ flowchart TD
     s_VedtaksbrevApi --> e_VedtaksbrevVist
     s_VilkarsvurderingApi --> e_VilkarsvurderingOppdatert
     e_ArbeidsgiverVarsletSoknadAvlyst --> h_ArbeidsgiverVarsletSoknadAvlystNoop
+    e_ArbeidsgiverVarsletSoknadAvsluttet --> h_ArbeidsgiverVarsletSoknadAvsluttetNoop
     e_ArbeidsgiverVarsletSoknadGodkjent --> h_ArbeidsgiverVarsletSoknadGodkjentNoop
     e_ArbeidsgiverVarsletSoknadMottatt --> h_ArbeidsgiverVarsletSoknadMottattNoop
     e_ArbeidsgiverVarsletVedtakFattet --> h_ArbeidsgiverVarsletVedtakFattetNoop
@@ -239,6 +249,7 @@ flowchart TD
     e_VedtakFattet --> h_FattVedtak
     e_SakFrigjort --> h_FrigjoerSak
     e_RefusjonskravGodkjent --> h_GodkjennRefusjonskrav
+    e_SoknadAvsluttetUtenVedtakLagret --> h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver
     e_SoknadAvsluttetUtenVedtakLagret --> h_JournalfoerAvsluttUtenVedtakBrevDeltaker
     e_SoknadInnsendt --> h_JournalfoerInnsendtSoknad
     e_TiltaksgjennomforingOpprettet --> h_JournalfoerNotatArenaSakOpprettet
@@ -282,6 +293,7 @@ flowchart TD
     e_TiltaksgjennomforingAvsluttet --> h_TiltaksgjennomforingAvsluttetNoop
     e_SakOpprettet --> h_VarsleArbeidsgiverSakOpprettet
     e_SoknadAvlystIArena --> h_VarsleArbeidsgiverSoknadAvlyst
+    e_AvsluttUtenVedtakBrevArbeidsgiverJournalfoert --> h_VarsleArbeidsgiverSoknadAvsluttet
     e_TilsagnsdataLagret --> h_VarsleArbeidsgiverSoknadGodkjent
     e_TilskuddsbrevJournalfoertKildeAltinn --> h_VarsleArbeidsgiverSoknadGodkjentKildeAltinn
     e_TiltaksgjennomforingOpprettet --> h_VarsleArbeidsgiverSoknadMottattBehandlesIArena
