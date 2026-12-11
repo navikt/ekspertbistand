@@ -2,10 +2,17 @@ import useSWR from "swr";
 import { SAKSBEHANDLING_SAKER_URL } from "../utils/constants";
 import { HttpError } from "../utils/http";
 
-export type SoknadStatus = "innsendt" | "godkjent" | "avslatt" | "avlyst";
+export type SoknadStatus = "innsendt" | "godkjent" | "avslatt" | "avlyst" | "trukket" | "avvist";
 
 export type Saksstatus =
-  "OPPRETTET" | "UNDER_BEHANDLING" | "TIL_BESLUTNING" | "INNVILGET" | "AVSLATT" | "AVSLUTTET";
+  | "OPPRETTET"
+  | "UNDER_BEHANDLING"
+  | "TIL_BESLUTNING"
+  | "INNVILGET"
+  | "AVSLATT"
+  | "AVSLUTTET"
+  | "SOKNAD_TRUKKET"
+  | "SOKNAD_AVVIST";
 
 export type KildeTilBehandling = "EKSPERTBISTAND" | "ARENA";
 

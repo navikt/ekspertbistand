@@ -391,8 +391,8 @@ det er åpent.
 - «Avbryt» (`Button variant="secondary"`) lukker skjemaet. «Forhåndsvis brev» (`Button`) låser
   feltene.
 - Ved forhåndsvisning: `Textarea readOnly` (Aksel viser hengelås), to `PdfForhandsvisning` fra
-  `POST …/avslutt-uten-vedtak/forhandsvisning`, med «Forhåndsvis informasjonsbrev til deltaker» og «… til
-  arbeidsgiver». «Forrige» åpner feltene igjen. «Registrer søknaden som trukket tilbake» eller
+  `POST …/avslutt-uten-vedtak/forhandsvisning`. Som for vedtaksbrevene er lenketeksten filnavnet:
+  «Informasjonsbrev til deltaker.pdf» og «Informasjonsbrev til arbeidsgiver.pdf». «Forrige» åpner feltene igjen. «Registrer søknaden som trukket tilbake» eller
   «Avvis søknad» sender.
 - Feil fra API-et vises i en `LocalAlert status="error"` over knappene. 409 sier at saken har endret
   status.

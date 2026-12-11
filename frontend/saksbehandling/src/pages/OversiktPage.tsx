@@ -51,6 +51,8 @@ const saksstatusTekst: Record<Saksstatus, string> = {
   INNVILGET: "Innvilget",
   AVSLATT: "Avslått",
   AVSLUTTET: "Avsluttet",
+  SOKNAD_TRUKKET: "Trukket tilbake",
+  SOKNAD_AVVIST: "Avvist",
 };
 
 const oppgavetypeTekst: Record<Oppgavetype, string> = {
@@ -150,7 +152,12 @@ function tiltaksperiode(sak: SakListeElement) {
   return `${formatDate(sak.soknad.startdato)} –`;
 }
 
-const ferdigeSaksstatuser: Saksstatus[] = ["AVSLATT", "AVSLUTTET"];
+const ferdigeSaksstatuser: Saksstatus[] = [
+  "AVSLATT",
+  "AVSLUTTET",
+  "SOKNAD_TRUKKET",
+  "SOKNAD_AVVIST",
+];
 
 function erAvsluttet(sak: SakListeElement) {
   return ferdigeSaksstatuser.includes(sak.status);

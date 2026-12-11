@@ -12,6 +12,7 @@ import {
 } from "../hooks/useRefusjon";
 import type { Mottaker } from "../hooks/useVedtaksbrev";
 import type {
+  AvsluttUtenVedtak,
   ForelopigUtfall,
   ForelopigVedtak,
   Retur,
@@ -40,6 +41,9 @@ import type { Saksnotat, SaksnotaterResponse } from "../hooks/useSaksnotater";
 import { mockInnloggetAnsatt } from "../mock/ansatt";
 import { tolkSoknadssum } from "../utils/belop";
 import {
+  SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_BREV_URL,
+  SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_FORHANDSVISNING_URL,
+  SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_URL,
   SAKSBEHANDLING_FORELOPIG_VEDTAK_BREV_URL,
   SAKSBEHANDLING_SAKSFILTER_URL,
   SAKSBEHANDLING_FORELOPIG_VEDTAK_FORHANDSVISNING_URL,
@@ -544,6 +548,34 @@ const mockSaker: MockSak[] = [
       startdato: "2026-12-07",
     },
   },
+  {
+    sakId: "9c2f7a10-0000-4000-8000-000000002025",
+    status: "SOKNAD_TRUKKET",
+    saksbehandlerIdent: mockInnloggetAnsatt.id,
+    saksbehandlerNavn: mockInnloggetAnsatt.navn,
+    soknad: {
+      soknadId: "5b1e0d3c-1f4a-4c1e-9a51-000000001025",
+      virksomhetsnavn: "Fjordbris kafé",
+      ansattNavn: "Tora Tilbaketrekk",
+      innsendtTidspunkt: "2026-10-20T10:00:00Z",
+      startdato: "2026-11-25",
+      status: "trukket",
+    },
+  },
+  {
+    sakId: "9c2f7a10-0000-4000-8000-000000002026",
+    status: "SOKNAD_AVVIST",
+    saksbehandlerIdent: kollega.ident,
+    saksbehandlerNavn: kollega.navn,
+    soknad: {
+      soknadId: "5b1e0d3c-1f4a-4c1e-9a51-000000001026",
+      virksomhetsnavn: "Nordlys regnskap AS",
+      ansattNavn: "Aksel Avvik",
+      innsendtTidspunkt: "2026-10-19T12:30:00Z",
+      startdato: "2026-11-28",
+      status: "avvist",
+    },
+  },
 ];
 
 const mockVurderingRefusjonSakId = "9c2f7a10-0000-4000-8000-000000002030";
@@ -826,6 +858,31 @@ const vedtakStore = new Map<string, Vedtak>([
       forelopigVedtakVersjon: 1,
       fattetAvNavn: mockBeslutter.navn,
       fattetTidspunkt: "2026-09-15T12:00:00Z",
+    },
+  ],
+]);
+
+const avsluttUtenVedtakStore = new Map<string, AvsluttUtenVedtak>([
+  [
+    "9c2f7a10-0000-4000-8000-000000002025",
+    {
+      arsak: "SOKNAD_TRUKKET",
+      tekstDeltaker:
+        "Arbeidsgiveren din har gitt beskjed om at dere ikke lenger trenger ekspertbistand.",
+      tekstArbeidsgiver: "Dere ga oss beskjed på telefon om at dere trekker søknaden.",
+      avsluttetAvNavn: mockInnloggetAnsatt.navn,
+      tidspunkt: "2026-10-22T09:15:00Z",
+    },
+  ],
+  [
+    "9c2f7a10-0000-4000-8000-000000002026",
+    {
+      arsak: "SOKNAD_AVVIST",
+      tekstDeltaker: "Søknaden gjelder ikke en arbeidstaker hos virksomheten.",
+      tekstArbeidsgiver:
+        "Deltakeren er ikke ansatt hos dere, og søknaden skulle ikke vært sendt inn.",
+      avsluttetAvNavn: kollega.navn,
+      tidspunkt: "2026-10-21T13:45:00Z",
     },
   ],
 ]);
@@ -1278,6 +1335,7 @@ const lagSakDetaljerFraSak = (
   forelopigVedtak: forelopigVedtakStore.get(sak.sakId) ?? null,
   sisteRetur: returStore.get(sak.sakId) ?? null,
   vedtak: vedtakStore.get(sak.sakId) ?? null,
+  avsluttUtenVedtak: avsluttUtenVedtakStore.get(sak.sakId) ?? null,
   foreslattKostnadssted: foreslattKostnadssted(sak.behandlendeEnhet),
   innsendinger: mockInnsendinger(sak.sakId),
   harSluttrapport: harMockInnsending(sak.sakId, "SLUTTRAPPORT"),
@@ -1381,6 +1439,44 @@ function ugyldigInput(verdi: unknown, sti = ""): Response | null {
       const feil = ugyldigInput(barn, sti ? `${sti}.${nøkkel}` : nøkkel);
       if (feil) return feil;
     }
+  }
+  return null;
+}
+
+// Speiler AvsluttUtenVedtakApi.kt: kilde, saksbehandler på saken, gyldig input og til slutt status.
+function avsluttUtenVedtakFeil(
+  sak: MockListeElement,
+  body: unknown,
+  sjekkStatus = true
+): Response | null {
+  if (sak.kildeTilBehandling === "ARENA") {
+    return HttpResponse.json(
+      { kode: "SAK_UGYLDIG_KILDE", message: "Saken behandles i Arena" },
+      { status: 409 }
+    );
+  }
+  if (sak.saksbehandlerIdent !== mockInnloggetAnsatt.id) {
+    return HttpResponse.json(
+      { kode: "IKKE_TILDELT_SAK", begrunnelse: "Du er ikke tildelt saken" },
+      { status: 403 }
+    );
+  }
+  const feil = ugyldigInput(body);
+  if (feil) return feil;
+  const input = body as Partial<AvsluttUtenVedtak> | null;
+  if (
+    !input ||
+    (input.arsak !== "SOKNAD_TRUKKET" && input.arsak !== "SOKNAD_AVVIST") ||
+    !input.tekstDeltaker?.trim() ||
+    !input.tekstArbeidsgiver?.trim()
+  ) {
+    return HttpResponse.json({ message: "ugyldig avslutning uten vedtak" }, { status: 400 });
+  }
+  if (sjekkStatus && sak.status !== "UNDER_BEHANDLING" && sak.status !== "TIL_BESLUTNING") {
+    return HttpResponse.json(
+      { kode: "SAK_UGYLDIG_STATUS", message: "Saken kan ikke avsluttes i denne statusen" },
+      { status: 409 }
+    );
   }
   return null;
 }
@@ -2298,6 +2394,47 @@ export const handlers = [
       return new HttpResponse(null, { status: 202 });
     }
   ),
+  http.post(
+    SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_FORHANDSVISNING_URL(":sakId"),
+    async ({ params, request }) => {
+      const sak = finnSakMedTilgang(String(params.sakId));
+      if (sak instanceof Response) return sak;
+      if (!erMottaker(new URL(request.url).searchParams.get("mottaker"))) {
+        return HttpResponse.json({ message: "Ukjent mottaker" }, { status: 400 });
+      }
+      const feil = avsluttUtenVedtakFeil(sak, await request.json().catch(() => null), false);
+      return feil ?? mockVedtaksbrev();
+    }
+  ),
+  http.get(SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_BREV_URL(":sakId", ":mottaker"), ({ params }) => {
+    const sak = finnSakMedTilgang(String(params.sakId));
+    if (sak instanceof Response) return sak;
+    if (!erMottaker(String(params.mottaker))) {
+      return HttpResponse.json({ message: "Ukjent mottaker" }, { status: 400 });
+    }
+    if (!avsluttUtenVedtakStore.has(sak.sakId)) return new HttpResponse(null, { status: 404 });
+    return mockVedtaksbrev();
+  }),
+  http.post(SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_URL(":sakId"), async ({ params, request }) => {
+    const sak = finnSakMedTilgang(String(params.sakId));
+    if (sak instanceof Response) return sak;
+    const body = await request.json().catch(() => null);
+    const feil = avsluttUtenVedtakFeil(sak, body);
+    if (feil) return feil;
+    const input = body as Pick<AvsluttUtenVedtak, "arsak" | "tekstDeltaker" | "tekstArbeidsgiver">;
+
+    const mockSak = mockSaker.find((s) => s.sakId === sak.sakId)!;
+    mockSak.status = input.arsak;
+    mockSak.soknad.status = input.arsak === "SOKNAD_TRUKKET" ? "trukket" : "avvist";
+    avsluttUtenVedtakStore.set(sak.sakId, {
+      arsak: input.arsak,
+      tekstDeltaker: input.tekstDeltaker.trim(),
+      tekstArbeidsgiver: input.tekstArbeidsgiver.trim(),
+      avsluttetAvNavn: mockInnloggetAnsatt.navn,
+      tidspunkt: new Date().toISOString(),
+    });
+    return new HttpResponse(null, { status: 202 });
+  }),
   http.post("/api/saksbehandling/v1/saker/:sakId/tildeling", ({ params }) => {
     const sak = finnSakMedTilgang(String(params.sakId));
     if (sak instanceof Response) return sak;

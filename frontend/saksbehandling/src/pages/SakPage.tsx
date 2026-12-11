@@ -49,6 +49,13 @@ import Beslutterhandlinger from "../components/beslutning/Beslutterhandlinger";
 import ReturInfoKort from "../components/beslutning/ReturInfoKort";
 import VedtakKvittering from "../components/beslutning/VedtakKvittering";
 import ForelopigVedtakKvittering from "../components/forelopigVedtak/ForelopigVedtakKvittering";
+import AvsluttUtenVedtakKvittering from "../components/avslutt-uten-vedtak/AvsluttUtenVedtakKvittering";
+import AvsluttUtenVedtakSkjema, {
+  type AvsluttUtenVedtakSkjemaTilstand,
+  nyttAvsluttUtenVedtakSkjema,
+} from "../components/avslutt-uten-vedtak/AvsluttUtenVedtakSkjema";
+import AvsluttUtenVedtakVisning from "../components/avslutt-uten-vedtak/AvsluttUtenVedtakVisning";
+import { type AvsluttUtenVedtakInput, useAvsluttUtenVedtak } from "../hooks/useAvsluttUtenVedtak";
 import ForelopigVedtakOppsummering from "../components/forelopigVedtak/ForelopigVedtakOppsummering";
 import ForelopigVedtakSkjema, {
   type OppdaterSkjema,
@@ -65,7 +72,12 @@ import { useForelopigVedtak } from "../hooks/useForelopigVedtak";
 import { useSaksnotater } from "../hooks/useSaksnotater";
 import { type Kostnadssted, useForelopigVedtakOppsett } from "../hooks/useForelopigVedtakOppsett";
 import { type Refusjonsutfall, useRefusjon } from "../hooks/useRefusjon";
-import { type ForelopigVedtak, type SakDetaljer, useSak } from "../hooks/useSak";
+import {
+  type AvsluttUtenVedtakArsak,
+  type ForelopigVedtak,
+  type SakDetaljer,
+  useSak,
+} from "../hooks/useSak";
 import { useSluttrapport } from "../hooks/useSluttrapport";
 import { type Vilkår, useVilkår } from "../hooks/useVilkår";
 import { useVilkårsvurdering } from "../hooks/useVilkårsvurdering";
@@ -115,7 +127,9 @@ type SaksFane = "soknad" | "sluttrapport" | "refusjon";
 const tilSaksFane = (verdi: string | null): SaksFane =>
   verdi === "sluttrapport" || verdi === "refusjon" ? verdi : "soknad";
 type Kvitteringstilstand = { sakId: string } & (
-  { type: "forelopig-vedtak" | "vedtak" } | { type: "refusjon"; utfall: Refusjonsutfall }
+  | { type: "forelopig-vedtak" | "vedtak" }
+  | { type: "refusjon"; utfall: Refusjonsutfall }
+  | { type: "avslutt-uten-vedtak"; arsak: AvsluttUtenVedtakArsak }
 );
 
 const nyttSkjema = (
@@ -488,6 +502,8 @@ export default function SakPage() {
   // Holdes her, fordi fanepanelene avmonteres når de ikke vises.
   const [skjema, setSkjema] = useState<ForelopigVedtakSkjemaTilstand | null>(null);
   const [kvittering, setKvittering] = useState<Kvitteringstilstand | null>(null);
+  const [avsluttSkjema, setAvsluttSkjema] = useState<AvsluttUtenVedtakSkjemaTilstand | null>(null);
+  const avsluttUtenVedtak = useAvsluttUtenVedtak(sakId ?? "");
 
   const startdato = sak?.soknad.behovForBistand.startdato ?? "";
   const returnertVedtak = sak?.oppgavetype === "SOKNAD_RETUR" ? sak.forelopigVedtak : null;
@@ -539,8 +555,21 @@ export default function SakPage() {
           returnertVedtak
         );
   const visRefusjonKvittering = kvittering?.sakId === sak.sakId && kvittering.type === "refusjon";
+  const avsluttKvittering =
+    kvittering?.sakId === sak.sakId && kvittering.type === "avslutt-uten-vedtak"
+      ? kvittering
+      : null;
   const visKvittering =
-    kvittering?.sakId === sak.sakId && (visRefusjonKvittering || sak.forelopigVedtak !== null);
+    kvittering?.sakId === sak.sakId &&
+    (visRefusjonKvittering || !!avsluttKvittering || sak.forelopigVedtak !== null);
+  // Skjemaet vises bare så lenge saken kan avsluttes, altså ikke etter at en kollega har overtatt.
+  const avsluttSkjemaTilstand =
+    avsluttSkjema?.sakId === sak.sakId &&
+    !sak.avsluttUtenVedtak &&
+    (sak.status === "UNDER_BEHANDLING" || sak.status === "TIL_BESLUTNING") &&
+    sak.saksbehandlerIdent === innloggetAnsatt?.id
+      ? avsluttSkjema
+      : null;
   const fane: Fane =
     valgtFane?.sakId === sak.sakId
       ? valgtFane.fane
@@ -561,6 +590,13 @@ export default function SakPage() {
     ) {
       setKvittering({ sakId: sak.sakId, type: "forelopig-vedtak" });
       setSkjema(null);
+    }
+  };
+
+  const avsluttSakUtenVedtak = async (input: AvsluttUtenVedtakInput) => {
+    if (await avsluttUtenVedtak.avslutt(input)) {
+      setKvittering({ sakId: sak.sakId, type: "avslutt-uten-vedtak", arsak: input.arsak });
+      setAvsluttSkjema(null);
     }
   };
 
@@ -677,7 +713,14 @@ export default function SakPage() {
           </HStack>
           {!visKvittering && (
             <HStack align="stretch" wrap>
-              <Tildeling sak={sak} onFeil={setTildelingError} />
+              <Tildeling
+                sak={sak}
+                onFeil={setTildelingError}
+                onAvsluttUtenVedtak={(arsak) => {
+                  setAvsluttSkjema(nyttAvsluttUtenVedtakSkjema(sak.sakId, arsak));
+                  setSaksFane("soknad");
+                }}
+              />
               <PanelKnapp
                 tekst="Logg"
                 ikon={<ClockDashedIcon aria-hidden fontSize="1.5rem" />}
@@ -708,7 +751,9 @@ export default function SakPage() {
         )}
       </Box>
 
-      {visRefusjonKvittering ? (
+      {avsluttKvittering ? (
+        <AvsluttUtenVedtakKvittering sak={sak} arsak={avsluttKvittering.arsak} />
+      ) : visRefusjonKvittering ? (
         <RefusjonKvittering sak={sak} utfall={kvittering.utfall} />
       ) : visKvittering && sak.forelopigVedtak ? (
         <div>
@@ -732,7 +777,27 @@ export default function SakPage() {
                   soknad={soknad}
                   midtreStandardstorrelse="45%"
                   kontroll={
-                    erArenaSak ? (
+                    avsluttSkjemaTilstand ? (
+                      <Box padding="space-16" paddingBlock="space-24 space-32">
+                        <AvsluttUtenVedtakSkjema
+                          tilstand={avsluttSkjemaTilstand}
+                          oppdater={(endring) =>
+                            setAvsluttSkjema((forrige) => forrige && { ...forrige, ...endring })
+                          }
+                          onAvbryt={() => setAvsluttSkjema(null)}
+                          onSend={(input) => void avsluttSakUtenVedtak(input)}
+                          isSaving={avsluttUtenVedtak.isSaving}
+                          error={avsluttUtenVedtak.error}
+                        />
+                      </Box>
+                    ) : sak.avsluttUtenVedtak ? (
+                      <Box padding="space-16" paddingBlock="space-24 space-32">
+                        <AvsluttUtenVedtakVisning
+                          sakId={sak.sakId}
+                          avsluttUtenVedtak={sak.avsluttUtenVedtak}
+                        />
+                      </Box>
+                    ) : erArenaSak ? (
                       <Box padding="space-16">
                         <Alert variant="info" size="small">
                           Saken behandles i Arena. Vilkårsvurdering, vedtak og utbetaling gjøres
