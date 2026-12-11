@@ -64,6 +64,8 @@ class EventDataAggregateRootIdTest {
             TestEventData.forelopigVedtakReturnert to soknadRoot,
             TestEventData.soknadAvsluttetUtenVedtak to soknadRoot,
             TestEventData.soknadAvsluttetUtenVedtakLagret to soknadRoot,
+            TestEventData.avsluttUtenVedtakBrevDeltakerJournalfoert to soknadRoot,
+            TestEventData.avsluttUtenVedtakBrevDeltakerDistribuert to soknadRoot,
             TestEventData.vedtaksbrevArbeidsgiverJournalfoert to soknadRoot,
             TestEventData.vedtaksbrevDeltakerJournalfoert to soknadRoot,
             TestEventData.vedtaksbrevDeltakerDistribuert to soknadRoot,
