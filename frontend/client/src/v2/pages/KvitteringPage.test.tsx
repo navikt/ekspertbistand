@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
-import { MOCK_VEDTAK_SOKNAD_ID } from "../../mocks/handlers";
+import { MOCK_AVSLUTTET_SOKNAD_ID, MOCK_VEDTAK_SOKNAD_ID } from "../../mocks/handlers";
 import { server } from "../../test/server";
 import { renderSkjema } from "../../test/skjemaV2";
 import { EKSPERTBISTAND_API_PATH } from "../utils/constants";
@@ -41,6 +41,17 @@ describe("KvitteringPage", () => {
       })
     ).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Søknad sendt inn" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [MOCK_AVSLUTTET_SOKNAD_ID.SOKNAD_TRUKKET, "Søknad trukket tilbake"],
+    [MOCK_AVSLUTTET_SOKNAD_ID.SOKNAD_AVVIST, "Søknad avvist"],
+  ])("går til siden for trukket eller avvist søknad (%s)", async (id, status) => {
+    renderSkjema(kvitteringen(id));
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: status }, { timeout: 5000 })
+    ).toBeInTheDocument();
   });
 
   it("viser innsendt søknad i et lukket kort som kan åpnes", async () => {

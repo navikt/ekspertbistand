@@ -34,6 +34,11 @@ import useSWR from "swr";
 import { formatDate, formatSubmittedDateOrNull } from "../components/summaryFormatters";
 import { SoknadSendtInnKort } from "../components/SoknadSendtInnKort";
 import { useVedtak } from "../hooks/useVedtak";
+import { useAvsluttetSoknad } from "../hooks/useAvsluttetSoknad";
+import {
+  avsluttetSoknadSti,
+  erAvsluttetUtenVedtak,
+} from "../features/avsluttUtenVedtak/avsluttUtenVedtak";
 
 type KvitteringMetadata = {
   status?: string | null;
@@ -54,6 +59,9 @@ export default function KvitteringPage() {
   const { vedtak, isLoading: vedtakLoading } = useVedtak(
     id,
     statusKey === "godkjent" || statusKey === "avslatt"
+  );
+  const { avsluttet, isLoading: avsluttetLoading } = useAvsluttetSoknad(
+    erAvsluttetUtenVedtak(statusKey) ? id : undefined
   );
   const {
     data: tilskuddsbrevHtml,
@@ -130,7 +138,11 @@ export default function KvitteringPage() {
     return <Navigate to={`/v2/skjema/${id}/vedtak`} replace />;
   }
 
-  if (vedtakLoading) {
+  if (id && avsluttet) {
+    return <Navigate to={avsluttetSoknadSti(id)} replace />;
+  }
+
+  if (vedtakLoading || avsluttetLoading) {
     return (
       <DecoratedPage>
         <Box aria-live="polite">

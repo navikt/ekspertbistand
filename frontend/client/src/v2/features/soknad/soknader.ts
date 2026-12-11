@@ -112,6 +112,10 @@ export function resolveStatusTag(statusKey: string): {
       return { label: "Avslått", variant: "error" };
     case "avlyst":
       return { label: "Trukket eller avslått", variant: "error" };
+    case "trukket":
+      return { label: "Trukket tilbake", variant: "warning" };
+    case "avvist":
+      return { label: "Avvist", variant: "error" };
     case "utkast":
       return { label: "Utkast", variant: "neutral" };
     default:

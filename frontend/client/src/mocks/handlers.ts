@@ -429,11 +429,55 @@ const mockVedtaksbrev: Record<string, MockVedtaksbrev> = {
   },
 };
 
-// Faste id-er og eldre tidspunkt, så vedtakssøknadene kan åpnes direkte og havner etter de andre
-// godkjente søknadene i oversikten. Legges til også når cachen allerede har søknader.
+export const MOCK_AVSLUTTET_SOKNAD_ID = {
+  SOKNAD_TRUKKET: "7e0d5a00-0000-4000-8000-000000000694",
+  SOKNAD_AVVIST: "7e0d5a00-0000-4000-8000-000000000695",
+} as const;
+
+type MockAvsluttetSoknad = {
+  arsak: "SOKNAD_TRUKKET" | "SOKNAD_AVVIST";
+  dato: string;
+  deltakerNavn: string;
+  virksomhetsnavn: string;
+  soknadssum: string | null;
+};
+
+const mockAvsluttetSoknad: Record<string, MockAvsluttetSoknad> = {
+  [MOCK_AVSLUTTET_SOKNAD_ID.SOKNAD_TRUKKET]: {
+    arsak: "SOKNAD_TRUKKET",
+    dato: "20. oktober 2026",
+    deltakerNavn: "Tora Trukket",
+    virksomhetsnavn: "Eksempel Bedrift AS",
+    soknadssum: "50 000",
+  },
+  [MOCK_AVSLUTTET_SOKNAD_ID.SOKNAD_AVVIST]: {
+    arsak: "SOKNAD_AVVIST",
+    dato: "21. oktober 2026",
+    deltakerNavn: "Aksel Avvist",
+    virksomhetsnavn: "Eksempel Bedrift AS",
+    soknadssum: "50 000",
+  },
+};
+
+type MockBeslutning = { deltakerNavn: string; virksomhetsnavn: string; status: string };
+
+const mockBeslutninger = (): Array<[string, MockBeslutning]> => [
+  ...Object.entries(mockVedtaksbrev).map(([id, vedtak]): [string, MockBeslutning] => [
+    id,
+    { ...vedtak, status: vedtak.utfall === "AVSLATT" ? "avslatt" : "godkjent" },
+  ]),
+  ...Object.entries(mockAvsluttetSoknad).map(([id, avsluttet]): [string, MockBeslutning] => [
+    id,
+    { ...avsluttet, status: avsluttet.arsak === "SOKNAD_TRUKKET" ? "trukket" : "avvist" },
+  ]),
+];
+
+// Faste id-er og eldre tidspunkt, så søknadene med vedtak, og de trukne og avviste, kan åpnes
+// direkte og havner etter de andre søknadene i oversikten. Legges til også når cachen allerede har
+// søknader.
 const leggTilVedtakssoknader = () => {
   let lagtTil = false;
-  for (const [id, vedtak] of Object.entries(mockVedtaksbrev)) {
+  for (const [id, vedtak] of mockBeslutninger()) {
     if (skjemaStore.has(id)) continue;
     const inputs = createEmptyInputs();
     inputs.virksomhet.virksomhetsnummer = "123456789";
@@ -465,7 +509,7 @@ const leggTilVedtakssoknader = () => {
       opprettetTidspunkt: tidspunkt,
       innsendtTidspunkt: tidspunkt,
       beslutning: {
-        status: vedtak.utfall === "AVSLATT" ? "avslatt" : "godkjent",
+        status: vedtak.status,
         tidspunkt: "2026-10-15T10:00:00.000Z",
       },
     });
@@ -1044,6 +1088,31 @@ export const handlers = [
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": 'attachment; filename="Vedtaksbrev ekspertbistand.pdf"',
+      },
+    });
+  }),
+  http.get(`${EKSPERTBISTAND_API_PATH}/:id/avslutt-uten-vedtak`, async ({ params }) => {
+    await ensureSkjemaStoreLoaded();
+    const avsluttet = mockAvsluttetSoknad[getParamValue(params.id) ?? ""];
+    if (!avsluttet) {
+      return HttpResponse.json({ message: "avslutning uten vedtak ikke funnet" }, { status: 404 });
+    }
+    return HttpResponse.json(avsluttet);
+  }),
+  http.get(`${EKSPERTBISTAND_API_PATH}/:id/avslutt-uten-vedtak/brev-pdf`, async ({ params }) => {
+    await ensureSkjemaStoreLoaded();
+    const avsluttet = mockAvsluttetSoknad[getParamValue(params.id) ?? ""];
+    if (!avsluttet) {
+      return HttpResponse.json({ message: "avslutning uten vedtak ikke funnet" }, { status: 404 });
+    }
+    const filnavn =
+      avsluttet.arsak === "SOKNAD_TRUKKET"
+        ? "soknad-trukket-arbeidsgiver.pdf"
+        : "soknad-avvist-arbeidsgiver.pdf";
+    return new HttpResponse(mockPdfBytes(), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${filnavn}"`,
       },
     });
   }),

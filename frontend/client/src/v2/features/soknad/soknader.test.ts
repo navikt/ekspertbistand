@@ -19,6 +19,14 @@ describe("resolveStatusTag", () => {
     });
   });
 
+  it("viser trukket søknad som Trukket tilbake", () => {
+    expect(resolveStatusTag("trukket")).toEqual({ label: "Trukket tilbake", variant: "warning" });
+  });
+
+  it("viser avvist søknad som Avvist", () => {
+    expect(resolveStatusTag("avvist")).toEqual({ label: "Avvist", variant: "error" });
+  });
+
   it("viser godkjent søknad som Godkjent", () => {
     expect(resolveStatusTag("godkjent")).toEqual({ label: "Godkjent", variant: "success" });
   });
