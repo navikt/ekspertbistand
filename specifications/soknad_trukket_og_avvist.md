@@ -240,6 +240,8 @@ på saken.
 | `POST /saker/{sakId}/avslutt-uten-vedtak/forhandsvisning?mottaker=` | PDF av brevet med tekstene i kroppen, dato i dag. Krever `UNDER_BEHANDLING` eller `TIL_BESLUTNING`. |
 | `GET /saker/{sakId}/avslutt-uten-vedtak/brev/{mottaker}` | PDF av det registrerte brevet, bygd fra `soknad_avsluttet_uten_vedtak`. 404 uten avslutning uten vedtak. Krever bare lesetilgang til saken, som `/forelopig-vedtak/brev`. |
 
+Brevrutene ligger i `SakDokumentApi.kt` sammen med brevene på foreløpig vedtak, så de bruker de samme hjelperne for tilgang, mottaker og PDF-svar. Filnavnet er `soknad-trukket-{mottaker}.pdf` eller `soknad-avvist-{mottaker}.pdf`.
+
 Kroppen: `{ arsak, tekstDeltaker, tekstArbeidsgiver }`. Begge tekstene trimmes og er påkrevd. Lengden
 sjekkes med `valider` (`MAKS_TEKST_LENGDE`). Tekstene logges ikke.
 
@@ -289,7 +291,7 @@ data class AvsluttUtenVedtakBrevData(
 
 - `avsluttUtenVedtakBrevMal(arsak, mottaker)`: `trukketDeltaker`, `trukketArbeidsgiver`, `avvistDeltaker`
   og `avvistArbeidsgiver`.
-- `SoknadAvsluttetUtenVedtak.avsluttUtenVedtakBrev(mottaker)`: bygd bare fra eventen, dato fra `tidspunkt`
+- `SoknadAvsluttetUtenVedtakLagret.avsluttUtenVedtakBrev(mottaker)`: bygd bare fra eventen som brevhandlerne lytter på, dato fra `tidspunkt`
   i Oslo-tid.
 - `DokumentService.genererAvsluttUtenVedtakBrevPdf(arsak, mottaker, data)`.
 - Sladdingen bruker samme regel som `sladdVedAdressebeskyttelse`.
@@ -305,7 +307,7 @@ Fritekstfeltet er `tekst`.
 | `avvistArbeidsgiver` | «Søknad om tilskudd til ekspertbistand er avvist» | Fritekst under «Begrunnelse for avvisningen:». Ikke klagerett |
 | `avvistDeltaker` | «Søknad om tilskudd til ekspertbistand er avvist» | Som over, med innledningen til deltakeren |
 
-Ingen av utkastene har hilsen, så malene har ingen.
+Ingen av utkastene har hilsen, så malene har ingen. Felles avsnitt ligger i `felles/avsluttUtenVedtak*.hbs`. Lenkene er skrevet som `https://www.nav.no/…`, som malreglene krever.
 
 ### 6. Journalføring og utsending til deltakeren
 
@@ -477,6 +479,7 @@ i `LagreSoknadAvsluttetUtenVedtak`: saken må være `UNDER_BEHANDLING` eller `TI
 | `backend/.../statistikk/SaksbehandlingsstatistikkProjection.kt` | Ny event og resultater |
 | `backend/src/main/resources/db/migration/V48__soknad_avsluttet_uten_vedtak.sql` | Ny |
 | `backend/src/main/resources/dokumentmaler/templates/{trukket,avvist}{Deltaker,Arbeidsgiver}/` | Nye maler |
+| `backend/src/main/resources/dokumentmaler/templates/felles/avsluttUtenVedtak*.hbs` | Felles avsnitt |
 | `backend/.../event/event-flow.md` | Generert |
 | `frontend/saksbehandling/src/components/Tildeling.tsx` | Menygruppe |
 | `frontend/saksbehandling/src/components/avslutt-uten-vedtak/` | Skjema, visning og kvittering |

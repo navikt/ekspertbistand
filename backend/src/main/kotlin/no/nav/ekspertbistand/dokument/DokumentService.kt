@@ -17,7 +17,10 @@ import no.nav.ekspertbistand.dokument.pdf.DokumentRenderer
 import no.nav.ekspertbistand.dokument.pdf.Format
 import no.nav.ekspertbistand.dokument.pdf.PdfKonverterer
 import no.nav.ekspertbistand.infrastruktur.defaultJson
+import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.saksbehandling.Adressebeskyttelse
+import no.nav.ekspertbistand.saksbehandling.AvsluttUtenVedtakBrevData
+import no.nav.ekspertbistand.saksbehandling.avsluttUtenVedtakBrevMal
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.Mottaker
 import no.nav.ekspertbistand.saksbehandling.RefusjonsvurderingsbrevData
@@ -106,6 +109,15 @@ class DokumentService(
     ): ByteArray {
         val json = defaultJson.encodeToJsonElement(data).jsonObject
         return renderPdf(vedtaksbrevMal(utfall, mottaker), json)
+    }
+
+    suspend fun genererAvsluttUtenVedtakBrevPdf(
+        arsak: EventData.SoknadAvsluttetUtenVedtak.Arsak,
+        mottaker: Mottaker,
+        data: AvsluttUtenVedtakBrevData,
+    ): ByteArray {
+        val json = defaultJson.encodeToJsonElement(data).jsonObject
+        return renderPdf(avsluttUtenVedtakBrevMal(arsak, mottaker), json)
     }
 
     suspend fun genererRefusjonsvurderingsbrevPdf(data: RefusjonsvurderingsbrevData): ByteArray {

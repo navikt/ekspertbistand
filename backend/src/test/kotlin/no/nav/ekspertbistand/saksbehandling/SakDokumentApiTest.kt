@@ -81,6 +81,7 @@ class SakDokumentApiTest {
     private val stubPdf = byteArrayOf(0x25, 0x50, 0x44, 0x46, 0x2d, 0x33)
     private val fnr = "01017012345"
     private val brevHtml = mutableListOf<String>()
+    private val avvistBody = """{"arsak":"SOKNAD_AVVIST","tekstDeltaker":" Til deltaker ","tekstArbeidsgiver":"Til arbeidsgiver"}"""
     private val redusertBody = """
         {
           "utfall": "INNVILGE_REDUSERT",
@@ -460,6 +461,132 @@ class SakDokumentApiTest {
         assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
         assertTrue("Til deltaker" !in response.bodyAsText())
     }
+
+    @Test
+    fun `forhåndsvisning av avslutning uten vedtak gir brev til hver mottaker med bare mottakerens tekst, og lagrer ingenting`() =
+        testApplicationWithDatabase { db ->
+            val sakId = sakUnderBehandling(db)
+            val tilBeslutning = sakUnderBehandling(db, status = Saksstatus.TIL_BESLUTNING)
+            val oppsett = oppsett(db)
+
+            val deltaker = oppsett.client.avsluttUtenVedtakForhandsvisning(sakId, "deltaker", avvistBody)
+            assertPdfResponse(deltaker, "inline", "soknad-avvist-deltaker.pdf", stubPdf)
+            val deltakerHtml = brevHtml.single()
+            assertTrue("Søknad om tilskudd til ekspertbistand er avvist" in deltakerHtml)
+            assertTrue("Til deltaker" in deltakerHtml)
+            assertTrue("Til arbeidsgiver" !in deltakerHtml)
+            assertTrue("Ansatt NN" in deltakerHtml)
+            assertTrue(fnr !in deltakerHtml)
+
+            val arbeidsgiver = oppsett.client.avsluttUtenVedtakForhandsvisning(
+                tilBeslutning,
+                "ARBEIDSGIVER",
+                avvistBody.replace("SOKNAD_AVVIST", "SOKNAD_TRUKKET"),
+            )
+            assertPdfResponse(arbeidsgiver, "inline", "soknad-trukket-arbeidsgiver.pdf", stubPdf)
+            val arbeidsgiverHtml = brevHtml.last()
+            assertTrue("Søknaden er trukket tilbake" in arbeidsgiverHtml)
+            assertTrue("Til arbeidsgiver" in arbeidsgiverHtml)
+            assertTrue("Til deltaker" !in arbeidsgiverHtml)
+
+            transaction(db.config.jdbcDatabase) {
+                assertEquals(
+                    Saksstatus.UNDER_BEHANDLING.name,
+                    SakTable.selectAll().where { SakTable.sakId eq sakId }.single()[SakTable.status],
+                )
+                assertTrue(SoknadAvsluttetUtenVedtakTable.selectAll().empty())
+                assertTrue(QueuedEvents.selectAll().empty())
+            }
+        }
+
+    @Test
+    fun `forhåndsvisning av avslutning uten vedtak krever rolle, tilgang, tildeling, kilde, status og gyldig innhold`() =
+        testApplicationWithDatabase { db ->
+            val sakId = sakUnderBehandling(db)
+            val annenEnhetSak = sakUnderBehandling(db, behandlendeEnhet = annenEnhet)
+            val annenSaksbehandlerSak = sakUnderBehandling(db, saksbehandlerIdent = "Z999999")
+            val arenaSak = sakUnderBehandling(db, kilde = KildeTilBehandling.ARENA)
+            val opprettetSak = sakUnderBehandling(db, status = Saksstatus.OPPRETTET)
+            val innvilgetSak = sakUnderBehandling(db, status = Saksstatus.INNVILGET)
+            val oppsett = oppsett(db)
+
+            listOf(annenEnhetSak, annenSaksbehandlerSak).forEach {
+                assertEquals(
+                    HttpStatusCode.Forbidden,
+                    oppsett.client.avsluttUtenVedtakForhandsvisning(it, "deltaker", avvistBody).status,
+                )
+            }
+            val arena = oppsett.client.avsluttUtenVedtakForhandsvisning(arenaSak, "deltaker", avvistBody)
+            assertEquals(HttpStatusCode.Conflict, arena.status)
+            assertTrue(SAK_UGYLDIG_KILDE in arena.bodyAsText())
+            listOf(opprettetSak, innvilgetSak).forEach {
+                val response = oppsett.client.avsluttUtenVedtakForhandsvisning(it, "deltaker", avvistBody)
+                assertEquals(HttpStatusCode.Conflict, response.status)
+                assertTrue(SAK_UGYLDIG_STATUS in response.bodyAsText())
+            }
+            assertEquals(
+                HttpStatusCode.NotFound,
+                oppsett.client.avsluttUtenVedtakForhandsvisning(UUID.randomUUID(), "deltaker", avvistBody).status,
+            )
+            assertEquals(
+                HttpStatusCode.BadRequest,
+                oppsett.client.avsluttUtenVedtakForhandsvisning(sakId, "ekspert", avvistBody).status,
+            )
+            listOf(
+                "{",
+                """{"arsak":"UKJENT","tekstDeltaker":"a","tekstArbeidsgiver":"b"}""",
+                """{"arsak":"SOKNAD_AVVIST","tekstDeltaker":"  ","tekstArbeidsgiver":"b"}""",
+            ).forEach {
+                assertEquals(
+                    HttpStatusCode.BadRequest,
+                    oppsett.client.avsluttUtenVedtakForhandsvisning(sakId, "deltaker", it).status,
+                )
+            }
+            assertTrue(brevHtml.isEmpty())
+        }
+
+    @Test
+    fun `forhåndsvisning av avslutning uten vedtak krever saksbehandlerrolle`() = testApplicationWithDatabase { db ->
+        val sakId = sakUnderBehandling(db)
+        val oppsett = oppsett(db, grupper = beslutterGrupper)
+
+        assertEquals(
+            HttpStatusCode.Forbidden,
+            oppsett.client.avsluttUtenVedtakForhandsvisning(sakId, "deltaker", avvistBody).status,
+        )
+        assertTrue(brevHtml.isEmpty())
+    }
+
+    @Test
+    fun `beslutter henter registrert brev om avslutning uten vedtak, og saker uten avslutning gir 404`() =
+        testApplicationWithDatabase { db ->
+            val sakId = sakUnderBehandling(db, status = Saksstatus.SOKNAD_TRUKKET, saksbehandlerIdent = "Z999999")
+            val utenAvslutning = sakUnderBehandling(db)
+            val annenEnhetSak = sakUnderBehandling(db, status = Saksstatus.SOKNAD_TRUKKET, behandlendeEnhet = annenEnhet)
+            lagreAvsluttetUtenVedtakRad(db, sakId)
+            lagreAvsluttetUtenVedtakRad(db, annenEnhetSak)
+            val oppsett = oppsett(db, grupper = beslutterGrupper)
+
+            suspend fun hent(sakId: UUID, mottaker: String, visning: String? = null) =
+                oppsett.client.get("/api/saksbehandling/v1/saker/$sakId/avslutt-uten-vedtak/brev/$mottaker") {
+                    bearerAuth(gyldigToken)
+                    visning?.let { parameter("visning", it) }
+                }
+
+            assertPdfResponse(hent(sakId, "arbeidsgiver"), "attachment", "soknad-trukket-arbeidsgiver.pdf", stubPdf)
+            val html = brevHtml.single()
+            assertTrue("Søknaden er trukket tilbake" in html)
+            assertTrue("Lagret til arbeidsgiver" in html)
+            assertTrue("Lagret til deltaker" !in html)
+            assertTrue("1. desember 2026" in html)
+
+            assertPdfResponse(hent(sakId, "deltaker", "forhandsvisning"), "inline", "soknad-trukket-deltaker.pdf", stubPdf)
+            assertTrue("Lagret til deltaker" in brevHtml.last())
+
+            assertEquals(HttpStatusCode.NotFound, hent(utenAvslutning, "deltaker").status)
+            assertEquals(HttpStatusCode.BadRequest, hent(sakId, "ekspert").status)
+            assertEquals(HttpStatusCode.Forbidden, hent(annenEnhetSak, "deltaker").status)
+        }
 
     @Test
     fun `saksbehandler henter brev fra siste lagrede foreløpige vedtak`() = testApplicationWithDatabase { db ->
@@ -883,6 +1010,26 @@ class SakDokumentApiTest {
             contentType(ContentType.Application.Json)
             setBody(body)
         }
+
+    private suspend fun HttpClient.avsluttUtenVedtakForhandsvisning(sakId: UUID, mottaker: String?, body: String): HttpResponse =
+        post("/api/saksbehandling/v1/saker/$sakId/avslutt-uten-vedtak/forhandsvisning") {
+            bearerAuth(gyldigToken)
+            mottaker?.let { parameter("mottaker", it) }
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+    private fun lagreAvsluttetUtenVedtakRad(db: TestDatabase, sakId: UUID) = transaction(db.config.jdbcDatabase) {
+        SoknadAvsluttetUtenVedtakTable.insert {
+            it[SoknadAvsluttetUtenVedtakTable.sakId] = sakId
+            it[arsak] = EventData.SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_TRUKKET.name
+            it[tekstDeltaker] = "Lagret til deltaker"
+            it[tekstArbeidsgiver] = "Lagret til arbeidsgiver"
+            it[avsluttetAvIdent] = "Z999999"
+            it[avsluttetAvNavn] = "Navn Z999999"
+            it[tidspunkt] = Instant.parse("2026-12-01T10:00:00Z")
+        }
+    }
 
     /** Sak under behandling på egen enhet, tildelt innlogget. Søknaden har søknadssum [soknadssum]. */
     private fun sakUnderBehandling(

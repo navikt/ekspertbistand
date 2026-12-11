@@ -62,6 +62,12 @@ private val log = LoggerFactory.getLogger("SakDokumentApi")
  * GET  …/forelopig-vedtak/brev/{mottaker} lager brevet fra siste lagrede foreløpige vedtak, for
  *     saksbehandler og beslutter (404 uten vedtak).
  *
+ * Brev om søknad trukket tilbake eller avvist (`specifications/soknad_trukket_og_avvist.md`):
+ * POST …/avslutt-uten-vedtak/forhandsvisning?mottaker=deltaker|arbeidsgiver lager brevet fra tekstene som
+ *     ikke er sendt. Samme tilgangskrav som `POST …/avslutt-uten-vedtak`. Lagrer ingenting.
+ * GET  …/avslutt-uten-vedtak/brev/{mottaker} lager brevet fra `soknad_avsluttet_uten_vedtak`, for
+ *     saksbehandler og beslutter (404 når saken ikke er avsluttet uten vedtak).
+ *
  * Brev på foreløpig vurdering av refusjonskrav (`specifications/godkjenn_refusjonskrav.md`):
  * GET  …/refusjon/{refusjonskravId}/forelopig-vurdering/brev lager et utkast til brevet for nyeste krav.
  *     Et `KONTROLLERT` krav gir brevet slik det blir når saksbehandler godkjenner. Ellers brukes siste
@@ -366,7 +372,9 @@ suspend fun Application.configureSakDokumentApiV1() {
                         saksbehandler = saksbehandlerNavn,
                         dato = Clock.System.now().toLocalDateTime(OSLO).date,
                     )
-                    val pdf = call.genererVedtaksbrev(dokumentService, sakId, vedtak.utfall, mottaker, data)
+                    val pdf = call.genererBrev(sakId, mottaker) {
+                        dokumentService.genererVedtaksbrevPdf(vedtak.utfall, mottaker, data)
+                    }
                         ?: return@post
 
                     call.svarMedPdf(mottaker.filnavn, pdf, inline = true)
@@ -407,11 +415,104 @@ suspend fun Application.configureSakDokumentApiV1() {
                         saksbehandler = saksbehandlerNavn,
                         dato = vedtak.sendtTidspunkt.toLocalDateTime(OSLO).date,
                     )
-                    val pdf = call.genererVedtaksbrev(dokumentService, sak.sakId, vedtak.utfall, mottaker, data)
+                    val pdf = call.genererBrev(sak.sakId, mottaker) {
+                        dokumentService.genererVedtaksbrevPdf(vedtak.utfall, mottaker, data)
+                    }
                         ?: return@get
 
                     call.svarMedPdf(mottaker.filnavn, pdf, inline)
                     dokumentHentet("forelopig_vedtak", if (inline) "forhandsvisning" else "nedlasting")
+                }
+
+                post("/avslutt-uten-vedtak/forhandsvisning") {
+                    val principal = call.principalMedRolle(Role.SAKSBEHANDLER) ?: return@post
+                    val sakId = call.sakIdParameter() ?: return@post
+                    val mottaker = call.mottakerParameter(call.request.queryParameters["mottaker"]) ?: return@post
+
+                    val sak = transaction(database) { hentSakTilgangsgrunnlag(sakId) }
+                        ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke sak"))
+                    if (!call.sjekkTilgangTilEnhet(principal, sak)) return@post
+                    if (!call.sjekkTilgangsmaskin(principal, sak, tilgangsmaskinClient)) return@post
+                    if (sak.kildeTilBehandling != KildeTilBehandling.EKSPERTBISTAND) {
+                        return@post call.respond(
+                            HttpStatusCode.Conflict,
+                            mapOf("kode" to SAK_UGYLDIG_KILDE, "message" to "Saken behandles i Arena"),
+                        )
+                    }
+                    if (!call.sjekkErSaksbehandlerPåSak(principal, sak)) return@post
+                    if (sak.status !in STATUSER_SOM_KAN_AVSLUTTES_UTEN_VEDTAK) {
+                        return@post call.respond(
+                            HttpStatusCode.Conflict,
+                            mapOf("kode" to SAK_UGYLDIG_STATUS, "message" to "Saken kan ikke avsluttes i denne statusen"),
+                        )
+                    }
+
+                    val request = try {
+                        call.receive<AvsluttUtenVedtakRequest>()
+                    } catch (e: Exception) {
+                        e.rethrowIfCancellation()
+                        return@post call.respond(
+                            HttpStatusCode.BadRequest,
+                            mapOf("message" to "ugyldig avslutning uten vedtak"),
+                        )
+                    }
+                    valider(request)
+                    val gyldig = validerAvsluttUtenVedtak(request)
+
+                    val soknad = transaction(database) { findSoknadById(sak.soknadId, filterForArbeidsgiver = false) }
+                        ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke søknad"))
+
+                    val data = avsluttUtenVedtakBrevData(
+                        deltakerNavn = soknad.ansatt.navn,
+                        arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+                            navn = soknad.virksomhet.virksomhetsnavn,
+                            orgnr = soknad.virksomhet.virksomhetsnummer,
+                        ),
+                        tekstDeltaker = gyldig.tekstDeltaker,
+                        tekstArbeidsgiver = gyldig.tekstArbeidsgiver,
+                        mottaker = mottaker,
+                        dato = Clock.System.now().toLocalDateTime(OSLO).date,
+                    )
+                    val pdf = call.genererBrev(sakId, mottaker) {
+                        dokumentService.genererAvsluttUtenVedtakBrevPdf(gyldig.arsak, mottaker, data)
+                    } ?: return@post
+
+                    call.svarMedPdf(avsluttUtenVedtakBrevFilnavn(gyldig.arsak, mottaker), pdf, inline = true)
+                    dokumentHentet("avslutt_uten_vedtak", "forhandsvisning")
+                }
+
+                get("/avslutt-uten-vedtak/brev/{mottaker}") {
+                    val sak = call.hentTilgjengeligSak(database, tilgangsmaskinClient) ?: return@get
+                    val mottaker = call.mottakerParameter(call.parameters["mottaker"]) ?: return@get
+                    val inline = call.inlineVisning() ?: return@get
+
+                    val lagret = transaction(database) {
+                        val avsluttet = hentAvsluttUtenVedtak(sak.sakId) ?: return@transaction null
+                        val soknad = findSoknadById(sak.soknadId, filterForArbeidsgiver = false) ?: return@transaction null
+                        avsluttet to soknad
+                    } ?: return@get call.respond(
+                        HttpStatusCode.NotFound,
+                        mapOf("message" to "fant ikke avslutning uten vedtak"),
+                    )
+                    val (avsluttet, soknad) = lagret
+
+                    val data = avsluttUtenVedtakBrevData(
+                        deltakerNavn = soknad.ansatt.navn,
+                        arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+                            navn = soknad.virksomhet.virksomhetsnavn,
+                            orgnr = soknad.virksomhet.virksomhetsnummer,
+                        ),
+                        tekstDeltaker = avsluttet.tekstDeltaker,
+                        tekstArbeidsgiver = avsluttet.tekstArbeidsgiver,
+                        mottaker = mottaker,
+                        dato = avsluttet.tidspunkt.toLocalDateTime(OSLO).date,
+                    )
+                    val pdf = call.genererBrev(sak.sakId, mottaker) {
+                        dokumentService.genererAvsluttUtenVedtakBrevPdf(avsluttet.arsak, mottaker, data)
+                    } ?: return@get
+
+                    call.svarMedPdf(avsluttUtenVedtakBrevFilnavn(avsluttet.arsak, mottaker), pdf, inline)
+                    dokumentHentet("avslutt_uten_vedtak", if (inline) "forhandsvisning" else "nedlasting")
                 }
             }
         }
@@ -464,17 +565,15 @@ private fun hentSaksbehandlerNavn(sakId: UUID, ident: String): String? =
         ?.let { saksbehandlerForBrev(it[SakTable.saksbehandlerIdent], it[SakTable.saksbehandlerNavn], ident) }
 
 /** Svarer 503 og returnerer null når PDF-en ikke kan lages. Innholdet i brevet logges ikke. */
-private suspend fun ApplicationCall.genererVedtaksbrev(
-    dokumentService: DokumentService,
+private suspend fun ApplicationCall.genererBrev(
     sakId: UUID,
-    utfall: ForelopigUtfall,
     mottaker: Mottaker,
-    data: VedtaksbrevData,
+    lag: suspend () -> ByteArray,
 ): ByteArray? = try {
-    dokumentService.genererVedtaksbrevPdf(utfall, mottaker, data)
+    lag()
 } catch (e: Exception) {
     e.rethrowIfCancellation()
-    log.warn("Kunne ikke lage vedtaksbrev til {} for sakId={}: {}", mottaker, sakId, e.javaClass.simpleName)
+    log.warn("Kunne ikke lage brev til {} for sakId={}: {}", mottaker, sakId, e.javaClass.simpleName)
     respond(HttpStatusCode.ServiceUnavailable, mapOf("message" to "kunne ikke lage brev"))
     null
 }

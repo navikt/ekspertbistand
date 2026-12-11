@@ -6,11 +6,13 @@ import kotlinx.serialization.json.JsonObject
 import no.nav.ekspertbistand.arena.TilsagnData
 import no.nav.ekspertbistand.dokument.pdf.DokumentRenderer
 import no.nav.ekspertbistand.dokument.pdf.Format
+import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.dokument.pdf.HandlebarsConfig
 import no.nav.ekspertbistand.mocks.StubPdfKonverterer
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.Mottaker
 import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
+import no.nav.ekspertbistand.saksbehandling.avsluttUtenVedtakBrevData
 import no.nav.ekspertbistand.saksbehandling.refusjonsvurderingsbrevData
 import no.nav.ekspertbistand.saksbehandling.tolkSoknadssum
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrevData
@@ -140,6 +142,52 @@ class DokumentmalTest {
                             assertTrue("30. september 2025" in rendret, "arbeidsgiverbrevet mangler refusjonsfristen")
                         }
                     }
+                }
+            }
+        }
+
+    @TestFactory
+    fun `brev om trukket og avvist søknad rendrer gyldig HTML fra ekte payload`(): List<DynamicTest> =
+        EventData.SoknadAvsluttetUtenVedtak.Arsak.entries.flatMap { arsak ->
+            Mottaker.entries.map { mottaker ->
+                DynamicTest.dynamicTest("$arsak/$mottaker") {
+                    var html: String? = null
+                    val service = DokumentService(StubPdfKonverterer(onConvert = { h -> html = h }), strictRenderer)
+                    val soknad = sampleSoknad()
+                    val data = avsluttUtenVedtakBrevData(
+                        deltakerNavn = soknad.ansatt.navn,
+                        arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+                            navn = soknad.virksomhet.virksomhetsnavn,
+                            orgnr = soknad.virksomhet.virksomhetsnummer,
+                        ),
+                        tekstDeltaker = "Tekst <b>til</b> deltaker & mer",
+                        tekstArbeidsgiver = "Tekst <b>til</b> arbeidsgiver & mer",
+                        mottaker = mottaker,
+                        dato = LocalDate(2026, 12, 11),
+                    )
+
+                    kotlinx.coroutines.runBlocking { service.genererAvsluttUtenVedtakBrevPdf(arsak, mottaker, data) }
+
+                    val rendret = requireNotNull(html)
+                    validerHtml(rendret, medHeaderFooter = true)
+                    val doc = Jsoup.parse(rendret)
+                    val forventetTittel = when (arsak) {
+                        EventData.SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_TRUKKET -> "Søknaden er trukket tilbake"
+                        EventData.SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_AVVIST -> "Søknad om tilskudd til ekspertbistand er avvist"
+                    }
+                    assertEquals(forventetTittel, doc.select("h1").text())
+                    assertTrue(doc.select("b").isEmpty(), "fritekst skal escapes")
+                    assertTrue(doc.text().contains(data.tekst), "brevet mangler teksten")
+                    assertTrue("01010112345" !in rendret, "brevet skal ikke ha fødselsnummer")
+                    assertTrue("11. desember 2026" in rendret)
+                    val telefon = if (mottaker == Mottaker.DELTAKER) "55 55 33 33" else "55 55 33 36"
+                    assertTrue(telefon in rendret, "brevet mangler riktig telefonnummer")
+                    val tilNavn = if (mottaker == Mottaker.DELTAKER) soknad.ansatt.navn else soknad.virksomhet.virksomhetsnavn
+                    assertTrue("Til $tilNavn" in doc.text(), "brevet mangler mottakeren")
+                    assertEquals(
+                        arsak == EventData.SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_AVVIST,
+                        "ikke rett til å klage" in rendret,
+                    )
                 }
             }
         }

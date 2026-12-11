@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Brev om søknad trukket tilbake eller avvist",
+  "type": "object",
+  "properties": {
+    "dato": {
+      "type": "string"
+    },
+    "deltaker": {
+      "type": "object",
+      "properties": {
+        "navn": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "navn"
+      ]
+    },
+    "arbeidsgiver": {
+      "type": "object",
+      "properties": {
+        "navn": {
+          "type": "string"
+        },
+        "orgnr": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "navn",
+        "orgnr"
+      ]
+    },
+    "tekst": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "dato",
+    "deltaker",
+    "arbeidsgiver",
+    "tekst"
+  ]
+}
