@@ -616,6 +616,10 @@ enum class SoknadStatus {
     avlyst,
     /** Nav har avslått søknaden. `avlyst` fra Arena kan bety både avslått og trukket. */
     avslatt,
+    /** Saksbehandler har registrert at søknaden er trukket tilbake, før vedtak. */
+    trukket,
+    /** Nav har avvist søknaden uten å behandle den ordinært. Ikke et vedtak. */
+    avvist,
 }
 
 @Suppress("EnumEntryName")

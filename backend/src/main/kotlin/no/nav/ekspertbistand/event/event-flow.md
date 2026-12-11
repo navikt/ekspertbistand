@@ -22,6 +22,7 @@ flowchart TD
     s_ArenaTiltaksgjennomforingEndretProcessor[/"ArenaTiltaksgjennomforingEndretProcessor"/]:::source
     s_ArenaTiltakssakEndretProcessor[/"ArenaTiltakssakEndretProcessor"/]:::source
     s_AvsluttTiltaksgjennomforing[/"AvsluttTiltaksgjennomforing"/]:::source
+    s_AvsluttUtenVedtakApi[/"AvsluttUtenVedtakApi"/]:::source
     s_BeslutterApi[/"BeslutterApi"/]:::source
     s_ForelopigVedtakApi[/"ForelopigVedtakApi"/]:::source
     s_RefusjonBeslutterApi[/"RefusjonBeslutterApi"/]:::source
@@ -65,6 +66,8 @@ flowchart TD
     e_SluttrapportMottatt(["SluttrapportMottatt"]):::event
     e_SluttrapportNyInnsendingKrevd(["SluttrapportNyInnsendingKrevd"]):::event
     e_SoknadAvlystIArena(["SoknadAvlystIArena"]):::event
+    e_SoknadAvsluttetUtenVedtak(["SoknadAvsluttetUtenVedtak"]):::event
+    e_SoknadAvsluttetUtenVedtakLagret(["SoknadAvsluttetUtenVedtakLagret"]):::event
     e_SoknadInnsendt(["SoknadInnsendt"]):::event
     e_SoknadKopiDeltakerDistribuert(["SoknadKopiDeltakerDistribuert"]):::event
     e_SoknadKopiDeltakerJournalfoert(["SoknadKopiDeltakerJournalfoert"]):::event
@@ -106,6 +109,7 @@ flowchart TD
     h_LagreRefusjonskravNyInnsendingKrevd["LagreRefusjonskravNyInnsendingKrevd"]:::handler
     h_LagreSluttrapportBekreftet["LagreSluttrapportBekreftet"]:::handler
     h_LagreSluttrapportNyInnsendingKrevd["LagreSluttrapportNyInnsendingKrevd"]:::handler
+    h_LagreSoknadAvsluttetUtenVedtak["LagreSoknadAvsluttetUtenVedtak"]:::handler
     h_LagreTilsagnsData["LagreTilsagnsData"]:::handler
     h_LagreTilsagnsDataKildeAltinn["LagreTilsagnsDataKildeAltinn"]:::handler
     h_LagreVedtaksbrev["LagreVedtaksbrev"]:::handler
@@ -126,6 +130,7 @@ flowchart TD
     h_SkrivSaksloggForRefusjonskrav["SkrivSaksloggForRefusjonskrav"]:::handler
     h_SkrivSaksloggForSluttrapport["SkrivSaksloggForSluttrapport"]:::handler
     h_SlettSaksnotat["SlettSaksnotat"]:::handler
+    h_SoknadAvsluttetUtenVedtakLagretNoop["SoknadAvsluttetUtenVedtakLagretNoop"]:::handler
     h_SoknadKopiDeltakerDistribuertNoop["SoknadKopiDeltakerDistribuertNoop"]:::handler
     h_TildelBeslutter["TildelBeslutter"]:::handler
     h_TildelRefusjonBeslutter["TildelRefusjonBeslutter"]:::handler
@@ -151,6 +156,7 @@ flowchart TD
     s_ArenaTiltakssakEndretProcessor --> e_SaksbehandlingStartetIArena
     s_AvsluttTiltaksgjennomforing --> e_SakOppdatert
     s_AvsluttTiltaksgjennomforing --> e_TiltaksgjennomforingAvsluttet
+    s_AvsluttUtenVedtakApi --> e_SoknadAvsluttetUtenVedtak
     s_BeslutterApi --> e_ForelopigVedtakReturnert
     s_BeslutterApi --> e_VedtakFattet
     h_DistribuerSoknadKopiDeltaker --> e_SoknadKopiDeltakerDistribuert
@@ -171,6 +177,8 @@ flowchart TD
     h_LagreRefusjonskravKontrollert --> e_SakOppdatert
     h_LagreRefusjonskravNyInnsendingKrevd --> e_SakOppdatert
     h_LagreSluttrapportNyInnsendingKrevd --> e_SakOppdatert
+    h_LagreSoknadAvsluttetUtenVedtak --> e_SakOppdatert
+    h_LagreSoknadAvsluttetUtenVedtak --> e_SoknadAvsluttetUtenVedtakLagret
     h_LagreTilsagnsData --> e_TilsagnsdataLagret
     h_OpprettSak --> e_SakOppdatert
     h_OpprettSak --> e_SakOpprettet
@@ -235,6 +243,7 @@ flowchart TD
     e_RefusjonskravNyInnsendingKrevd --> h_LagreRefusjonskravNyInnsendingKrevd
     e_SluttrapportBekreftet --> h_LagreSluttrapportBekreftet
     e_SluttrapportNyInnsendingKrevd --> h_LagreSluttrapportNyInnsendingKrevd
+    e_SoknadAvsluttetUtenVedtak --> h_LagreSoknadAvsluttetUtenVedtak
     e_TilskuddsbrevJournalfoert --> h_LagreTilsagnsData
     e_TilskuddsbrevJournalfoertKildeAltinn --> h_LagreTilsagnsDataKildeAltinn
     e_VedtaksbrevArbeidsgiverJournalfoert --> h_LagreVedtaksbrev
@@ -255,6 +264,7 @@ flowchart TD
     e_RefusjonskravMottatt --> h_SkrivSaksloggForRefusjonskrav
     e_SluttrapportMottatt --> h_SkrivSaksloggForSluttrapport
     e_SaksnotatSlettet --> h_SlettSaksnotat
+    e_SoknadAvsluttetUtenVedtakLagret --> h_SoknadAvsluttetUtenVedtakLagretNoop
     e_SoknadKopiDeltakerDistribuert --> h_SoknadKopiDeltakerDistribuertNoop
     e_SakTildeltBeslutter --> h_TildelBeslutter
     e_RefusjonskravTildeltBeslutter --> h_TildelRefusjonBeslutter
