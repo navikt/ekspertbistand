@@ -1,0 +1,90 @@
+package no.nav.ekspertbistand.saksbehandling
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.Serializable
+import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.event.EventData.SoknadAvsluttetUtenVedtak.Arsak
+import no.nav.ekspertbistand.event.domain.SakDomain
+import kotlin.time.ExperimentalTime
+
+/**
+ * Payload til brevene om søknad trukket tilbake eller avvist. Brevene har ingen hilsen, så enhet og
+ * saksbehandler er ikke med. Fødselsnummer er bevisst ikke med. [tekst] er fritekst fra saksbehandleren til
+ * mottakeren og kan ha helseopplysninger. Se `specifications/soknad_trukket_og_avvist.md`.
+ */
+@Serializable
+data class AvsluttUtenVedtakBrevData(
+    val dato: String,
+    val deltaker: VedtaksbrevData.Deltaker,
+    val arbeidsgiver: VedtaksbrevData.Arbeidsgiver,
+    val tekst: String,
+)
+
+fun avsluttUtenVedtakBrevMal(arsak: Arsak, mottaker: Mottaker): String = when (arsak) {
+    Arsak.SOKNAD_TRUKKET -> when (mottaker) {
+        Mottaker.DELTAKER -> "trukketDeltaker"
+        Mottaker.ARBEIDSGIVER -> "trukketArbeidsgiver"
+    }
+
+    Arsak.SOKNAD_AVVIST -> when (mottaker) {
+        Mottaker.DELTAKER -> "avvistDeltaker"
+        Mottaker.ARBEIDSGIVER -> "avvistArbeidsgiver"
+    }
+}
+
+fun avsluttUtenVedtakBrevFilnavn(arsak: Arsak, mottaker: Mottaker): String {
+    val hva = when (arsak) {
+        Arsak.SOKNAD_TRUKKET -> "soknad-trukket"
+        Arsak.SOKNAD_AVVIST -> "soknad-avvist"
+    }
+    return "$hva-${mottaker.name.lowercase()}.pdf"
+}
+
+/** Bygger payloaden til brevet for [mottaker]. Bare teksten til [mottaker] kommer med. */
+fun avsluttUtenVedtakBrevData(
+    deltakerNavn: String,
+    arbeidsgiver: VedtaksbrevData.Arbeidsgiver,
+    tekstDeltaker: String,
+    tekstArbeidsgiver: String,
+    mottaker: Mottaker,
+    dato: LocalDate,
+) = AvsluttUtenVedtakBrevData(
+    dato = dato.somBrevdato(),
+    deltaker = VedtaksbrevData.Deltaker(navn = deltakerNavn),
+    arbeidsgiver = arbeidsgiver,
+    tekst = when (mottaker) {
+        Mottaker.DELTAKER -> tekstDeltaker
+        Mottaker.ARBEIDSGIVER -> tekstArbeidsgiver
+    },
+)
+
+private val OSLO = TimeZone.of("Europe/Oslo")
+
+/**
+ * Brevet til [mottaker], bygd bare fra eventen, slik søknaden var da den ble avsluttet. Brevdato er
+ * [EventData.SoknadAvsluttetUtenVedtakLagret.tidspunkt] i Oslo-tid. Brevet er usladdet.
+ */
+@OptIn(ExperimentalTime::class)
+fun EventData.SoknadAvsluttetUtenVedtakLagret.avsluttUtenVedtakBrev(mottaker: Mottaker): AvsluttUtenVedtakBrevData =
+    avsluttUtenVedtakBrevData(
+        deltakerNavn = soknad.ansatt.navn,
+        arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+            navn = soknad.virksomhet.virksomhetsnavn,
+            orgnr = soknad.virksomhet.virksomhetsnummer,
+        ),
+        tekstDeltaker = tekstDeltaker,
+        tekstArbeidsgiver = tekstArbeidsgiver,
+        mottaker = mottaker,
+        dato = tidspunkt.toLocalDateTime(OSLO).date,
+    )
+
+/** Samme regel som [VedtaksbrevData.sladdVedAdressebeskyttelse]: deltakers navn sladdes ved kode 6 og 7. */
+fun AvsluttUtenVedtakBrevData.sladdVedAdressebeskyttelse(
+    adressebeskyttelse: SakDomain.Adressebeskyttelse?,
+): AvsluttUtenVedtakBrevData = when (adressebeskyttelse) {
+    SakDomain.Adressebeskyttelse.FORTROLIG,
+    SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG -> copy(deltaker = VedtaksbrevData.Deltaker(SLADDET_NAVN))
+    null -> this
+}
