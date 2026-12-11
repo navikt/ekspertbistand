@@ -111,7 +111,10 @@ Kortet har ingen kommentarer, sjekklister, vedlegg eller Figma-lenker (lest 2026
   ): String?
   ```
 
-  Logikken og KDoc-en er som i dag. `SakApi.kt` kaller den med feltene fra `SakDetaljer`.
+  Logikken og KDoc-en er som i dag. `SakApi.kt` kaller den med feltene fra `SakDetaljer`, men bare
+  for saker med kilde `EKSPERTBISTAND`. Arena-saker får `foreslattKostnadssted: null`. Skjemaet for
+  foreløpig vedtak finnes bare for nye saker, og Arena-saker kan ha enheter som ikke står på lista.
+  Uten denne grensen ville de gitt en `error` i loggen og et oppslag i Ereg hver gang de ble åpnet.
 - Feilet oppslag logges på `error`, ikke `warn`, fordi vi vil vite om det. Unntaket fra Ereg kan
   inneholde organisasjonsnummeret, så vi følger det kjente mønsteret: `teamLog.error` med unntaket og
   `log.error` med sak-ID som slutter med «Detaljer i teamLogs.».
@@ -242,6 +245,7 @@ innvilgelse, redusert beløp, avslag, retur og beslutters visning.
   kan det være et annet enn det beslutter så.
 - **Frontend og backend deployes hver for seg:** requesten er uendret. En gammel frontend sender
   forslaget fra comboboxen og godtas, med mindre saksbehandler har endret det.
+- **Arena-sak:** ingen forslag, ingen oppslag og ingen logg. Saken har ikke skjemaet.
 - **Gamle innstillinger i dev uten kostnadssted:** uendret. `BestillTilsagnIOebs` bruker behandlende
   enhet.
 
