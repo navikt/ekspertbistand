@@ -667,6 +667,7 @@ const mockOppsett: ForelopigVedtakOppsett = {
   },
   maksSatser: MOCK_MAKS_SATSER,
   kostnadssteder: MOCK_KOSTNADSSTEDER,
+  kostnadsstedKanVelges: false,
 };
 
 const forelopigVedtakStore = new Map<string, ForelopigVedtak>([
@@ -2233,6 +2234,12 @@ export const handlers = [
           return ugyldig();
         }
         if (!finnKostnadssted(body.kostnadssted)) return ugyldig();
+        if (
+          !mockOppsett.kostnadsstedKanVelges &&
+          body.kostnadssted !== foreslattKostnadssted(sak.behandlendeEnhet)
+        ) {
+          return ugyldig();
+        }
         const belop = body.innvilgetBelop;
         if (utfall === "INNVILGE" && (belop != null || body.begrunnelseArbeidsgiver != null)) {
           return ugyldig();

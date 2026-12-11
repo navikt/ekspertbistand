@@ -16,6 +16,7 @@ import no.nav.ekspertbistand.infrastruktur.AZURE_AD_PROVIDER
 import no.nav.ekspertbistand.infrastruktur.UgyldigInputException
 import no.nav.ekspertbistand.infrastruktur.rethrowIfCancellation
 import no.nav.ekspertbistand.infrastruktur.valider
+import no.nav.ekspertbistand.norg.BehandlendeEnhetUtleder
 import no.nav.ekspertbistand.soknad.SoknadTable
 import no.nav.ekspertbistand.tilgangsmaskin.TilgangsmaskinClient
 import org.jetbrains.exposed.v1.core.JoinType
@@ -50,6 +51,8 @@ private const val STANDARDTEKSTER_RESSURS = "/dokumentmaler/standardtekster/fore
  * - at saken har kilde [KildeTilBehandling.EKSPERTBISTAND]
  * - at innlogget bruker er saksbehandler på saken ([sjekkErSaksbehandlerPåSak])
  * - gyldige felter for utfallet, se [validerFelter]
+ * - ved innvilgelse, når [KOSTNADSSTED_KAN_VELGES] er `false`: at kostnadsstedet er forslaget fra
+ *   [foreslaKostnadssted]. Ellers 400 på `kostnadssted`, se `specifications/kostnadssted_behandlende_enhet.md`
  * - at saken er [Saksstatus.UNDER_BEHANDLING], at alle vilkår er vurdert og at beløpet er
  *   innenfor søknadssummen og gjeldende sats. Dette sjekkes på den låste sakraden.
  *
@@ -63,10 +66,12 @@ private const val STANDARDTEKSTER_RESSURS = "/dokumentmaler/standardtekster/fore
 suspend fun Application.configureForelopigVedtakApiV1() {
     val database = dependencies.resolve<Database>()
     val tilgangsmaskinClient = dependencies.resolve<TilgangsmaskinClient>()
+    val behandlendeEnhetUtleder = dependencies.resolve<BehandlendeEnhetUtleder>()
     val oppsett = ForelopigVedtakOppsett(
         standardtekster = lastStandardtekster(),
         maksSatser = MAKS_SATSER,
         kostnadssteder = KOSTNADSSTEDER,
+        kostnadsstedKanVelges = KOSTNADSSTED_KAN_VELGES,
     )
 
     routing {
@@ -80,8 +85,9 @@ suspend fun Application.configureForelopigVedtakApiV1() {
                 val principal = call.principalMedRolle(Role.SAKSBEHANDLER) ?: return@post
                 val sakId = call.sakIdParameter() ?: return@post
 
-                val sak = transaction(database) { hentSakTilgangsgrunnlag(sakId) }
-                    ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke sak"))
+                val (sak, virksomhetsnummer) = transaction(database) {
+                    hentSakTilgangsgrunnlag(sakId)?.let { it to hentVirksomhetsnummer(it.soknadId) }
+                } ?: return@post call.respond(HttpStatusCode.NotFound, mapOf("message" to "fant ikke sak"))
 
                 if (!call.sjekkTilgangTilEnhet(principal, sak)) return@post
                 if (!call.sjekkTilgangsmaskin(principal, sak, tilgangsmaskinClient)) return@post
@@ -104,6 +110,10 @@ suspend fun Application.configureForelopigVedtakApiV1() {
                 }
                 valider(request)
                 val gyldig = validerFelter(request)
+                if (!KOSTNADSSTED_KAN_VELGES && gyldig.utfall != ForelopigUtfall.AVSLAA) {
+                    val forslag = foreslaKostnadssted(sakId, sak.behandlendeEnhet, virksomhetsnummer, behandlendeEnhetUtleder)
+                    validerKostnadsstedMotForslag(sakId, gyldig.kostnadssted, forslag)
+                }
 
                 val resultat = transaction(database) {
                     publiserForelopigVedtak(
@@ -185,6 +195,25 @@ private fun validerKostnadssted(kostnadssted: String?) {
     if (kostnadssted == null) throw UgyldigInputException("kostnadssted", "påkrevd")
     if (finnKostnadssted(kostnadssted) == null) throw UgyldigInputException("kostnadssted", "ukjent kostnadssted")
 }
+
+/**
+ * Brukes når [KOSTNADSSTED_KAN_VELGES] er `false`: [kostnadssted] må være [forslag] fra [foreslaKostnadssted].
+ * Uten forslag kan ingen verdi godtas. Skjemaet sender alltid forslaget, så avvik skal ikke skje og logges som feil.
+ */
+private fun validerKostnadsstedMotForslag(sakId: UUID, kostnadssted: String?, forslag: String?) {
+    if (forslag != null && kostnadssted == forslag) return
+    log.error(
+        "Kostnadssted {} avvist for sakId={}, forslaget er {}",
+        kostnadssted, sakId, forslag,
+    )
+    throw UgyldigInputException("kostnadssted", "må være sakens kostnadssted")
+}
+
+private fun JdbcTransaction.hentVirksomhetsnummer(soknadId: UUID): String =
+    SoknadTable
+        .select(SoknadTable.virksomhetsnummer)
+        .where { SoknadTable.id eq soknadId }
+        .single()[SoknadTable.virksomhetsnummer]
 
 /** Returnerer satsen som gjelder på startdatoen. */
 private fun validerTiltaksperiode(fra: LocalDate?, til: LocalDate?): MaksSats {
@@ -323,4 +352,5 @@ data class ForelopigVedtakOppsett(
     val standardtekster: Map<ForelopigUtfall, Standardtekst>,
     val maksSatser: List<MaksSats>,
     val kostnadssteder: List<Kostnadssted>,
+    val kostnadsstedKanVelges: Boolean,
 )
