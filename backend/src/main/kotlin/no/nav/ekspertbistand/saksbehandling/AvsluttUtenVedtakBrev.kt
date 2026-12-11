@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventData.SoknadAvsluttetUtenVedtak.Arsak
 import no.nav.ekspertbistand.event.domain.SakDomain
+import no.nav.ekspertbistand.soknad.DTO
 import kotlin.time.ExperimentalTime
 
 /**
@@ -88,3 +89,24 @@ fun AvsluttUtenVedtakBrevData.sladdVedAdressebeskyttelse(
     SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG -> copy(deltaker = VedtaksbrevData.Deltaker(SLADDET_NAVN))
     null -> this
 }
+
+/** Brevdatoen: tidspunktet avslutningen ble lagret, i Oslo-tid. */
+@OptIn(ExperimentalTime::class)
+fun AvsluttUtenVedtakDTO.brevdato(): LocalDate = tidspunkt.toLocalDateTime(OSLO).date
+
+/**
+ * Brevet til [mottaker], bygd fra den lagrede avslutningen og søknaden. Gir samme brev som
+ * [EventData.SoknadAvsluttetUtenVedtakLagret.avsluttUtenVedtakBrev]. Brevet er usladdet.
+ */
+fun AvsluttUtenVedtakDTO.brev(soknad: DTO.Soknad, mottaker: Mottaker): AvsluttUtenVedtakBrevData =
+    avsluttUtenVedtakBrevData(
+        deltakerNavn = soknad.ansatt.navn,
+        arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+            navn = soknad.virksomhet.virksomhetsnavn,
+            orgnr = soknad.virksomhet.virksomhetsnummer,
+        ),
+        tekstDeltaker = tekstDeltaker,
+        tekstArbeidsgiver = tekstArbeidsgiver,
+        mottaker = mottaker,
+        dato = brevdato(),
+    )

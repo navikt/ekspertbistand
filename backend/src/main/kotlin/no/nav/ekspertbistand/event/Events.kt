@@ -1121,7 +1121,8 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsument: [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevDeltaker].
+     * Konsumenter: [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevDeltaker] og
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevArbeidsgiver].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -1187,6 +1188,60 @@ sealed interface EventData {
         val soknadId: String,
         val journalpostId: String,
         val bestillingsId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Brevet om søknad trukket tilbake eller avvist er journalført til arbeidsgiveren som utgående og ferdigstilt i
+     * arbeidsgivermappa. Kvitterer hvilket brev ([arsak]) som ble journalført, og til hvem.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevArbeidsgiver]. Brevet er
+     * bygd fra [SoknadAvsluttetUtenVedtakLagret] og sladdet ved kode 6 og 7. Arbeidsgiveren får brevet rendret fra
+     * `soknad_avsluttet_uten_vedtak`, aldri fra Joark. Se `specifications/soknad_trukket_og_avvist.md`.
+     *
+     * Har ingen personopplysninger. Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.VarsleArbeidsgiverSoknadAvsluttet].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("avsluttUtenVedtakBrevArbeidsgiverJournalfoert")
+    data class AvsluttUtenVedtakBrevArbeidsgiverJournalfoert(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: SoknadAvsluttetUtenVedtak.Arsak,
+        val virksomhetsnummer: String,
+        val virksomhetsnavn: String,
+        val journalpostId: String,
+        val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Arbeidsgiver er varslet i notifikasjonsplattformen om at søknaden er trukket tilbake eller avvist: beskjed med
+     * eksternt varsel, og saken satt til ferdig. Kvitterer hva vi bestilte, ikke at e-post og SMS er levert.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.VarsleArbeidsgiverSoknadAvsluttet] når plattformen har
+     * tatt imot både beskjeden og statusen. [varsel] er det som ble sendt. [journalpostId] er brevet arbeidsgiver
+     * ble varslet om, fra [AvsluttUtenVedtakBrevArbeidsgiverJournalfoert].
+     *
+     * Har ingen personopplysninger. Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("arbeidsgiverVarsletSoknadAvsluttet")
+    data class ArbeidsgiverVarsletSoknadAvsluttet(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: SoknadAvsluttetUtenVedtak.Arsak,
+        val journalpostId: String,
+        val varsel: ArbeidsgiverVarselDomain,
         val tidspunkt: Instant,
     ) : EventData {
         override val aggregateRootId: String get() = soknadId
@@ -1508,6 +1563,12 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(DistribuerAvsluttUtenVedtakBrevDeltaker::class))
         register<EventData.AvsluttUtenVedtakBrevDeltakerDistribuert>("AvsluttUtenVedtakBrevDeltakerDistribuertNoop") { _ ->
             // AvsluttUtenVedtakBrevDeltakerDistribuert lagrer bestillingsId fra dokdist i eventloggen. Ingen konsumenter per nå.
+            EventHandledResult.Success()
+        }
+        register(dependencies.create(JournalfoerAvsluttUtenVedtakBrevArbeidsgiver::class))
+        register(dependencies.create(VarsleArbeidsgiverSoknadAvsluttet::class))
+        register<EventData.ArbeidsgiverVarsletSoknadAvsluttet>("ArbeidsgiverVarsletSoknadAvsluttetNoop") { _ ->
+            // Kvitterer hva arbeidsgiver ble varslet om, i eventloggen. Ingen konsumenter per nå.
             EventHandledResult.Success()
         }
         register<EventData.TilskuddsbrevVist>("TilskuddsbrevVistNoop") { event ->

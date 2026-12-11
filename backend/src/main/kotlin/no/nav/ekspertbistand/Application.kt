@@ -93,6 +93,7 @@ import no.nav.ekspertbistand.tilsagndata.configureTilsagnDataApiV1
 import no.nav.ekspertbistand.vedlegg.configureVedleggApiV1
 import no.nav.ekspertbistand.vedlegg.erForStorMultipartDel
 import no.nav.ekspertbistand.vedtaksbrev.configureVedtaksbrevApiV1
+import no.nav.ekspertbistand.soknad.configureAvsluttUtenVedtakArbeidsgiverApiV1
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.slf4j.event.Level
 import java.io.IOException
@@ -172,6 +173,7 @@ fun main() {
             other = {
                 configureVedleggApiV1()
                 configureVedtaksbrevApiV1()
+                configureAvsluttUtenVedtakArbeidsgiverApiV1()
                 configureRefusjonApiV1()
                 configureRefusjonsvedtakArbeidsgiverApiV1()
             },
