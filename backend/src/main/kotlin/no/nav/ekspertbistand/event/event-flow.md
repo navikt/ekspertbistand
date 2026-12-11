@@ -41,6 +41,8 @@ flowchart TD
     e_ArbeidsgiverVarsletSoknadGodkjent(["ArbeidsgiverVarsletSoknadGodkjent"]):::event
     e_ArbeidsgiverVarsletSoknadMottatt(["ArbeidsgiverVarsletSoknadMottatt"]):::event
     e_ArbeidsgiverVarsletVedtakFattet(["ArbeidsgiverVarsletVedtakFattet"]):::event
+    e_AvsluttUtenVedtakBrevDeltakerDistribuert(["AvsluttUtenVedtakBrevDeltakerDistribuert"]):::event
+    e_AvsluttUtenVedtakBrevDeltakerJournalfoert(["AvsluttUtenVedtakBrevDeltakerJournalfoert"]):::event
     e_ForelopigVedtakReturnert(["ForelopigVedtakReturnert"]):::event
     e_ForelopigVedtakSendtTilBeslutter(["ForelopigVedtakSendtTilBeslutter"]):::event
     e_InnsendtSoknadJournalfoert(["InnsendtSoknadJournalfoert"]):::event
@@ -89,13 +91,16 @@ flowchart TD
     h_ArbeidsgiverVarsletSoknadGodkjentNoop["ArbeidsgiverVarsletSoknadGodkjentNoop"]:::handler
     h_ArbeidsgiverVarsletSoknadMottattNoop["ArbeidsgiverVarsletSoknadMottattNoop"]:::handler
     h_ArbeidsgiverVarsletVedtakFattetNoop["ArbeidsgiverVarsletVedtakFattetNoop"]:::handler
+    h_AvsluttUtenVedtakBrevDeltakerDistribuertNoop["AvsluttUtenVedtakBrevDeltakerDistribuertNoop"]:::handler
     h_BestillTilsagnIOebs["BestillTilsagnIOebs"]:::handler
+    h_DistribuerAvsluttUtenVedtakBrevDeltaker["DistribuerAvsluttUtenVedtakBrevDeltaker"]:::handler
     h_DistribuerSoknadKopiDeltaker["DistribuerSoknadKopiDeltaker"]:::handler
     h_DistribuerVedtaksbrevDeltaker["DistribuerVedtaksbrevDeltaker"]:::handler
     h_EndreSaksnotat["EndreSaksnotat"]:::handler
     h_FattVedtak["FattVedtak"]:::handler
     h_FrigjoerSak["FrigjoerSak"]:::handler
     h_GodkjennRefusjonskrav["GodkjennRefusjonskrav"]:::handler
+    h_JournalfoerAvsluttUtenVedtakBrevDeltaker["JournalfoerAvsluttUtenVedtakBrevDeltaker"]:::handler
     h_JournalfoerInnsendtSoknad["JournalfoerInnsendtSoknad"]:::handler
     h_JournalfoerNotatArenaSakOpprettet["JournalfoerNotatArenaSakOpprettet"]:::handler
     h_JournalfoerSoknadKopiDeltaker["JournalfoerSoknadKopiDeltaker"]:::handler
@@ -130,7 +135,6 @@ flowchart TD
     h_SkrivSaksloggForRefusjonskrav["SkrivSaksloggForRefusjonskrav"]:::handler
     h_SkrivSaksloggForSluttrapport["SkrivSaksloggForSluttrapport"]:::handler
     h_SlettSaksnotat["SlettSaksnotat"]:::handler
-    h_SoknadAvsluttetUtenVedtakLagretNoop["SoknadAvsluttetUtenVedtakLagretNoop"]:::handler
     h_SoknadKopiDeltakerDistribuertNoop["SoknadKopiDeltakerDistribuertNoop"]:::handler
     h_TildelBeslutter["TildelBeslutter"]:::handler
     h_TildelRefusjonBeslutter["TildelRefusjonBeslutter"]:::handler
@@ -159,12 +163,15 @@ flowchart TD
     s_AvsluttUtenVedtakApi --> e_SoknadAvsluttetUtenVedtak
     s_BeslutterApi --> e_ForelopigVedtakReturnert
     s_BeslutterApi --> e_VedtakFattet
+    h_DistribuerAvsluttUtenVedtakBrevDeltaker --> e_AvsluttUtenVedtakBrevDeltakerDistribuert
     h_DistribuerSoknadKopiDeltaker --> e_SoknadKopiDeltakerDistribuert
     h_DistribuerVedtaksbrevDeltaker --> e_VedtaksbrevDeltakerDistribuert
     h_EndreSaksnotat --> e_SakOppdatert
     h_FattVedtak --> e_SakOppdatert
     s_ForelopigVedtakApi --> e_ForelopigVedtakSendtTilBeslutter
     h_FrigjoerSak --> e_SakOppdatert
+    h_JournalfoerAvsluttUtenVedtakBrevDeltaker --> e_AvsluttUtenVedtakBrevDeltakerJournalfoert
+    h_JournalfoerAvsluttUtenVedtakBrevDeltaker --> e_SakOppdatert
     h_JournalfoerInnsendtSoknad --> e_InnsendtSoknadJournalfoert
     h_JournalfoerSoknadKopiDeltaker --> e_SoknadKopiDeltakerJournalfoert
     h_JournalfoerTilskuddsbrev --> e_TilskuddsbrevJournalfoert
@@ -223,13 +230,16 @@ flowchart TD
     e_ArbeidsgiverVarsletSoknadGodkjent --> h_ArbeidsgiverVarsletSoknadGodkjentNoop
     e_ArbeidsgiverVarsletSoknadMottatt --> h_ArbeidsgiverVarsletSoknadMottattNoop
     e_ArbeidsgiverVarsletVedtakFattet --> h_ArbeidsgiverVarsletVedtakFattetNoop
+    e_AvsluttUtenVedtakBrevDeltakerDistribuert --> h_AvsluttUtenVedtakBrevDeltakerDistribuertNoop
     e_VedtakFattet --> h_BestillTilsagnIOebs
+    e_AvsluttUtenVedtakBrevDeltakerJournalfoert --> h_DistribuerAvsluttUtenVedtakBrevDeltaker
     e_SoknadKopiDeltakerJournalfoert --> h_DistribuerSoknadKopiDeltaker
     e_VedtaksbrevDeltakerJournalfoert --> h_DistribuerVedtaksbrevDeltaker
     e_SaksnotatEndret --> h_EndreSaksnotat
     e_VedtakFattet --> h_FattVedtak
     e_SakFrigjort --> h_FrigjoerSak
     e_RefusjonskravGodkjent --> h_GodkjennRefusjonskrav
+    e_SoknadAvsluttetUtenVedtakLagret --> h_JournalfoerAvsluttUtenVedtakBrevDeltaker
     e_SoknadInnsendt --> h_JournalfoerInnsendtSoknad
     e_TiltaksgjennomforingOpprettet --> h_JournalfoerNotatArenaSakOpprettet
     e_SoknadInnsendt --> h_JournalfoerSoknadKopiDeltaker
@@ -264,7 +274,6 @@ flowchart TD
     e_RefusjonskravMottatt --> h_SkrivSaksloggForRefusjonskrav
     e_SluttrapportMottatt --> h_SkrivSaksloggForSluttrapport
     e_SaksnotatSlettet --> h_SlettSaksnotat
-    e_SoknadAvsluttetUtenVedtakLagret --> h_SoknadAvsluttetUtenVedtakLagretNoop
     e_SoknadKopiDeltakerDistribuert --> h_SoknadKopiDeltakerDistribuertNoop
     e_SakTildeltBeslutter --> h_TildelBeslutter
     e_RefusjonskravTildeltBeslutter --> h_TildelRefusjonBeslutter

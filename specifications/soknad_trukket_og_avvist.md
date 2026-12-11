@@ -225,8 +225,7 @@ data class SoknadAvsluttetUtenVedtakLagret(
 
 KDoc: `SoknadAvsluttetUtenVedtak` publiseres av `AvsluttUtenVedtakApi` og konsumeres bare av
 `LagreSoknadAvsluttetUtenVedtak`. `SoknadAvsluttetUtenVedtakLagret` publiseres av `LagreSoknadAvsluttetUtenVedtak` i samme
-transaksjon som lagringen, som `TilsagnsdataLagret`, og konsumeres av brev- og varselhandlerne. Til de
-finnes, har den en noop-handler. Tekstene og søknaden kan ha helseopplysninger og skal ikke logges.
+transaksjon som lagringen, som `TilsagnsdataLagret`, og konsumeres av brev- og varselhandlerne. Tekstene og søknaden kan ha helseopplysninger og skal ikke logges.
 
 ### 3. API for saksbehandleren
 
@@ -326,6 +325,9 @@ Ingen av utkastene har hilsen, så malene har ingen. Felles avsnitt ligger i `fe
 
 3. I én transaksjon: `AvsluttUtenVedtakBrevDeltakerJournalfoert`, `SakOppdatert` (`SYSTEM`, «Brev til
    deltaker journalført») og vakten.
+
+`AvsluttUtenVedtakBrevDeltakerJournalfoert` har `sakId`, `soknadId`, `arsak`, `journalpostId`, `dokumentInfoId` og
+`tidspunkt`. Brevet kan bygges på nytt fra `SoknadAvsluttetUtenVedtakLagret`, så eventen har ikke brevdataene.
 
 `DistribuerAvsluttUtenVedtakBrevDeltaker` følger `DistribuerVedtaksbrevDeltaker`, med distribusjonstypen
 `ANNET` og `KJERNETID`. 409 er suksess. Publiserer `AvsluttUtenVedtakBrevDeltakerDistribuert`, som får en

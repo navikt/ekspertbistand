@@ -422,6 +422,29 @@ object TestEventData {
     }
 
     @OptIn(ExperimentalTime::class)
+    val avsluttUtenVedtakBrevDeltakerJournalfoert by lazy {
+        EventData.AvsluttUtenVedtakBrevDeltakerJournalfoert(
+            sakId = soknadAvsluttetUtenVedtakLagret.sakId,
+            soknadId = soknadAvsluttetUtenVedtakLagret.soknadId,
+            arsak = soknadAvsluttetUtenVedtakLagret.arsak,
+            journalpostId = "jp-avsluttet-deltaker-1",
+            dokumentInfoId = "dok-avsluttet-deltaker-1",
+            tidspunkt = Instant.parse("2026-04-04T09:05:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val avsluttUtenVedtakBrevDeltakerDistribuert by lazy {
+        EventData.AvsluttUtenVedtakBrevDeltakerDistribuert(
+            sakId = avsluttUtenVedtakBrevDeltakerJournalfoert.sakId,
+            soknadId = avsluttUtenVedtakBrevDeltakerJournalfoert.soknadId,
+            journalpostId = avsluttUtenVedtakBrevDeltakerJournalfoert.journalpostId,
+            bestillingsId = "bestilling-avsluttet-1",
+            tidspunkt = Instant.parse("2026-04-04T09:06:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
     val vedtaksbrevArbeidsgiverJournalfoert by lazy {
         EventData.VedtaksbrevArbeidsgiverJournalfoert(
             sakId = UUID.randomUUID().toString(),
@@ -893,6 +916,8 @@ object TestEventData {
         forelopigVedtakReturnert,
         soknadAvsluttetUtenVedtak,
         soknadAvsluttetUtenVedtakLagret,
+        avsluttUtenVedtakBrevDeltakerJournalfoert,
+        avsluttUtenVedtakBrevDeltakerDistribuert,
         vedtaksbrevArbeidsgiverJournalfoert,
         vedtaksbrevDeltakerJournalfoert,
         vedtaksbrevDeltakerDistribuert,

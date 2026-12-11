@@ -1121,7 +1121,7 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsumenter: ingen ennå. Registrert med en noop-handler i [configureEventHandlers].
+     * Konsument: [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevDeltaker].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -1137,6 +1137,57 @@ sealed interface EventData {
         val tidspunkt: Instant,
         val soknad: SoknadDomainV2,
         val sak: SakDomain,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Brevet om søknad trukket tilbake eller avvist er journalført til deltakeren som utgående og ferdigstilt på
+     * personmappen. Kvitterer hvilket brev ([arsak]) som ble journalført.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevDeltaker]. Brevet er
+     * bygd fra [SoknadAvsluttetUtenVedtakLagret] uten sladding, og rendres med malen for [arsak] og
+     * [no.nav.ekspertbistand.saksbehandling.Mottaker.DELTAKER]. Se `specifications/soknad_trukket_og_avvist.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.DistribuerAvsluttUtenVedtakBrevDeltaker].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("avsluttUtenVedtakBrevDeltakerJournalfoert")
+    data class AvsluttUtenVedtakBrevDeltakerJournalfoert(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: SoknadAvsluttetUtenVedtak.Arsak,
+        val journalpostId: String,
+        val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Brevet om søknad trukket tilbake eller avvist er sendt til deltakeren med dokdist, med distribusjonstype
+     * `ANNET`. Kvitterer at dokdist tok imot bestillingen, ikke at deltakeren har fått eller lest brevet.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.DistribuerAvsluttUtenVedtakBrevDeltaker].
+     * [bestillingsId] er fra dokdist, også når dokdist svarer 409 fordi journalposten allerede er distribuert.
+     * Se `specifications/soknad_trukket_og_avvist.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("avsluttUtenVedtakBrevDeltakerDistribuert")
+    data class AvsluttUtenVedtakBrevDeltakerDistribuert(
+        val sakId: String,
+        val soknadId: String,
+        val journalpostId: String,
+        val bestillingsId: String,
+        val tidspunkt: Instant,
     ) : EventData {
         override val aggregateRootId: String get() = soknadId
     }
@@ -1453,9 +1504,10 @@ suspend fun Application.configureEventHandlers() {
         }
         register(dependencies.create(ReturnerForelopigVedtak::class))
         register(dependencies.create(LagreSoknadAvsluttetUtenVedtak::class))
-        register<EventData.SoknadAvsluttetUtenVedtakLagret>("SoknadAvsluttetUtenVedtakLagretNoop") { _ ->
-            // Konsumentene (brev og varsel til deltaker og arbeidsgiver) kommer i delproblem 3 og 4 i
-            // specifications/soknad_trukket_og_avvist.md.
+        register(dependencies.create(JournalfoerAvsluttUtenVedtakBrevDeltaker::class))
+        register(dependencies.create(DistribuerAvsluttUtenVedtakBrevDeltaker::class))
+        register<EventData.AvsluttUtenVedtakBrevDeltakerDistribuert>("AvsluttUtenVedtakBrevDeltakerDistribuertNoop") { _ ->
+            // AvsluttUtenVedtakBrevDeltakerDistribuert lagrer bestillingsId fra dokdist i eventloggen. Ingen konsumenter per nå.
             EventHandledResult.Success()
         }
         register<EventData.TilskuddsbrevVist>("TilskuddsbrevVistNoop") { event ->
