@@ -60,6 +60,11 @@ I begge tilfeller:
 | Anders, 2026-12-10 (review av spec-en) | Saksbehandleren skal kunne avslutte en sak som ligger hos beslutteren (`TIL_BESLUTNING`). |
 | Anders, 2026-12-10 (review av spec-en) | Taggen i søknadslisten viser innsendingstidspunktet, som for de andre statusene. |
 | Anders, 2026-12-10 (review av spec-en) | Brevet til deltakeren sendes med distribusjonstypen `ANNET` hos dokdist, både for trukket og avvist. |
+| Anders, 2026-12-11 (review av delproblem 1) | `SettAvlystSoknadStatus` og avlysning fra Arena gjelder bare saker fra Arena. Saker i det nye saksbehandlingssystemet påvirkes ikke, så handleren endres ikke. |
+| Anders, 2026-12-11 (review av delproblem 1) | De nye statusene heter `SOKNAD_TRUKKET` og `SOKNAD_AVVIST` i saksstatus, årsak og domene. Søknadsstatusene forblir `trukket` og `avvist`. |
+| Anders, 2026-12-11 (review av delproblem 1) | Tekstene lagres i en egen tabell. Raden lagres av `LagreSoknadAvsluttetUtenVedtak`, som også oppdaterer sak- og søknadsstatus. |
+| Anders, 2026-12-11 (review av delproblem 1) | Saksbehandlerens handling heter «avslutt uten vedtak» i kode og spec: `AvsluttUtenVedtak`/`avsluttUtenVedtak` i Kotlin, `/avslutt-uten-vedtak` i URL-ene og tabellen `soknad_avsluttet_uten_vedtak`. |
+| Anders, 2026-12-11 (review av delproblem 1) | `LagreSoknadAvsluttetUtenVedtak` er eneste handler for `SoknadAvsluttetUtenVedtak` og publiserer `SoknadAvsluttetUtenVedtakLagret`, som de andre handlerne lytter på. Vi skal ikke ha avhengigheter mellom handlere. |
 
 Kortene har ingen vedlegg.
 
@@ -67,8 +72,8 @@ Kortene har ingen vedlegg.
 
 Disse er ikke avklart på kortene. De er valgt her og kan endres i review:
 
-- **Én event for begge, med årsak.** `SoknadAvsluttetUtenVedtak` har `arsak` `TRUKKET` eller
-  `AVVIST`. Alt annet er likt, så to eventer ville gitt dobbelt så mange handlere med samme kode.
+- **Én event for begge, med årsak.** `SoknadAvsluttetUtenVedtak` har `arsak` `SOKNAD_TRUKKET` eller
+  `SOKNAD_AVVIST`. Alt annet er likt, så to eventer ville gitt dobbelt så mange handlere med samme kode.
   Navnet unngår «avsluttet» alene, fordi `Saksstatus.AVSLUTTET` og kort 753 gjelder saken etter
   utbetaling.
 - **Ingen beslutter.** Kortene sier at saksbehandleren gjør det, og skissene viser ikke noe steg hos
@@ -77,28 +82,25 @@ Disse er ikke avklart på kortene. De er valgt her og kan endres i review:
   Saken beholder saksbehandleren mens den ligger hos beslutteren, så det er samme sjekk i begge
   statusene (Anders, 2026-12-10). Beslutteren kan ikke avslutte. En sak som er `OPPRETTET`, må
   tildeles først.
-- **To nye saksstatuser: `TRUKKET` og `AVVIST`.** De er sluttilstander som `AVSLATT`. Saken får ingen
+- **To nye saksstatuser: `SOKNAD_TRUKKET` og `SOKNAD_AVVIST`.** De er sluttilstander som `AVSLATT`. Saken får ingen
   oppgave og kan ikke tildeles.
 - **To nye søknadsstatuser: `trukket` og `avvist`**, som Ken bestemte for `avslatt`. `avlyst` fra Arena
   beholder betydningen «trukket eller avslått».
-- **Lagringen gjør alt i én transaksjon.** `LagreSoknadAvsluttet` setter saksstatus, lagrer raden i
-  `soknad_avslutning`, setter søknadsstatus og publiserer `SakOppdatert`. For vedtak er
+- **Lagringen gjør alt i én transaksjon.** `LagreSoknadAvsluttetUtenVedtak` setter saksstatus, lagrer raden i
+  `soknad_avsluttet_uten_vedtak`, setter søknadsstatus og publiserer `SakOppdatert`. For vedtak er
   søknadsstatusen en egen handler. Her er det ikke noen grunn til å skille dem, og da kan ikke
   søknaden og saken bli uenige.
-- **Arbeidsgiveren ser avslutningen fra `soknad_avslutning`.** Brevet bygges fra raden når
+- **Arbeidsgiveren ser avslutningen uten vedtak fra `soknad_avsluttet_uten_vedtak`.** Brevet bygges fra raden når
   arbeidsgiveren åpner det, slik `VedtaksbrevApi` bygger fra `vedtaksbrev`. Vi trenger ingen egen
   brevtabell, fordi raden har alt brevet viser.
-- **Brevene bygges bare fra eventen** i handlerne, slik vedtaksbrevene gjør. Eventen har søknaden og
-  saken (`SoknadDomainV2`, `SakDomain`), som `VedtakFattet`.
+- **Brevene bygges bare fra eventen** i handlerne, slik vedtaksbrevene gjør.
+  `SoknadAvsluttetUtenVedtakLagret` har søknaden og saken (`SoknadDomainV2`, `SakDomain`), som `VedtakFattet`.
 - **Brevet til arbeidsgiveren sladdes ved kode 6 og 7**, som vedtaksbrevet. Brevet til deltakeren
   sladdes ikke.
 - **Varselet til arbeidsgiveren sendes når brevet er journalført**, som ved vedtak. Da finnes brevet i
   arkivet når arbeidsgiveren får beskjeden.
 - **Dokdist med distribusjonstypen `ANNET`.** Brevet er ikke et vedtak. `ANNET` brukes også for kopien
   av søknaden. Bestemt av Anders, 2026-12-10.
-- **`SettAvlystSoknadStatus` overskriver ikke `trukket` eller `avvist`.** Alle søknader får også en
-  tiltaksgjennomføring i Arena. Avlyses den senere i Arena, skal ikke statusen vi har satt, bli
-  til `avlyst`.
 - **Registreres i alle miljøer, uten feature toggle.** Saksrutene er ikke åpnet i prod. Det følger
   `VedtakFattet`.
 
@@ -162,33 +164,30 @@ arbeidsgiveren. Hvem som får avslutte, i hvilken status, og at brevet går til 
 gang, må kontrolleres manuelt i review.
 
 ```
-POST /api/saksbehandling/v1/saker/{sakId}/avslutning
+POST /api/saksbehandling/v1/saker/{sakId}/avslutt-uten-vedtak
   └─> SoknadAvsluttetUtenVedtak
-        ├─ LagreSoknadAvsluttet ─> sak TRUKKET/AVVIST, soknad_avslutning, søknad trukket/avvist, SakOppdatert
-        ├─ JournalfoerAvslutningsbrevDeltaker ─> AvslutningsbrevDeltakerJournalfoert + SakOppdatert
-        │     └─ DistribuerAvslutningsbrevDeltaker ─> AvslutningsbrevDeltakerDistribuert ─> noop
-        ├─ JournalfoerAvslutningsbrevArbeidsgiver ─> AvslutningsbrevArbeidsgiverJournalfoert + SakOppdatert
-        │     └─ VarsleArbeidsgiverSoknadAvsluttet ─> ArbeidsgiverVarsletSoknadAvsluttet + SakOppdatert ─> noop
-        └─ (projeksjon) SaksbehandlingsstatistikkProjection
+        └─ LagreSoknadAvsluttetUtenVedtak ─> sak SOKNAD_TRUKKET/SOKNAD_AVVIST, soknad_avsluttet_uten_vedtak, søknad trukket/avvist, SakOppdatert
+              └─> SoknadAvsluttetUtenVedtakLagret
+                    ├─ JournalfoerAvsluttUtenVedtakBrevDeltaker ─> AvsluttUtenVedtakBrevDeltakerJournalfoert + SakOppdatert
+                    │     └─ DistribuerAvsluttUtenVedtakBrevDeltaker ─> AvsluttUtenVedtakBrevDeltakerDistribuert ─> noop
+                    ├─ JournalfoerAvsluttUtenVedtakBrevArbeidsgiver ─> AvsluttUtenVedtakBrevArbeidsgiverJournalfoert + SakOppdatert
+                    │     └─ VarsleArbeidsgiverSoknadAvsluttet ─> ArbeidsgiverVarsletSoknadAvsluttet + SakOppdatert ─> noop
+                    └─ (projeksjon) SaksbehandlingsstatistikkProjection
+
+`LagreSoknadAvsluttetUtenVedtak` er eneste handler for `SoknadAvsluttetUtenVedtak`. Alle andre handlere lytter på
+`SoknadAvsluttetUtenVedtakLagret`, som bare publiseres når lagringen godtok eventen. Ingen handler
+sjekker hva en annen handler har gjort.
 ```
 
 ### 1. Statuser
 
-- `Saksstatus` og `SakDomain.Status`: `TRUKKET` og `AVVIST`.
+- `Saksstatus` og `SakDomain.Status`: `SOKNAD_TRUKKET` og `SOKNAD_AVVIST`.
 - `oppgavetype(...)`: `null` for begge, som `AVSLATT`.
 - Andre `when` over `Saksstatus` behandler dem som `AVSLATT`: tildeling og overtakelse avvises,
   vilkår og foreløpig vedtak kan ikke endres, og sluttrapport og refusjon er ikke mulig.
 - `SoknadStatus`: `trukket` og `avvist`.
-- `SettAvlystSoknadStatus`: oppdaterer ikke søknader med status `trukket` eller `avvist`.
 
 ### 2. Eventen
-
-`event/domain/SoknadAvslutningDomain.kt`:
-
-```kotlin
-@Serializable
-enum class AvslutningArsakDomain { TRUKKET, AVVIST }
-```
 
 `event/Events.kt`:
 
@@ -198,7 +197,7 @@ enum class AvslutningArsakDomain { TRUKKET, AVVIST }
 data class SoknadAvsluttetUtenVedtak(
     val sakId: String,
     val soknadId: String,
-    val arsak: AvslutningArsakDomain,
+    val arsak: Arsak,
     val tekstDeltaker: String,
     val tekstArbeidsgiver: String,
     val avsluttetAvIdent: String,
@@ -208,68 +207,79 @@ data class SoknadAvsluttetUtenVedtak(
     val sak: SakDomain,
 ) : EventData {
     override val aggregateRootId: String get() = soknadId
+
+    @Serializable
+    enum class Arsak { SOKNAD_TRUKKET, SOKNAD_AVVIST }
 }
 ```
 
-KDoc: publisert av `AvslutningApi`, konsumentene over. Tekstene og søknaden kan ha
-helseopplysninger og skal ikke logges.
+```kotlin
+@Serializable
+@SerialName("soknadAvsluttetUtenVedtakLagret")
+data class SoknadAvsluttetUtenVedtakLagret(
+    // Samme felt som SoknadAvsluttetUtenVedtak. sak og soknad har statusene etter lagringen.
+) : EventData {
+    override val aggregateRootId: String get() = soknadId
+}
+```
+
+KDoc: `SoknadAvsluttetUtenVedtak` publiseres av `AvsluttUtenVedtakApi` og konsumeres bare av
+`LagreSoknadAvsluttetUtenVedtak`. `SoknadAvsluttetUtenVedtakLagret` publiseres av `LagreSoknadAvsluttetUtenVedtak` i samme
+transaksjon som lagringen, som `TilsagnsdataLagret`, og konsumeres av brev- og varselhandlerne. Til de
+finnes, har den en noop-handler. Tekstene og søknaden kan ha helseopplysninger og skal ikke logges.
 
 ### 3. API for saksbehandleren
 
-`saksbehandling/AvslutningApi.kt`, med samme tilgangssjekker som `ForelopigVedtakApi`: rollen
+`saksbehandling/AvsluttUtenVedtakApi.kt`, med samme tilgangssjekker som `ForelopigVedtakApi`: rollen
 `SAKSBEHANDLER`, enheten, Tilgangsmaskinen, kilde `EKSPERTBISTAND` og at innlogget er saksbehandler
 på saken.
 
 | Rute | Hva |
 |------|-----|
-| `POST /saker/{sakId}/avslutning` | Låser sakraden og sjekker at saken er `UNDER_BEHANDLING` eller `TIL_BESLUTNING`. Publiserer eventen og svarer 202. Ellers 409 `SAK_UGYLDIG_STATUS`. |
-| `POST /saker/{sakId}/avslutning/forhandsvisning?mottaker=` | PDF av brevet med tekstene i kroppen, dato i dag. Krever `UNDER_BEHANDLING` eller `TIL_BESLUTNING`. |
-| `GET /saker/{sakId}/avslutning/brev/{mottaker}` | PDF av det registrerte brevet, bygd fra `soknad_avslutning`. 404 uten avslutning. Krever bare lesetilgang til saken, som `/forelopig-vedtak/brev`. |
+| `POST /saker/{sakId}/avslutt-uten-vedtak` | Låser sakraden og sjekker at saken er `UNDER_BEHANDLING` eller `TIL_BESLUTNING`. Publiserer eventen og svarer 202. Ellers 409 `SAK_UGYLDIG_STATUS`. |
+| `POST /saker/{sakId}/avslutt-uten-vedtak/forhandsvisning?mottaker=` | PDF av brevet med tekstene i kroppen, dato i dag. Krever `UNDER_BEHANDLING` eller `TIL_BESLUTNING`. |
+| `GET /saker/{sakId}/avslutt-uten-vedtak/brev/{mottaker}` | PDF av det registrerte brevet, bygd fra `soknad_avsluttet_uten_vedtak`. 404 uten avslutning uten vedtak. Krever bare lesetilgang til saken, som `/forelopig-vedtak/brev`. |
 
 Kroppen: `{ arsak, tekstDeltaker, tekstArbeidsgiver }`. Begge tekstene trimmes og er påkrevd. Lengden
 sjekkes med `valider` (`MAKS_TEKST_LENGDE`). Tekstene logges ikke.
 
-`SakDetaljer` får `avslutning: AvslutningDTO?` med årsak, tekstene, navnet på saksbehandleren og
+`SakDetaljer` får `avsluttUtenVedtak: AvsluttUtenVedtakDTO?` med årsak, tekstene, navnet på saksbehandleren og
 tidspunktet.
 
 ### 4. Lagring
 
-Ny tabell, `V48__soknad_avslutning.sql`:
+Ny tabell, `V48__soknad_avsluttet_uten_vedtak.sql`:
 
 ```sql
-CREATE TABLE soknad_avslutning
+CREATE TABLE soknad_avsluttet_uten_vedtak
 (
     sak_id                UUID        PRIMARY KEY REFERENCES sak (sak_id) ON DELETE CASCADE,
-    arsak                 TEXT        NOT NULL,
+    arsak                 TEXT        NOT NULL CHECK (arsak IN ('SOKNAD_TRUKKET', 'SOKNAD_AVVIST')),
     tekst_deltaker        TEXT        NOT NULL,
     tekst_arbeidsgiver    TEXT        NOT NULL,
     avsluttet_av_ident    TEXT        NOT NULL,
     avsluttet_av_navn     TEXT        NOT NULL,
-    tidspunkt             TIMESTAMPTZ NOT NULL,
-    event_id              BIGINT      NOT NULL UNIQUE
+    tidspunkt             TIMESTAMPTZ NOT NULL
 );
 ```
 
-`LagreSoknadAvsluttet` lytter på eventen. I én transaksjon, med idempotensvakt:
+`LagreSoknadAvsluttetUtenVedtak` lytter på eventen. I én transaksjon, med idempotensvakt:
 
-1. Betinget `UPDATE sak SET status = TRUKKET|AVVIST WHERE status IN ('UNDER_BEHANDLING',
+1. Betinget `UPDATE sak SET status = SOKNAD_TRUKKET|SOKNAD_AVVIST WHERE status IN ('UNDER_BEHANDLING',
    'TIL_BESLUTNING')`. Ble ingen rad endret, er eventen avvist. Da logges det, vakten settes og ingenting annet skjer.
-2. `insertIgnore` i `soknad_avslutning`.
+2. Raden med tekstene settes inn i `soknad_avsluttet_uten_vedtak`.
 3. Søknaden settes til `trukket` eller `avvist` fra `innsendt`, med ny `arbeidsgiverTilgangTil`, som
    `SettSoknadStatusVedtakFattet`.
-4. `SakOppdatert` med rollen `SAKSBEHANDLER`: «Søknaden er trukket tilbake» eller «Søknaden er avvist».
-
-`hentAvslutningForEvent(eventId)` og `avslutningKanLagres(data)` i `saksbehandling/Db.kt`, som
-`hentVedtakUtfallForEvent` og `vedtakKanFattes`. De andre handlerne bruker dem til å se om lagringen
-godtok eventen.
+4. `SoknadAvsluttetUtenVedtakLagret`, med `sak` og `soknad` oppdatert til de nye statusene.
+5. `SakOppdatert` med rollen `SAKSBEHANDLER`: «Søknaden er trukket tilbake» eller «Søknaden er avvist».
 
 ### 5. Brevene
 
-`saksbehandling/Avslutningsbrev.kt`:
+`saksbehandling/AvsluttUtenVedtakBrev.kt`:
 
 ```kotlin
 @Serializable
-data class AvslutningsbrevData(
+data class AvsluttUtenVedtakBrevData(
     val dato: String,
     val deltaker: VedtaksbrevData.Deltaker,
     val arbeidsgiver: VedtaksbrevData.Arbeidsgiver,
@@ -277,11 +287,11 @@ data class AvslutningsbrevData(
 )
 ```
 
-- `avslutningsbrevMal(arsak, mottaker)`: `trukketDeltaker`, `trukketArbeidsgiver`, `avvistDeltaker`
+- `avsluttUtenVedtakBrevMal(arsak, mottaker)`: `trukketDeltaker`, `trukketArbeidsgiver`, `avvistDeltaker`
   og `avvistArbeidsgiver`.
-- `SoknadAvsluttetUtenVedtak.avslutningsbrev(mottaker)`: bygd bare fra eventen, dato fra `tidspunkt`
+- `SoknadAvsluttetUtenVedtak.avsluttUtenVedtakBrev(mottaker)`: bygd bare fra eventen, dato fra `tidspunkt`
   i Oslo-tid.
-- `DokumentService.genererAvslutningsbrevPdf(arsak, mottaker, data)`.
+- `DokumentService.genererAvsluttUtenVedtakBrevPdf(arsak, mottaker, data)`.
 - Sladdingen bruker samme regel som `sladdVedAdressebeskyttelse`.
 
 Fire nye maler i `resources/dokumentmaler/templates/`, med felles topp og bunn som vedtaksbrevene.
@@ -299,12 +309,10 @@ Ingen av utkastene har hilsen, så malene har ingen.
 
 ### 6. Journalføring og utsending til deltakeren
 
-`JournalfoerAvslutningsbrevDeltaker` følger `JournalfoerVedtaksbrevDeltaker`:
+`JournalfoerAvsluttUtenVedtakBrevDeltaker` følger `JournalfoerVedtaksbrevDeltaker`:
 
-1. Vakt på `avslutningsbrev_deltaker_journalfoert`.
-2. `hentAvslutningForEvent`. Er den null, gir det `transientError` når `avslutningKanLagres`, ellers
-   `unrecoverableError` uten journalføring.
-3. PDF og journalpost:
+1. Lytter på `SoknadAvsluttetUtenVedtakLagret`. Vakt på `avslutt_uten_vedtak_brev_deltaker_journalfoert`.
+2. PDF og journalpost:
 
    | Felt | Verdi |
    |------|-------|
@@ -312,21 +320,21 @@ Ingen av utkastene har hilsen, så malene har ingen.
    | `bruker`, `avsenderMottaker` | Fødselsnummeret til deltakeren |
    | `tittel` | «Søknad om ekspertbistand er trukket tilbake» eller «Søknad om ekspertbistand er avvist» |
    | `sak` | Søknadens `FagSak` |
-   | `eksternReferanseId` | `"<soknadId>-avslutningsbrev-deltaker"` |
+   | `eksternReferanseId` | `"<soknadId>-avslutt-uten-vedtak-brev-deltaker"` |
 
-4. I én transaksjon: `AvslutningsbrevDeltakerJournalfoert`, `SakOppdatert` (`SYSTEM`, «Brev til
+3. I én transaksjon: `AvsluttUtenVedtakBrevDeltakerJournalfoert`, `SakOppdatert` (`SYSTEM`, «Brev til
    deltaker journalført») og vakten.
 
-`DistribuerAvslutningsbrevDeltaker` følger `DistribuerVedtaksbrevDeltaker`, med distribusjonstypen
-`ANNET` og `KJERNETID`. 409 er suksess. Publiserer `AvslutningsbrevDeltakerDistribuert`, som får en
+`DistribuerAvsluttUtenVedtakBrevDeltaker` følger `DistribuerVedtaksbrevDeltaker`, med distribusjonstypen
+`ANNET` og `KJERNETID`. 409 er suksess. Publiserer `AvsluttUtenVedtakBrevDeltakerDistribuert`, som får en
 noop-handler. Ingen `SakOppdatert`.
 
 ### 7. Journalføring og varsling til arbeidsgiveren
 
-`JournalfoerAvslutningsbrevArbeidsgiver` følger `JournalfoerVedtaksbrevArbeidsgiver`: orgnr som
+`JournalfoerAvsluttUtenVedtakBrevArbeidsgiver` lytter på `SoknadAvsluttetUtenVedtakLagret` og følger `JournalfoerVedtaksbrevArbeidsgiver`: orgnr som
 `bruker` og `avsenderMottaker`, sladdet navn ved kode 6 og 7, samme titler som over og
-`eksternReferanseId = "<soknadId>-avslutningsbrev-arbeidsgiver"`. Publiserer
-`AvslutningsbrevArbeidsgiverJournalfoert` og `SakOppdatert` («Brev til arbeidsgiver journalført»).
+`eksternReferanseId = "<soknadId>-avslutt-uten-vedtak-brev-arbeidsgiver"`. Publiserer
+`AvsluttUtenVedtakBrevArbeidsgiverJournalfoert` og `SakOppdatert` («Brev til arbeidsgiver journalført»).
 
 `VarsleArbeidsgiverSoknadAvsluttet` følger `VarsleArbeidsgiverVedtakFattet`, med tre vakter:
 
@@ -344,15 +352,15 @@ Publiserer `ArbeidsgiverVarsletSoknadAvsluttet` med varselet (`ArbeidsgiverVarse
 
 ### 8. API for arbeidsgiveren
 
-`soknad/AvslutningArbeidsgiverApi.kt`, med samme tilgang som `VedtaksbrevApi`: søknaden (404), Altinn
-(403), så avslutningen (404).
+`soknad/AvsluttUtenVedtakArbeidsgiverApi.kt`, med samme tilgang som `VedtaksbrevApi`: søknaden (404), Altinn
+(403), så avslutningen uten vedtak (404).
 
 | Rute | Hva |
 |------|-----|
-| `GET /api/soknad/v1/{id}/avslutning` | `{ arsak, dato, deltakerNavn, virksomhetsnavn, soknadssum }` |
-| `GET /api/soknad/v1/{id}/avslutning/brev-pdf` | Brevet til arbeidsgiveren, usladdet, som vedlegg |
+| `GET /api/soknad/v1/{id}/avslutt-uten-vedtak` | `{ arsak, dato, deltakerNavn, virksomhetsnavn, soknadssum }` |
+| `GET /api/soknad/v1/{id}/avslutt-uten-vedtak/brev-pdf` | Brevet til arbeidsgiveren, usladdet, som vedlegg |
 
-Brevet bygges fra `soknad_avslutning` og søknaden. Det publiseres ingen event om at brevet er vist.
+Brevet bygges fra `soknad_avsluttet_uten_vedtak` og søknaden. Det publiseres ingen event om at brevet er vist.
 
 ### 9. Saksbehandlingsløsningen
 
@@ -362,9 +370,9 @@ Aksel-versjon: `@navikt/ds-react` `^8.16.1`. Komponentene er slått opp med Akse
 `ActionMenu.Item`: «Avvis søknad» og «Søknad trukket tilbake». De vises bare når innlogget er
 saksbehandler på saken, saken er `UNDER_BEHANDLING` eller `TIL_BESLUTNING` og kilden er
 `EKSPERTBISTAND`. Valget setter
-`avslutning: { sakId, arsak }` i `SakPage`.
+`avsluttUtenVedtak: { sakId, arsak }` i `SakPage`.
 
-**Skjema (`components/avslutning/AvslutningSkjema.tsx`).** Erstatter høyre kolonne (`kontroll`) mens
+**Skjema (`components/avslutt-uten-vedtak/AvsluttUtenVedtakSkjema.tsx`).** Erstatter høyre kolonne (`kontroll`) mens
 det er åpent.
 
 - `LocalAlert` med `status="warning"` (trukket) eller `status="error"` (avvist),
@@ -373,7 +381,7 @@ det er åpent.
 - «Avbryt» (`Button variant="secondary"`) lukker skjemaet. «Forhåndsvis brev» (`Button`) låser
   feltene.
 - Ved forhåndsvisning: `Textarea readOnly` (Aksel viser hengelås), to `PdfForhandsvisning` fra
-  `POST …/avslutning/forhandsvisning`, med «Forhåndsvis informasjonsbrev til deltaker» og «… til
+  `POST …/avslutt-uten-vedtak/forhandsvisning`, med «Forhåndsvis informasjonsbrev til deltaker» og «… til
   arbeidsgiver». «Forrige» åpner feltene igjen. «Registrer søknaden som trukket tilbake» eller
   «Avvis søknad» sender.
 - Feil fra API-et vises i en `LocalAlert status="error"` over knappene. 409 sier at saken har endret
@@ -387,12 +395,12 @@ det er åpent.
 | Tekst | «Arbeidsgiver og deltaker vil få varsel om registreringen» | «Arbeidsgiver og deltaker vil få varsel om beslutningen» |
 | Rader | Beslutning: «Trekke søknad», Arbeidsgiver, Deltakere | Beslutning: «Avvise søknad», Arbeidsgiver, Deltakere |
 
-**Visning etterpå.** Når `sak.avslutning` finnes, viser høyre kolonne `AvslutningVisning` i stedet
+**Visning etterpå.** Når `sak.avsluttUtenVedtak` finnes, viser høyre kolonne `AvsluttUtenVedtakVisning` i stedet
 for fanene «Vilkårsvurdering» og «Vedtak»: `Heading` «Søknaden er registrert som trukket tilbake av
 <navn> <dato>» eller «Søknaden avvist av <navn> <dato>», varselet, de låste tekstfeltene og brevene fra
-`GET …/avslutning/brev/{mottaker}`.
+`GET …/avslutt-uten-vedtak/brev/{mottaker}`.
 
-**Oversikten.** `TRUKKET` («Trukket tilbake») og `AVVIST` («Avvist») i statusnavnene og i
+**Oversikten.** `SOKNAD_TRUKKET` («Trukket tilbake») og `SOKNAD_AVVIST` («Avvist») i statusnavnene og i
 `ferdigeSaksstatuser`.
 
 **Mock.** `mocks/handlers.ts` får rutene, og en sak i hver status.
@@ -426,7 +434,7 @@ del av denne jobben.
 
 `SaksbehandlingsstatistikkProjection` tar med `SoknadAvsluttetUtenVedtak`: status `AVSLUTTET`,
 `ferdigbehandlet_tid` og nye `StatistikkResultat`, `TRUKKET` og `AVVIST`. Projeksjonen speiler vakten
-i `LagreSoknadAvsluttet`: saken må være `UNDER_BEHANDLING` eller `TIL_BESLUTNING`.
+i `LagreSoknadAvsluttetUtenVedtak`: saken må være `UNDER_BEHANDLING` eller `TIL_BESLUTNING`.
 
 ### 12. Oppsett og dokumentasjon
 
@@ -437,10 +445,9 @@ i `LagreSoknadAvsluttet`: saken må være `UNDER_BEHANDLING` eller `TIL_BESLUTNI
 
 ## Delproblemer
 
-1. **Statuser, event og lagring (backend).** Statusene, `SoknadAvsluttetUtenVedtak`,
-   `soknad_avslutning`, `LagreSoknadAvsluttet`, `POST /avslutning`, `SakDetaljer.avslutning`, vakten i
-   `SettAvlystSoknadStatus`, og tester.
-2. **Brevene (backend).** Malene, `Avslutningsbrev.kt`, forhåndsvisning og registrert brev for
+1. **Statuser, event og lagring (backend).** Statusene, `SoknadAvsluttetUtenVedtak`, `SoknadAvsluttetUtenVedtakLagret`,
+   `soknad_avsluttet_uten_vedtak`, `LagreSoknadAvsluttetUtenVedtak`, `POST /avslutt-uten-vedtak`, `SakDetaljer.avsluttUtenVedtak` og tester.
+2. **Brevene (backend).** Malene, `AvsluttUtenVedtakBrev.kt`, forhåndsvisning og registrert brev for
    saksbehandleren, og tester.
 3. **Deltakeren (backend).** Journalføring, utsending og tester.
 4. **Arbeidsgiveren (backend).** Journalføring, varsling, API for arbeidsgiveren og tester.
@@ -455,25 +462,24 @@ i `LagreSoknadAvsluttet`: saken må være `UNDER_BEHANDLING` eller `TIL_BESLUTNI
 
 | Fil | Endring |
 |-----|---------|
-| `backend/.../event/domain/SoknadAvslutningDomain.kt` | Ny |
 | `backend/.../event/domain/SakDomain.kt`, `saksbehandling/Db.kt`, `saksbehandling/Oppgavetype.kt` | Nye statuser |
 | `backend/.../soknad/Api.kt` | `SoknadStatus`, `avsluttetLenke` |
 | `backend/.../event/Events.kt` | Fem eventer, registrering |
-| `backend/.../saksbehandling/AvslutningApi.kt` | Ny |
-| `backend/.../saksbehandling/Avslutningsbrev.kt` | Ny |
-| `backend/.../saksbehandling/SakApi.kt` | `avslutning` i `SakDetaljer` |
-| `backend/.../event/handlers/LagreSoknadAvsluttet.kt` | Ny |
-| `backend/.../event/handlers/JournalfoerAvslutningsbrevDeltaker.kt`, `DistribuerAvslutningsbrevDeltaker.kt` | Nye |
-| `backend/.../event/handlers/JournalfoerAvslutningsbrevArbeidsgiver.kt`, `VarsleArbeidsgiverSoknadAvsluttet.kt` | Nye |
-| `backend/.../event/handlers/SettAvlystSoknadStatus.kt` | Overskriver ikke `trukket` og `avvist` |
-| `backend/.../soknad/AvslutningArbeidsgiverApi.kt` og ruting | Ny |
-| `backend/.../dokument/DokumentService.kt` | `genererAvslutningsbrevPdf` |
+| `backend/.../saksbehandling/AvsluttUtenVedtakApi.kt` | Ny |
+| `backend/.../saksbehandling/AvsluttUtenVedtakBrev.kt` | Ny |
+| `backend/.../saksbehandling/SakApi.kt` | `avsluttUtenVedtak` i `SakDetaljer` |
+| `backend/.../event/handlers/LagreSoknadAvsluttetUtenVedtak.kt` | Ny |
+| `backend/.../saksbehandling/AvsluttUtenVedtak.kt` | Ny: tabell og lagring |
+| `backend/.../event/handlers/JournalfoerAvsluttUtenVedtakBrevDeltaker.kt`, `DistribuerAvsluttUtenVedtakBrevDeltaker.kt` | Nye |
+| `backend/.../event/handlers/JournalfoerAvsluttUtenVedtakBrevArbeidsgiver.kt`, `VarsleArbeidsgiverSoknadAvsluttet.kt` | Nye |
+| `backend/.../soknad/AvsluttUtenVedtakArbeidsgiverApi.kt` og ruting | Ny |
+| `backend/.../dokument/DokumentService.kt` | `genererAvsluttUtenVedtakBrevPdf` |
 | `backend/.../statistikk/SaksbehandlingsstatistikkProjection.kt` | Ny event og resultater |
-| `backend/src/main/resources/db/migration/V48__soknad_avslutning.sql` | Ny |
+| `backend/src/main/resources/db/migration/V48__soknad_avsluttet_uten_vedtak.sql` | Ny |
 | `backend/src/main/resources/dokumentmaler/templates/{trukket,avvist}{Deltaker,Arbeidsgiver}/` | Nye maler |
 | `backend/.../event/event-flow.md` | Generert |
 | `frontend/saksbehandling/src/components/Tildeling.tsx` | Menygruppe |
-| `frontend/saksbehandling/src/components/avslutning/` | Skjema, visning og kvittering |
+| `frontend/saksbehandling/src/components/avslutt-uten-vedtak/` | Skjema, visning og kvittering |
 | `frontend/saksbehandling/src/pages/SakPage.tsx`, `OversiktPage.tsx`, `hooks/` | Tilstand, statuser og kall |
 | `frontend/saksbehandling/src/mocks/handlers.ts` | Ruter og saker |
 | `frontend/client/src/v2/pages/AvsluttetSoknadPage.tsx` | Ny |
@@ -487,8 +493,8 @@ i `LagreSoknadAvsluttet`: saken må være `UNDER_BEHANDLING` eller `TIL_BESLUTNI
   sist, får 409. Kommer begge eventene likevel gjennom, stopper den betingede `UPDATE`-en den ene.
 - **Saksbehandleren avslutter mens beslutteren fatter vedtak eller returnerer.** Begge API-ene låser
   sakraden, så den som kommer sist, får 409. Kommer begge eventene likevel gjennom, stopper den
-  betingede `UPDATE`-en i `LagreSoknadAvsluttet` eller `vedtakKanFattes` den som kommer sist. Saken
-  forsvinner fra oppgavelisten til beslutteren, fordi `TRUKKET` og `AVVIST` ikke har oppgavetype.
+  betingede `UPDATE`-en i `LagreSoknadAvsluttetUtenVedtak` eller `vedtakKanFattes` den som kommer sist. Saken
+  forsvinner fra oppgavelisten til beslutteren, fordi `SOKNAD_TRUKKET` og `SOKNAD_AVVIST` ikke har oppgavetype.
 - **Beslutteren har saken åpen når den avsluttes.** «Fatt vedtak» og «Returner» gir 409 om at saken har
   endret status.
 - **Saken er `OPPRETTET` eller har vedtak.** API-et svarer 409, og menyvalget vises ikke.
@@ -500,9 +506,6 @@ i `LagreSoknadAvsluttet`: saken må være `UNDER_BEHANDLING` eller `TIL_BESLUTNI
   vedtaksbrevet.
 - **Deltakeren har adressebeskyttelse.** Brevet til arbeidsgiveren sladdes. Brevet til deltakeren
   sladdes ikke, og dokdist henter adressen selv.
-- **Arena avlyser tiltaksgjennomføringen etterpå.** Søknaden beholder `trukket` eller `avvist`.
-  Arbeidsgiveren får likevel varselet om avlysning fra `VarsleArbeidsgiverSoknadAvlyst`. Se *Åpne
-  spørsmål*.
 - **Tekst med helseopplysninger.** Tekstene og brevene logges ikke, bare `sakId` og `soknadId`.
 - **Arbeidsgiveren åpner siden før lagringen er ferdig.** Søknaden er fortsatt `innsendt`, og
   kvitteringssiden vises. Varselet sendes først etter journalføringen, så det skjer bare om
@@ -517,14 +520,12 @@ i `LagreSoknadAvsluttet`: saken må være `UNDER_BEHANDLING` eller `TIL_BESLUTNI
    droppe raden, eller vise startdatoen fra søknaden?
 3. **Kodeverdier i saksstatistikken.** Godtar datavarehuset `TRUKKET` og `AVVIST` som
    `behandling_resultat`, eller bruker de andre koder?
-4. **Avlysning fra Arena etter trekking.** Skal arbeidsgiveren få varselet «Søknad trukket eller
-   avslått» i tillegg, eller skal `VarsleArbeidsgiverSoknadAvlyst` også hoppe over disse søknadene?
 
 ## Ferdig når
 
 - [ ] Saksbehandleren kan trekke og avvise en søknad som er `UNDER_BEHANDLING` eller
       `TIL_BESLUTNING`, fra «Meny», med forhåndsvisning og bekreftelse som i skissene
-- [ ] Saken får status `TRUKKET` eller `AVVIST`, forsvinner fra oppgavelisten og viser avslutningen
+- [ ] Saken får status `SOKNAD_TRUKKET` eller `SOKNAD_AVVIST`, forsvinner fra oppgavelisten og viser avslutningen uten vedtak
 - [ ] Søknaden får status `trukket` eller `avvist`
 - [ ] Brevet til deltakeren er journalført som utgående på personmappen og sendt med dokdist
 - [ ] Brevet til arbeidsgiveren er journalført som utgående på arbeidsgivermappen, med sladdet navn
@@ -532,7 +533,7 @@ i `LagreSoknadAvsluttet`: saken må være `UNDER_BEHANDLING` eller `TIL_BESLUTNI
 - [ ] Arbeidsgiveren har fått beskjed, og saken på notifikasjonsplattformen er ferdig med riktig
       statustekst
 - [ ] Arbeidsgiveren ser banneret, brevet og taggen i listen
-- [ ] Saksloggen viser avslutningen, journalføringene og varslingen
+- [ ] Saksloggen viser avslutningen uten vedtak, journalføringene og varslingen
 - [ ] Ingen dobbel journalpost, utsending eller beskjed ved nytt forsøk
 - [ ] Avvist event gir ingen brev og ingen varsler
 - [ ] Saksstatistikken får en melding med status `AVSLUTTET` og riktig resultat

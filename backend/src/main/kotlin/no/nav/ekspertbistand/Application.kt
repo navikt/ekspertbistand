@@ -65,6 +65,7 @@ import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
 import no.nav.ekspertbistand.refusjon.configureRefusjonBeslutterApiV1
 import no.nav.ekspertbistand.refusjon.configureRefusjonsvedtakArbeidsgiverApiV1
+import no.nav.ekspertbistand.saksbehandling.configureAvsluttUtenVedtakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureBeslutterApiV1
 import no.nav.ekspertbistand.saksbehandling.configureForelopigVedtakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksfilterApiV1
@@ -192,6 +193,7 @@ fun main() {
                 configureRefusjonBeslutterApiV1()
                 configureSaksnotatApiV1()
                 configureBeslutterApiV1()
+                configureAvsluttUtenVedtakApiV1()
                 configureSaksfilterApiV1()
                 configureKontoregisterApiV1()
             },

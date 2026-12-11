@@ -27,7 +27,7 @@ data class SakDomain(
     val vilkarsvurderinger: List<Vilkarsvurdering>,
 ) {
     @Serializable
-    enum class Status { OPPRETTET, UNDER_BEHANDLING, TIL_BESLUTNING, INNVILGET, AVSLATT, AVSLUTTET }
+    enum class Status { OPPRETTET, UNDER_BEHANDLING, TIL_BESLUTNING, INNVILGET, AVSLATT, AVSLUTTET, SOKNAD_TRUKKET, SOKNAD_AVVIST }
 
     @Serializable
     enum class KildeTilBehandling { EKSPERTBISTAND, ARENA }

@@ -55,7 +55,7 @@ fun oppgavetype(status: Saksstatus, harRetur: Boolean): Oppgavetype? = when (sta
     Saksstatus.OPPRETTET -> Oppgavetype.SOKNAD
     Saksstatus.UNDER_BEHANDLING -> if (harRetur) Oppgavetype.SOKNAD_RETUR else Oppgavetype.SOKNAD
     Saksstatus.TIL_BESLUTNING -> Oppgavetype.SOKNAD_BESLUTTER
-    Saksstatus.INNVILGET, Saksstatus.AVSLATT, Saksstatus.AVSLUTTET -> null
+    Saksstatus.INNVILGET, Saksstatus.AVSLATT, Saksstatus.AVSLUTTET, Saksstatus.SOKNAD_TRUKKET, Saksstatus.SOKNAD_AVVIST -> null
 }
 
 /**

@@ -1058,6 +1058,90 @@ sealed interface EventData {
     }
 
     /**
+     * Saksbehandler har registrert at søknaden er trukket tilbake eller avvist, før vedtak.
+     *
+     * Publiseres av `POST /api/saksbehandling/v1/saker/{sakId}/avslutt-uten-vedtak` etter at tilgang, kilde
+     * og status er sjekket på den låste sakraden. Saken må være `UNDER_BEHANDLING` eller
+     * `TIL_BESLUTNING`. Det er ikke et vedtak, og ingen beslutter er involvert. Se
+     * `specifications/soknad_trukket_og_avvist.md`.
+     *
+     * [soknad] og [sak] er dataene slik de var da søknaden ble avsluttet, lest under samme lås som
+     * sjekken av status. [sak] har statusen før avslutningen uten vedtak. Handlere skal bruke dem i stedet for å
+     * lete i projeksjonene.
+     *
+     * [tekstDeltaker] og [tekstArbeidsgiver] er trimmet og kan ha helseopplysninger. De lagres i
+     * `soknad_avsluttet_uten_vedtak`. Eventen har også
+     * fødselsnummer og navn på deltaker, identer og navn. Ingenting av dette skal logges utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.LagreSoknadAvsluttetUtenVedtak], som publiserer
+     * [SoknadAvsluttetUtenVedtakLagret] når avslutningen uten vedtak er lagret. Andre handlere skal lytte på den.
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("soknadAvsluttetUtenVedtak")
+    data class SoknadAvsluttetUtenVedtak(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: Arsak,
+        val tekstDeltaker: String,
+        val tekstArbeidsgiver: String,
+        val avsluttetAvIdent: String,
+        val avsluttetAvNavn: String,
+        val tidspunkt: Instant,
+        val soknad: SoknadDomainV2,
+        val sak: SakDomain,
+    ) : EventData {
+        init {
+            require(tekstDeltaker.isNotBlank()) { "tekstDeltaker kan ikke være tom" }
+            require(tekstArbeidsgiver.isNotBlank()) { "tekstArbeidsgiver kan ikke være tom" }
+            require(soknad.id == soknadId) { "soknad.id må være soknadId" }
+            require(sak.sakId == sakId) { "sak.sakId må være sakId" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+
+        /** Hvorfor søknaden ble avsluttet uten vedtak. */
+        @Serializable
+        enum class Arsak { SOKNAD_TRUKKET, SOKNAD_AVVIST }
+    }
+
+    /**
+     * Avslutningen uten vedtak i [SoknadAvsluttetUtenVedtak] er lagret: saken har fått status `SOKNAD_TRUKKET`
+     * eller `SOKNAD_AVVIST`, og tekstene ligger i `soknad_avsluttet_uten_vedtak`. Publiseres bare når lagringen
+     * godtok eventen, så konsumentene trenger ikke sjekke saken selv.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.LagreSoknadAvsluttetUtenVedtak] i samme transaksjon
+     * som lagringen. Feltene er de samme som i [SoknadAvsluttetUtenVedtak], men [sak] og [soknad] har
+     * statusene etter lagringen.
+     *
+     * Har helseopplysninger, fødselsnummer, identer og navn. Ingenting av dette skal logges utenfor
+     * teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen ennå. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("soknadAvsluttetUtenVedtakLagret")
+    data class SoknadAvsluttetUtenVedtakLagret(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: SoknadAvsluttetUtenVedtak.Arsak,
+        val tekstDeltaker: String,
+        val tekstArbeidsgiver: String,
+        val avsluttetAvIdent: String,
+        val avsluttetAvNavn: String,
+        val tidspunkt: Instant,
+        val soknad: SoknadDomainV2,
+        val sak: SakDomain,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
      * Vedtaksbrevet til arbeidsgiver er journalført i arbeidsgivermappa. Kvitterer hvilket brev
      * ([utfall]) som ble journalført, til hvem, og hva det sa.
      *
@@ -1368,6 +1452,12 @@ suspend fun Application.configureEventHandlers() {
             EventHandledResult.Success()
         }
         register(dependencies.create(ReturnerForelopigVedtak::class))
+        register(dependencies.create(LagreSoknadAvsluttetUtenVedtak::class))
+        register<EventData.SoknadAvsluttetUtenVedtakLagret>("SoknadAvsluttetUtenVedtakLagretNoop") { _ ->
+            // Konsumentene (brev og varsel til deltaker og arbeidsgiver) kommer i delproblem 3 og 4 i
+            // specifications/soknad_trukket_og_avvist.md.
+            EventHandledResult.Success()
+        }
         register<EventData.TilskuddsbrevVist>("TilskuddsbrevVistNoop") { event ->
             // TilskuddsbrevVist brukes kun i projection builder for bruksmetrikk per nå
             EventHandledResult.Success()

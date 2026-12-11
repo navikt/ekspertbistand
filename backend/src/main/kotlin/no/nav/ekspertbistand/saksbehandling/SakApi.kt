@@ -526,6 +526,7 @@ fun hentSakForSaksbehandling(sakId: UUID, principal: AzureAdPrincipal): SakDetal
                 forelopigVedtak = forelopigVedtak,
                 sisteRetur = sisteRetur,
                 vedtak = hentVedtak(sakId),
+                avsluttUtenVedtak = hentAvsluttUtenVedtak(sakId),
                 foreslattKostnadssted = null,
             )
         }
@@ -631,6 +632,8 @@ data class SakDetaljer(
     val sisteRetur: ReturDTO?,
     /** Null til beslutter har fattet vedtaket. */
     val vedtak: VedtakDTO?,
+    /** Null til saksbehandler har trukket eller avvist søknaden. */
+    val avsluttUtenVedtak: AvsluttUtenVedtakDTO?,
     /** Kostnadsstedet skjemaet for foreløpig vedtak starter med, se [foreslaKostnadssted]. */
     val foreslattKostnadssted: String?,
 ) {
