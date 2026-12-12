@@ -12,6 +12,7 @@ import no.nav.ekspertbistand.event.projections.EventLogProjectionBuilder
 import no.nav.ekspertbistand.norg.BehandlendeEnhetService
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.ReturArsak
+import no.nav.ekspertbistand.saksbehandling.STATUSER_SOM_KAN_AVSLUTTES_UTEN_VEDTAK
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.saksbehandling.SisteForelopigVedtakRef
 import no.nav.ekspertbistand.saksbehandling.beslutningHindring
@@ -147,7 +148,8 @@ class SaksbehandlingsstatistikkProjection(
             is EventData.SakTildeltBeslutter,
             is EventData.ForelopigVedtakSendtTilBeslutter,
             is EventData.ForelopigVedtakReturnert,
-            is EventData.VedtakFattet -> true
+            is EventData.VedtakFattet,
+            is EventData.SoknadAvsluttetUtenVedtak -> true
 
             else -> false
         }
@@ -285,6 +287,23 @@ fun nesteTilstand(
             )
         }
 
+        is EventData.SoknadAvsluttetUtenVedtak -> {
+            if (t.saksstatus !in STATUSER_SOM_KAN_AVSLUTTES_UTEN_VEDTAK) return null
+            Overgang(
+                t.copy(
+                    status = StatistikkStatus.AVSLUTTET,
+                    resultat = data.arsak.statistikkResultat,
+                    resultatBegrunnelse = null,
+                    innvilgetBelop = null,
+                    tiltaksperiodeFra = null,
+                    tiltaksperiodeTil = null,
+                    ferdigbehandletTid = data.tidspunkt,
+                    manuell = true,
+                ),
+                data.tidspunkt,
+            )
+        }
+
         else -> null
     }
 }
@@ -301,6 +320,8 @@ enum class StatistikkResultat {
     INNVILGET,
     DELVIS_INNVILGET,
     AVSLATT,
+    TRUKKET,
+    AVVIST,
 }
 
 enum class BehandlingMetode {
@@ -313,6 +334,12 @@ private val ForelopigUtfall.statistikkResultat: StatistikkResultat
         ForelopigUtfall.INNVILGE -> StatistikkResultat.INNVILGET
         ForelopigUtfall.INNVILGE_REDUSERT -> StatistikkResultat.DELVIS_INNVILGET
         ForelopigUtfall.AVSLAA -> StatistikkResultat.AVSLATT
+    }
+
+private val EventData.SoknadAvsluttetUtenVedtak.Arsak.statistikkResultat: StatistikkResultat
+    get() = when (this) {
+        EventData.SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_TRUKKET -> StatistikkResultat.TRUKKET
+        EventData.SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_AVVIST -> StatistikkResultat.AVVIST
     }
 
 private val ReturArsak.statistikkBegrunnelse: String
@@ -364,8 +391,12 @@ data class BehandlingTilstand(
             StatistikkStatus.REGISTRERT -> Saksstatus.OPPRETTET
             StatistikkStatus.UNDER_BEHANDLING, StatistikkStatus.UNDERKJENT_BESLUTTER -> Saksstatus.UNDER_BEHANDLING
             StatistikkStatus.TIL_BESLUTNING -> Saksstatus.TIL_BESLUTNING
-            StatistikkStatus.AVSLUTTET -> resultat?.let {
-                if (it == StatistikkResultat.AVSLATT) Saksstatus.AVSLATT else Saksstatus.INNVILGET
+            StatistikkStatus.AVSLUTTET -> when (resultat) {
+                null -> null
+                StatistikkResultat.INNVILGET, StatistikkResultat.DELVIS_INNVILGET -> Saksstatus.INNVILGET
+                StatistikkResultat.AVSLATT -> Saksstatus.AVSLATT
+                StatistikkResultat.TRUKKET -> Saksstatus.SOKNAD_TRUKKET
+                StatistikkResultat.AVVIST -> Saksstatus.SOKNAD_AVVIST
             }
         }
 
