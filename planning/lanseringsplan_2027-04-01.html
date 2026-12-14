@@ -67,7 +67,7 @@
 <a href="https://github.com/navikt/ekspertbistand/blob/lanseringsplan/planning/lanseringsplan_2027-04-01.md">lanseringsplanen</a>.
 Grønt er ferdig, gult pågår, og rødt gjenstår. Det grønne står i uka det ble ferdig. Det røde står i en mulig
 rekkefølge før fristen og er ikke fordelt på personer. Loddrette linjer viser fristene. Hold musepekeren over
-en stolpe for å se hele teksten. Status per 2.12.2026.</p>
+en stolpe for å se hele teksten. Status per 14.12.2026.</p>
 
 <div class="scroll"><div class="chart" id="chart"></div></div>
 <div class="legend" id="legend"></div>
@@ -100,54 +100,53 @@ const OMRADER = [
     ['todo', 'Idempotens i API-ene (694)', 1, 2],
     ['todo', 'Andre tiltak, lenker, Arena-saker (746, 710, 734)', 3, 4],
   ] },
-  { navn: 'Etter vedtak', sub: 'brev, journalføring, varsel', gjenstar: 'ingenting', stolper: [
+  { navn: 'Etter vedtak', sub: 'brev, journalføring, varsel', gjenstar: 'cirka 1 dag', stolper: [
     ['ok', '🗄️📝 Vedtaksbrev til arbeidsgiver, 🛤️ vedtak på ny rute', 45, 46],
     ['ok', '🔔 Varsel om vedtak, 🗄️ sladding', 47, 47],
     ['ok', '🗄️📬 Vedtaksbrev til deltaker (646, 599)', 48, 49],
+    ['todo', '📝 Saksnummer i alle brev (774)', 1, 1],
   ] },
-  { navn: 'Økonomi (OeBS)', gjenstar: 'cirka 13 dager', stolper: [
+  { navn: 'Økonomi (OeBS)', gjenstar: 'cirka 12 dager', stolper: [
     ['ok', '🏦 Klient og bestilling, 🔢 sak-ID', 44, 44],
     ['ok', '🏦 Runde 1 godkjent i T1', 46, 46],
     ['ok', '🏦 Status fra OeBS, kjører i dev', 47, 47],
     ['ok', '🏦 Kostnadssted (728)', 48, 48],
     ['ok', '🏦 Kostnadssted er behandlende enhet (727)', 49, 49],
-    ['todo', '🏦 Koble fra kostnadsstedvelgeren (772)', 50, 50],
+    ['ok', '🏦 Kostnadsstedvelgeren koblet fra (772)', 51, 51],
     ['todo', '💸 Faktura og oppgjør (679)', 1, 4],
     ['todo', '🏦 Runde 2 i T1 (756)', 5, 6],
     ['todo', '🏦 Økonomisystem, OeBS i prod (690, 757)', 8, 9],
   ] },
-  { navn: 'Refusjon og sluttrapport', gjenstar: 'cirka 22 dager', stolper: [
+  { navn: 'Refusjon og sluttrapport', gjenstar: 'cirka 17 dager', stolper: [
     ['ok', '🧾 Refusjon på saken og i oversikten', 46, 46],
     ['ok', '🛤️ Refusjon på ny rute, 🧾 mottatt', 47, 47],
     ['ok', '📤 Figma, sluttrapport vurdert, nytt krav, 🧾 godkjenning (758)', 48, 48],
-    ['wip', '🧾 Avslag med forhåndsvarsel (716)', 49, 51],
+    ['wip', '🧾📣 Avslag med forhåndsvarsel (750, 716)', 49, 51],
     ['todo', '📝🗄️ Vedtaksbrev om refusjonen, kvittering (767)', 1, 1],
     ['todo', '🗄️ Journalføre sluttrapporten (701), 745', 2, 2],
     ['todo', '📣 Oppgave om sluttrapport (760)', 3, 3],
     ['todo', '📣 💸 Varsler, påminnelser, avslutte sak, frigjøre beløp (752, 751, 753)', 5, 6],
     ['prod', '📤 Åpne i prod', 11, 11],
   ] },
-  { navn: 'Trekke, avvise, avbryte', gjenstar: 'cirka 13 dager', stolper: [
-    ['todo', '🚫 Trekke og avvise (739, 740)', 50, 51],
-    ['todo', '🚫 Brev, varsel og journalføring', 1, 3],
-    ['todo', '🚫 Avbryte tiltaket (741)', 4, 6],
+  { navn: 'Trekke, avvise, avbryte', gjenstar: 'cirka 6 dager', stolper: [
+    ['wip', '🚫 Trekke og avvise, med brev, varsel og journalføring (739, 740)', 50, 51],
+    ['todo', '🚫 Avbryte tiltaket (741)', 1, 3],
   ] },
   { navn: 'Prodsetting', sub: 'og overgang fra Arena', gjenstar: 'cirka 19 dager', stolper: [
     ['ok', '📡 Tiltakshistorikk hos Valp (743)', 48, 49],
-    ['todo', '📡 Tiltaksgjennomføring avsluttet, tiltakshistorikk og saksstatistikk (759, 761)', 50, 50],
-    ['todo', '🧾 Rekkefølge på hendelsene (768)', 51, 51],
+    ['ok', '📡 Tiltaksgjennomføring avsluttet (759)', 50, 50],
+    ['wip', '📡 Tiltakshistorikk og saksstatistikk (761), 🧾 rekkefølge på hendelsene (768)', 51, 51],
+    ['todo', '🧾 Projeksjoner venter på neste hendelse (776)', 1, 1],
     ['todo', '📡 Salesforce (552)', 5, 5],
     ['todo', '📡 Hvor løsningen åpnes fra (711)', 6, 6],
     ['todo', '🚦 Prod-manifest, Entra-grupper (754, 687)', 7, 7],
     ['todo', '🧪 Akseptansetest og opplæring (755)', 8, 9],
     ['prod', '🚀 Go-live', 11, 11],
   ] },
-  { navn: 'Etterlevelse og drift', gjenstar: 'cirka 19 dager', stolper: [
+  { navn: 'Etterlevelse og drift', gjenstar: 'cirka 12 dager', stolper: [
     ['ok', 'Klient i token (633)', 47, 47],
     ['ok', 'ROS ferdig, 📜 ArcSight teknisk ferdig', 48, 48],
     ['todo', 'ClamAV, alerts (762, 619)', 50, 50],
-    ['todo', '🛡️ Stanse og slette (584)', 1, 2],
-    ['todo', '🛡️ Slette ved trekk (607)', 3, 3],
     ['todo', 'Auditlogging (554)', 4, 4],
     ['todo', 'UU-tester (593)', 5, 5],
     ['todo', 'DR testet (591)', 6, 6],
@@ -162,7 +161,7 @@ const FRISTER = [
     hva: ['🧾 Avslag på refusjonskrav med forhåndsvarsel', '📝🗄️ Vedtaksbrevet om refusjonen', '💸 Utbetaling testet mot OeBS i T1', '💸 Avslutte saken og frigjøre beløpet', '📣 Varsler og påminnelser til arbeidsgiver', '🚫 Trekke, avvise og avbryte', '📡 Hendelsen når tiltaksgjennomføringen er avsluttet', '🧾 Rekkefølgen på hendelsene er gått gjennom'] },
   { uke: 9, dato: new Date(2027, 2, 6), kort: 'Uke 9: prodklar', cls: 'fx',
     hvorfor: 'To uker til å rette feil fra akseptansetesten og gjøre overgangen. Saksbehandlerne må rekke å be om tilgang.',
-    hva: ['ROS godkjent, behandlingskatalog', 'Auditlogging, alerts, UU-tester, DR testet', '🛡️ Stanse behandling og slette', '🚦 Saksbehandling i prod bak tilgangsgruppene, gruppene synlige', '🏦 OeBS skrudd på i prod, registrert som økonomisystem', '📡 Salesforce og Team Valp har testet mottaket', '🧪 Akseptansetest ferdig, generalprøve i dev'] },
+    hva: ['ROS godkjent, behandlingskatalog', 'Auditlogging, alerts, UU-tester, DR testet', '🚦 Saksbehandling i prod bak tilgangsgruppene, gruppene synlige', '🏦 OeBS skrudd på i prod, registrert som økonomisystem', '📡 Salesforce og Team Valp har testet mottaket', '🧪 Akseptansetest ferdig, generalprøve i dev'] },
   { uke: 11, dato: new Date(2027, 2, 20), kort: 'Uke 11: go-live (19.3.)', cls: 'frist',
     hvorfor: 'Fristen er 1. april. Påsken er i uke 12 og 13, og vi prodsetter ikke i påskeuka.',
     hva: ['🚦 Arena stenger for nye saker, søknader går til oss', '📤 Refusjon og sluttrapport åpnet for arbeidsgiver i prod', '📜 Siste gjennomgang av oppslagsloggen og ArcSight'] },
