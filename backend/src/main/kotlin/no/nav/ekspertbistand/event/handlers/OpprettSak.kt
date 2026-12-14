@@ -30,7 +30,7 @@ private const val opprettSakSubtask = "sak_opprettet"
  * Behandlende enhet hentes fra [EventData.InnsendtSoknadJournalfoert] og mappes fra Arena- til
  * Norg-enhetsnummer før saken opprettes med alle vilkår. Før transaksjonen slås deltakerens adressebeskyttelse
  * opp i PDL, skjerming i `skjermede-personer-pip` og arbeidsgivers sektorkode i Ereg. Feiler et oppslag, gir
- * handleren transient error, slik at ingen sak opprettes uten flaggene. Feil mot databasen gir også transient error.
+ * handleren transient error, slik at ingen sak opprettes uten flaggene. Feil i transaksjonen gir også transient error.
  * I samme transaksjon publiseres [EventData.SakOppdatert] for saksloggen og
  * [EventData.SakOpprettet]. Idempotent: saken opprettes én gang per søknad, og eventene publiseres én gang per
  * [EventData.InnsendtSoknadJournalfoert].
@@ -50,12 +50,7 @@ class OpprettSak(
     private val clock = Clock.System
 
     override suspend fun handle(event: Event<EventData.InnsendtSoknadJournalfoert>): EventHandledResult {
-        val guarded = try {
-            idempotencyGuard.isGuarded(event.id, opprettSakSubtask)
-        } catch (e: Exception) {
-            return transientError("Feil ved sjekk av idempotens", e)
-        }
-        if (guarded) {
+        if (idempotencyGuard.isGuarded(event.id, opprettSakSubtask)) {
             return success()
         }
 
