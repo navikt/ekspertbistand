@@ -17,6 +17,12 @@ export const SAKSBEHANDLING_FORELOPIG_VEDTAK_FORHANDSVISNING_URL = (sakId: strin
   `/api/saksbehandling/v1/saker/${sakId}/forelopig-vedtak/forhandsvisning`;
 export const SAKSBEHANDLING_FORELOPIG_VEDTAK_BREV_URL = (sakId: string, mottaker: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/forelopig-vedtak/brev/${mottaker}`;
+export const SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_URL = (sakId: string) =>
+  `/api/saksbehandling/v1/saker/${sakId}/avslutt-uten-vedtak`;
+export const SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_FORHANDSVISNING_URL = (sakId: string) =>
+  `/api/saksbehandling/v1/saker/${sakId}/avslutt-uten-vedtak/forhandsvisning`;
+export const SAKSBEHANDLING_AVSLUTT_UTEN_VEDTAK_BREV_URL = (sakId: string, mottaker: string) =>
+  `/api/saksbehandling/v1/saker/${sakId}/avslutt-uten-vedtak/brev/${mottaker}`;
 export const SAKSBEHANDLING_VEDTAK_URL = (sakId: string) =>
   `/api/saksbehandling/v1/saker/${sakId}/vedtak`;
 export const SAKSBEHANDLING_RETUR_URL = (sakId: string) =>

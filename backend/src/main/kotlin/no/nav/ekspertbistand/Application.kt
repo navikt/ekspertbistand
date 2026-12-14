@@ -65,6 +65,7 @@ import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
 import no.nav.ekspertbistand.refusjon.configureRefusjonBeslutterApiV1
 import no.nav.ekspertbistand.refusjon.configureRefusjonsvedtakArbeidsgiverApiV1
+import no.nav.ekspertbistand.saksbehandling.configureAvsluttUtenVedtakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureBeslutterApiV1
 import no.nav.ekspertbistand.saksbehandling.configureForelopigVedtakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksfilterApiV1
@@ -92,6 +93,7 @@ import no.nav.ekspertbistand.tilsagndata.configureTilsagnDataApiV1
 import no.nav.ekspertbistand.vedlegg.configureVedleggApiV1
 import no.nav.ekspertbistand.vedlegg.erForStorMultipartDel
 import no.nav.ekspertbistand.vedtaksbrev.configureVedtaksbrevApiV1
+import no.nav.ekspertbistand.soknad.configureAvsluttUtenVedtakArbeidsgiverApiV1
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.slf4j.event.Level
 import java.io.IOException
@@ -171,6 +173,7 @@ fun main() {
             other = {
                 configureVedleggApiV1()
                 configureVedtaksbrevApiV1()
+                configureAvsluttUtenVedtakArbeidsgiverApiV1()
                 configureRefusjonApiV1()
                 configureRefusjonsvedtakArbeidsgiverApiV1()
             },
@@ -192,6 +195,7 @@ fun main() {
                 configureRefusjonBeslutterApiV1()
                 configureSaksnotatApiV1()
                 configureBeslutterApiV1()
+                configureAvsluttUtenVedtakApiV1()
                 configureSaksfilterApiV1()
                 configureKontoregisterApiV1()
             },

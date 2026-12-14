@@ -105,6 +105,7 @@ ved resending.
 | `SakTildeltBeslutter` | Setter `ansvarlig_beslutter`. Krever `TIL_BESLUTNING`, nyere tildeling og at beslutter ikke er den som innstilte | uendret | `tidspunkt` |
 | `ForelopigVedtakReturnert` | Nuller resultat, beløp og periode, og setter `resultat_begrunnelse` fra returårsakene. Bruker `beslutningHindring()` fra `saksbehandling/Db.kt` | `UNDERKJENT_BESLUTTER` | `tidspunkt` |
 | `VedtakFattet` | Endelig resultat, `ferdigbehandlet_tid` og `ansvarlig_beslutter = fattetAv`. Beløp og periode fra siste foreløpige vedtak står fast. Bruker `beslutningHindring()` | `AVSLUTTET` | `tidspunkt` |
+| `SoknadAvsluttetUtenVedtak` | Resultat `TRUKKET` eller `AVVIST` fra årsaken, `ferdigbehandlet_tid`, og nuller `resultat_begrunnelse`, beløp og periode. Krever saksstatus `UNDER_BEHANDLING` eller `TIL_BESLUTNING`, som `LagreSoknadAvsluttetUtenVedtak` | `AVSLUTTET` | `tidspunkt` |
 | øvrige | Ignoreres, også `VilkarsvurderingOppdatert` og alle eventer etter `AVSLUTTET` | – | – |
 
 ### 5. Feltmapping
@@ -118,12 +119,12 @@ ved resending.
 | `melding_tid` | `Clock.System.now()` når raden skrives |
 | `mottatt_tid` | Tidspunktet for `SoknadInnsendt` i event-loggen |
 | `registrert_tid` | Tidspunktet for `SakOpprettet` i event-loggen |
-| `ferdigbehandlet_tid` | `VedtakFattet.tidspunkt` |
+| `ferdigbehandlet_tid` | `VedtakFattet.tidspunkt` eller `SoknadAvsluttetUtenVedtak.tidspunkt` |
 | `forventet_oppstart_tid` | `behovForBistand.startdato` |
 | `sak_ytelse` | Alltid `EKSPERTBISTAND` |
 | `sak_utland` | Alltid `NASJONAL` |
 | `behandling_type` | Alltid `SOKNAD` |
-| `behandling_resultat` | `INNVILGE` → `INNVILGET`, `INNVILGE_REDUSERT` → `DELVIS_INNVILGET`, `AVSLAA` → `AVSLATT` |
+| `behandling_resultat` | `INNVILGE` → `INNVILGET`, `INNVILGE_REDUSERT` → `DELVIS_INNVILGET`, `AVSLAA` → `AVSLATT`. `SOKNAD_TRUKKET` → `TRUKKET`, `SOKNAD_AVVIST` → `AVVIST` |
 | `resultat_begrunnelse` | `FEIL_FAKTA` → `FEIL_FAKTUM`, `FEIL_REGELFORSTAELSE` → `FEIL_LOVANVENDELSE`, `ANNET` → `ANNET`. Flere årsaker sorteres og skilles med komma |
 | `behandling_metode` | `AUTOMATISK` på `REGISTRERT`, `MANUELL` fra første handling av saksbehandler eller beslutter |
 | `opprettet_av` | Alltid `EKSPERTBISTAND` i viewet (`-5` i rådata ved adressebeskyttelse), fordi systemet oppretter saken når søknaden er journalført |

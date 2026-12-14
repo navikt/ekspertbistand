@@ -125,6 +125,10 @@ Den sier ikke noe om deltakelsen, utover at en deltakelse bare finnes når vedta
 3. Beslutter fatter vedtak. Søknadsbehandlingen er ferdig (`AVSLUTTET`), og vi skriver ingen flere rader for
    behandlingen.
 
+   Saksbehandler kan også avslutte behandlingen uten vedtak, fordi arbeidsgiver har trukket søknaden eller Nav
+   avviser den. Det kan skje i steg 2, både før og etter at saken er sendt til beslutter. Da blir status `AVSLUTTET`
+   med resultat `TRUKKET` eller `AVVIST`, og saken går ikke videre. Det blir ingen deltakelse.
+
 Ved innvilgelse fortsetter saken etter vedtaket, uten flere rader i `saksbehandlingsstatistikk_delt`:
 
 4. Vi setter av det innvilgede beløpet i OeBS.
@@ -134,10 +138,10 @@ Ved innvilgelse fortsetter saken etter vedtaket, uten flere rader i `saksbehandl
    Deltakelsen avsluttes når saksbehandler har bekreftet sluttrapporten eller sluttdatoen har passert.
 7. Nav utbetaler refusjonen. Deretter lukkes saken, men det er ikke bygd ennå.
 
-`behandling_status = 'AVSLUTTET'` betyr altså at vedtaket er fattet. Det betyr ikke at saken eller deltakelsen er
-avsluttet. Deltakelsen varer fra `startdato` til `sluttdato`, uavhengig av når behandlingen ble avsluttet. Perioden
-begynner ofte etter vedtaket, men kan også ha begynt før, fordi saksbehandler kan sette startdatoen tilbake i tid.
-Perioden går aldri over et årsskifte.
+`behandling_status = 'AVSLUTTET'` betyr altså at vedtaket er fattet, eller at søknaden er trukket eller avvist. Det
+betyr ikke at saken eller deltakelsen er avsluttet. Deltakelsen varer fra `startdato` til `sluttdato`, uavhengig av
+når behandlingen ble avsluttet. Perioden begynner ofte etter vedtaket, men kan også ha begynt før, fordi
+saksbehandler kan sette startdatoen tilbake i tid. Perioden går aldri over et årsskifte.
 
 Søknaden er den eneste behandlingen vi rapporterer. Refusjon og sluttrapport er ikke med. Trengs de senere, kan de
 legges til som egne behandlinger med søknadens id i `relatert_behandling_id`.
@@ -180,7 +184,7 @@ QUALIFY ROW_NUMBER() OVER (PARTITION BY behandling_id ORDER BY sekvensnummer DES
 | `melding_tid` | TIMESTAMP | Når raden ble skrevet |
 | `mottatt_tid` | TIMESTAMP | Når arbeidsgiver sendte inn søknaden |
 | `registrert_tid` | TIMESTAMP | Når saken ble opprettet |
-| `ferdigbehandlet_tid` | TIMESTAMP | Når vedtaket ble fattet |
+| `ferdigbehandlet_tid` | TIMESTAMP | Når vedtaket ble fattet, eller når søknaden ble trukket eller avvist |
 | `forventet_oppstart_tid` | DATE | Ønsket oppstart fra søknaden |
 | `sak_ytelse` | STRING | Alltid `EKSPERTBISTAND` |
 | `sak_utland` | STRING | Alltid `NASJONAL` |
@@ -360,7 +364,7 @@ verdi.
 | Endret_dato | `hendelse_tid` | På raden med gjeldende status, se «Lese deltakelsene» |
 
 Ikke bruk `behandling_status` i `saksbehandlingsstatistikk_delt` som deltakerstatus. `AVSLUTTET` der betyr at
-vedtaket er fattet, ikke at deltakelsen er over.
+vedtaket er fattet eller søknaden er trukket eller avvist, ikke at deltakelsen er over.
 
 ### Felt som gjelder ekspertbistand
 
@@ -387,7 +391,7 @@ Kodene under er våre egne. Team Sak og Team Oppfølging må kontrollere at de p
 | `UNDER_BEHANDLING` | Første gang en saksbehandler tar saken |
 | `TIL_BESLUTNING` | Saksbehandler har sendt foreløpig vedtak til beslutter |
 | `UNDERKJENT_BESLUTTER` | Beslutter har sendt saken tilbake. Står til saksbehandler sender på nytt |
-| `AVSLUTTET` | Beslutter har fattet vedtak, og søknadsbehandlingen er ferdig. Siste melding for behandlingen. Ved innvilgelse fortsetter saken og deltakelsen, se «Livsløpet til en sak» |
+| `AVSLUTTET` | Beslutter har fattet vedtak, og søknadsbehandlingen er ferdig. Eller saksbehandler har avsluttet behandlingen uten vedtak fordi søknaden er trukket eller avvist. Siste melding for behandlingen. Ved innvilgelse fortsetter saken og deltakelsen, se «Livsløpet til en sak» |
 
 ### `behandling_resultat`
 
@@ -396,6 +400,8 @@ Kodene under er våre egne. Team Sak og Team Oppfølging må kontrollere at de p
 | `INNVILGET` | Innvilget som søkt |
 | `DELVIS_INNVILGET` | Innvilget, men redusert i forhold til søknaden |
 | `AVSLATT` | Avslått |
+| `TRUKKET` | Arbeidsgiver har trukket søknaden. Avsluttet uten vedtak |
+| `AVVIST` | Nav har avvist søknaden, for eksempel fordi den ikke kan behandles. Avsluttet uten vedtak |
 
 ### `resultat_begrunnelse`
 
@@ -523,7 +529,7 @@ deltakeren hadde adressebeskyttelse:
 - Projeksjonen lagrer ingen tilstand. For hver hendelse bygger den tilstanden fra tidligere hendelser i loggen med
   samme aggregatrot (søknad-id). Indeksen `event_log_aggregate_root_id_idx` gjør oppslaget raskt.
 - `behandling_status = AVSLUTTET` er ikke `Saksstatus.AVSLUTTET`. Statistikken setter den når vedtaket er fattet
-  (`VedtakFattet`). I saken betyr `Saksstatus.AVSLUTTET` at saken er lukket etter refusjon, og den er ikke bygd ennå.
+  (`VedtakFattet`) eller søknaden avsluttes uten vedtak (`SoknadAvsluttetUtenVedtak`). I saken betyr `Saksstatus.AVSLUTTET` at saken er lukket etter refusjon, og den er ikke bygd ennå.
 - Bump versjonen i `name` for å sende alle meldinger på nytt.
 - Første gang appen bruker datasettet etter oppstart, legger den til nye kolonner i tabellene og oppdaterer viewene.
   Nye kolonner må være valgfrie, fordi BigQuery ikke tillater å legge til påkrevde kolonner. Eldre rader får `NULL`.

@@ -34,6 +34,8 @@ class OppgavetypeTest {
                 Saksstatus.INNVILGET to null,
                 Saksstatus.AVSLATT to null,
                 Saksstatus.AVSLUTTET to null,
+                Saksstatus.SOKNAD_TRUKKET to null,
+                Saksstatus.SOKNAD_AVVIST to null,
             ),
             Saksstatus.entries.associateWith { oppgavetype(it, harRetur = false) },
         )
@@ -49,6 +51,8 @@ class OppgavetypeTest {
                 Saksstatus.INNVILGET to null,
                 Saksstatus.AVSLATT to null,
                 Saksstatus.AVSLUTTET to null,
+                Saksstatus.SOKNAD_TRUKKET to null,
+                Saksstatus.SOKNAD_AVVIST to null,
             ),
             Saksstatus.entries.associateWith { oppgavetype(it, harRetur = true) },
         )

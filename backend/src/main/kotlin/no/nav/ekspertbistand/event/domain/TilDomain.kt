@@ -61,6 +61,8 @@ fun SoknadStatus.tilDomain(): SoknadDomainV2.Status = when (this) {
     SoknadStatus.godkjent -> SoknadDomainV2.Status.godkjent
     SoknadStatus.avlyst -> SoknadDomainV2.Status.avlyst
     SoknadStatus.avslatt -> SoknadDomainV2.Status.avslatt
+    SoknadStatus.trukket -> SoknadDomainV2.Status.trukket
+    SoknadStatus.avvist -> SoknadDomainV2.Status.avvist
     SoknadStatus.utkast -> error("Søknad med status utkast kan ikke bli SoknadDomainV2")
 }
 
@@ -70,6 +72,8 @@ fun SoknadStatus.tilDomainV1(): SoknadDomainV1.Status = when (this) {
     SoknadStatus.godkjent -> SoknadDomainV1.Status.godkjent
     SoknadStatus.avlyst -> SoknadDomainV1.Status.avlyst
     SoknadStatus.avslatt -> SoknadDomainV1.Status.avslatt
+    SoknadStatus.trukket -> SoknadDomainV1.Status.trukket
+    SoknadStatus.avvist -> SoknadDomainV1.Status.avvist
 }
 
 fun Saksstatus.tilDomain(): SakDomain.Status = when (this) {
@@ -79,6 +83,8 @@ fun Saksstatus.tilDomain(): SakDomain.Status = when (this) {
     Saksstatus.INNVILGET -> SakDomain.Status.INNVILGET
     Saksstatus.AVSLATT -> SakDomain.Status.AVSLATT
     Saksstatus.AVSLUTTET -> SakDomain.Status.AVSLUTTET
+    Saksstatus.SOKNAD_TRUKKET -> SakDomain.Status.SOKNAD_TRUKKET
+    Saksstatus.SOKNAD_AVVIST -> SakDomain.Status.SOKNAD_AVVIST
 }
 
 fun KildeTilBehandling.tilDomain(): SakDomain.KildeTilBehandling = when (this) {

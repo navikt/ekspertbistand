@@ -69,7 +69,7 @@ describe("soknad schema fritekst", () => {
 });
 
 describe("søknad fra server", () => {
-  it.each(["innsendt", "godkjent", "avslatt", "avlyst"])("godtar status %s", (status) => {
+  it.each(["innsendt", "godkjent", "avslatt", "avlyst", "trukket", "avvist"])("godtar status %s", (status) => {
     expect(draftDtoServerSchema.safeParse({ status }).success).toBe(true);
   });
 

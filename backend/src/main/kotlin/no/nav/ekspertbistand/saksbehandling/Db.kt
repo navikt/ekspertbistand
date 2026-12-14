@@ -840,6 +840,10 @@ enum class Saksstatus {
     INNVILGET,
     AVSLATT,
     AVSLUTTET, //Refundert?
+    /** Søknaden er trukket tilbake før vedtak. Se `specifications/soknad_trukket_og_avvist.md`. */
+    SOKNAD_TRUKKET,
+    /** Søknaden er avvist før vedtak. Se `specifications/soknad_trukket_og_avvist.md`. */
+    SOKNAD_AVVIST,
 }
 
 enum class KildeTilBehandling {
