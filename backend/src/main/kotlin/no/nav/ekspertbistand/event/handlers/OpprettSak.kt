@@ -30,7 +30,8 @@ private const val opprettSakSubtask = "sak_opprettet"
  * Behandlende enhet hentes fra [EventData.InnsendtSoknadJournalfoert] og mappes fra Arena- til
  * Norg-enhetsnummer før saken opprettes med alle vilkår. Før transaksjonen slås deltakerens adressebeskyttelse
  * opp i PDL, skjerming i `skjermede-personer-pip` og arbeidsgivers sektorkode i Ereg. Feiler et oppslag, gir
- * handleren transient error, slik at ingen sak opprettes uten flaggene. I samme transaksjon publiseres [EventData.SakOppdatert] for saksloggen og
+ * handleren transient error, slik at ingen sak opprettes uten flaggene. Feil mot databasen gir også transient error.
+ * I samme transaksjon publiseres [EventData.SakOppdatert] for saksloggen og
  * [EventData.SakOpprettet]. Idempotent: saken opprettes én gang per søknad, og eventene publiseres én gang per
  * [EventData.InnsendtSoknadJournalfoert].
  */
@@ -49,7 +50,12 @@ class OpprettSak(
     private val clock = Clock.System
 
     override suspend fun handle(event: Event<EventData.InnsendtSoknadJournalfoert>): EventHandledResult {
-        if (idempotencyGuard.isGuarded(event.id, opprettSakSubtask)) {
+        val guarded = try {
+            idempotencyGuard.isGuarded(event.id, opprettSakSubtask)
+        } catch (e: Exception) {
+            return transientError("Feil ved sjekk av idempotens", e)
+        }
+        if (guarded) {
             return success()
         }
 
@@ -75,46 +81,43 @@ class OpprettSak(
         }
 
         val tidspunkt = clock.now()
-        val (sakId, saksnummer) = transaction(database) {
-            val (sakId, saksnummer) = opprettSakForSoknad(
-                soknadId = soknadId,
-                behandlendeEnhet = behandlendeEnhet,
-                kommunenummer = event.data.virksomhetKommunenummer,
-                adressebeskyttelse = adressebeskyttelse,
-                skjermet = skjermet,
-                sektorkode = sektorkode,
-                tidspunkt = tidspunkt,
-            ) ?: return@transaction null
-            if (saksnummer == null) {
-                rollback()
-                return@transaction sakId to null
-            }
-            publishEventQueue(
-                EventData.SakOppdatert(
-                    sakId = sakId.toString(),
-                    soknadId = soknadId.toString(),
-                    utfortAvRolle = AktorRolle.SYSTEM,
-                    utfortAvIdent = null,
-                    notat = "Sak opprettet",
-                    tidspunkt = tidspunkt,
-                )
-            )
-            publishEventQueue(
-                EventData.SakOpprettet(
-                    sakId = sakId.toString(),
-                    saksnummer = saksnummer,
-                    soknad = event.data.soknad,
+        val sakId = try {
+            transaction(database) {
+                val (sakId, saksnummer) = opprettSakForSoknad(
+                    soknadId = soknadId,
+                    behandlendeEnhet = behandlendeEnhet,
+                    kommunenummer = event.data.virksomhetKommunenummer,
                     adressebeskyttelse = adressebeskyttelse,
                     skjermet = skjermet,
                     sektorkode = sektorkode,
+                    tidspunkt = tidspunkt,
+                ) ?: return@transaction null
+                publishEventQueue(
+                    EventData.SakOppdatert(
+                        sakId = sakId.toString(),
+                        soknadId = soknadId.toString(),
+                        utfortAvRolle = AktorRolle.SYSTEM,
+                        utfortAvIdent = null,
+                        notat = "Sak opprettet",
+                        tidspunkt = tidspunkt,
+                    )
                 )
-            )
-            idempotencyGuard.guard(event, opprettSakSubtask)
-            sakId to saksnummer
+                publishEventQueue(
+                    EventData.SakOpprettet(
+                        sakId = sakId.toString(),
+                        saksnummer = saksnummer,
+                        soknad = event.data.soknad,
+                        adressebeskyttelse = adressebeskyttelse,
+                        skjermet = skjermet,
+                        sektorkode = sektorkode,
+                    )
+                )
+                idempotencyGuard.guard(event, opprettSakSubtask)
+                sakId
+            }
+        } catch (e: Exception) {
+            return transientError("Feil ved opprettelse av sak for søknad $soknadId", e)
         } ?: return unrecoverableError("Søknad $soknadId finnes ikke, kan ikke opprette sak")
-        if (saksnummer == null) {
-            return unrecoverableError("Sak $sakId for søknad $soknadId mangler saksnummer")
-        }
 
         logger.info("Opprettet sak {} for søknad {}", sakId, soknadId)
         return success()
@@ -138,7 +141,7 @@ class OpprettSak(
         /**
          * Oppretter sak for søknaden (`OPPRETTET`, kilde `EKSPERTBISTAND`) med [behandlendeEnhet], [kommunenummer],
          * [adressebeskyttelse], [skjermet], [sektorkode], et nytt saksnummer ([nesteSaksnummer]) og alle vilkår, og
-         * returnerer `sakId` og saksnummeret. Saksnummeret er null bare for en Arena-sak uten saksnummer. Idempotent på `soknad_id`: finnes saken allerede (for eksempel opprettet av
+         * returnerer `sakId` og saksnummeret. Idempotent på `soknad_id`: finnes saken allerede (for eksempel opprettet av
          * [no.nav.ekspertbistand.event.projections.SakProjection]), settes enhet, kommune, flagg og sektorkode bare hvis
          * enheten mangler, og saksnummeret endres ikke. Et nummer fra sekvensen går da tapt, og det gir bare et hull i serien.
          * Returnerer null hvis søknaden ikke finnes. Må kalles i en pågående transaksjon.
@@ -151,7 +154,7 @@ class OpprettSak(
             skjermet: Boolean,
             sektorkode: String?,
             tidspunkt: Instant,
-        ): Pair<UUID, String?>? {
+        ): Pair<UUID, String>? {
             val soknadFinnes = !SoknadTable.select(SoknadTable.id).where { SoknadTable.id eq soknadId }.empty()
             if (!soknadFinnes) return null
 
@@ -180,7 +183,7 @@ class OpprettSak(
             val sak = SakTable.select(SakTable.sakId, SakTable.saksnummer).where { SakTable.soknadId eq soknadId }.single()
             val sakId = sak[SakTable.sakId]
             opprettVilkarForSak(sakId)
-            return sakId to sak[SakTable.saksnummer]
+            return sakId to checkNotNull(sak[SakTable.saksnummer]) { "Sak $sakId mangler saksnummer" }
         }
     }
 }

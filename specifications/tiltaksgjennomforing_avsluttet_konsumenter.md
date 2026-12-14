@@ -220,9 +220,9 @@ Foreslått av Copilot, godkjent av Ken i review 2026-12-14.
   og OeBS bruker det. I dag sender vi `sak_id` i `sak_nummer`.
   - `SakOpprettet` får det påkrevde feltet `saksnummer: String`, uten standardverdi (Ken
     2026-12-09). `OpprettSak` setter det i samme transaksjon som saken opprettes, og
-    `opprettSakForSoknad` returnerer saksnummeret sammen med `sakId`. Mangler saken saksnummer, gir
-    handleren `unrecoverableError`. Det gjelder bare Arena-saker, og de finnes ikke der `OpprettSak`
-    kjører.
+    `opprettSakForSoknad` returnerer saksnummeret sammen med `sakId`. Mangler saken saksnummer, er
+    det en følgefeil som kan rette seg ved et nytt forsøk. Handleren gir da `transientError`, som for
+    andre feil i transaksjonen (Ken 2026-12-14).
   - Projeksjonen tar saksnummeret fra `SakOpprettet` inn i `BehandlingTilstand`, og skriver det i
     `sak_nummer`. Projeksjonen skriver bare rader etter `SakOpprettet`, så `sak_nummer` er fortsatt
     påkrevd. Deltakelsestabellen får den påkrevde kolonnen `saksnummer`.

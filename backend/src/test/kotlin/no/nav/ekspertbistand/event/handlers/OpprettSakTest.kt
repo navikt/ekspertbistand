@@ -194,22 +194,13 @@ class OpprettSakTest {
     }
 
     @Test
-    fun `eksisterende sak uten saksnummer gir unrecoverable error uten events`() = testApplicationWithDatabase {
-        val database = it.config.jdbcDatabase
-        val soknad = lagreSoknad(database)
-        transaction(database) {
-            SakTable.insert {
-                it[soknadId] = UUID.fromString(soknad.id)
-                it[status] = Saksstatus.OPPRETTET.name
-                it[kildeTilBehandling] = KildeTilBehandling.ARENA.name
-            }
-        }
+    fun `feil mot databasen gir transient error`() = testApplicationWithDatabase {
+        val soknad = lagreSoknad(it.config.jdbcDatabase)
+        val utilgjengelig = Database.connect("jdbc:postgresql://localhost:1/utilgjengelig", user = "x", password = "x")
 
-        val result = opprettSak(database).handle(journalfoert(soknad, behandlendeEnhetId = "4242"))
+        val result = opprettSak(utilgjengelig).handle(journalfoert(soknad, behandlendeEnhetId = "4242"))
 
-        assertIs<EventHandledResult.UnrecoverableError>(result)
-        assertNull(hentSak(database, soknad).behandlendeEnhet)
-        assertTrue(hentEvents(database).isEmpty())
+        assertIs<EventHandledResult.TransientError>(result)
     }
 
     @Test
