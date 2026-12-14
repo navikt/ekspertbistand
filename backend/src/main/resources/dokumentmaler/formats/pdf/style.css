@@ -143,6 +143,23 @@ h4 + h4 {
     margin-top: 32pt;
 }
 
+.avsnitt p + p,
+.avsnitt p + table,
+.avsnitt table + p,
+.avsnitt p + ul,
+.avsnitt ul + p {
+    margin-top: 8pt;
+}
+
+.avsnitt ul {
+    margin: 4pt 0 0 0;
+}
+
+.avsnitt li {
+    font-size: 11pt;
+    line-height: 16pt;
+}
+
 .bold {
     font-weight: 700;
 }

@@ -1,13 +1,35 @@
 {{> felles/vedtakHodeArbeidsgiver}}
 
-<h1>Dere får ikke tilskudd til ekspertbistand</h1>
+<div class="avsnitt">
 
-<p>Nav har avslått søknaden om tilskudd til ekspertbistand for {{deltaker.navn}}.</p>
+<h1>Avslag på søknaden om tilskudd til ekspertbistand</h1>
 
-{{> felles/vedtakHjemmel}}
+<p>Nav har avslått søknaden deres om tilskudd til ekspertbistand.</p>
 
+<table>
+    <tr>
+        <td class="td02">Ansatt</td>
+        <td>{{deltaker.navn}}</td>
+    </tr>
+    {{#if tiltaksperiode}}
+    <tr>
+        <td class="td02">Planlagt tiltaksperiode</td>
+        <td>{{tiltaksperiode.fra}} til {{tiltaksperiode.til}}</td>
+    </tr>
+    {{/if}}
+    {{#if soknadssum}}
+    <tr>
+        <td class="td02">Beløp dere har søkt om</td>
+        <td>Opptil {{soknadssum}} kroner</td>
+    </tr>
+    {{/if}}
+</table>
+
+<h3>Begrunnelsen for avslaget</h3>
 <p>{{begrunnelse}}</p>
 
-{{> felles/vedtakArbeidsgiverKlage}}
+<p>Nav har vurdert søknaden etter folketrygdloven § 8-7a femte ledd og forskrift om tilskudd til ekspertbistand.</p>
 
-{{> felles/vedtakHilsen}}
+{{> felles/vedtakArbeidsgiverAvslutning}}
+
+</div>

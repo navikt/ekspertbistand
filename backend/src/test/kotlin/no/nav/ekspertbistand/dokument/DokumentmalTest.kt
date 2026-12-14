@@ -214,10 +214,9 @@ class DokumentmalTest {
                 kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data.copy(fattet = fattet)) }
                 val rendret = requireNotNull(html)
                 validerHtml(rendret, medHeaderFooter = true)
-                val tittel = if (fattet) "Vedtak - refusjon" else "Foreløpig vurdering - refusjon"
-                assertEquals(tittel, Jsoup.parse(rendret).select("h1").text())
+                assertEquals("Dere har fått godkjent refusjonskravet for tilskudd til ekspertbistand", Jsoup.parse(rendret).select("h1").text())
+                assertEquals(!fattet, "Foreløpig vurdering" in rendret)
                 assertTrue(data.godkjentBelop in rendret, "brevet mangler beløpet")
-                assertTrue("Utkast. Teksten i brevet er ikke ferdig." in rendret)
             }
         }
     }
@@ -243,7 +242,7 @@ class DokumentmalTest {
         validerHtml(rendret, medHeaderFooter = true)
         assertTrue(data.kravBelop in rendret)
         assertTrue(data.godkjentBelop in rendret)
-        assertTrue("Godkjent med redusert beløp" in rendret)
+        assertTrue("Dere har fått godkjent deler av refusjonskravet" in rendret)
         assertTrue(Jsoup.parse(rendret).select("script").isEmpty())
         assertTrue(Jsoup.parse(rendret).text().contains("Faktura <script>alert('x')</script> & utgifter."))
     }

@@ -205,12 +205,12 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
         VedtakDomain.Utfall.INNVILGE_REDUSERT,
         ForelopigUtfall.INNVILGE_REDUSERT,
         "Vedtak om tilskudd til ekspertbistand",
-        "innvilget lavere tilskudd",
+        "innvilget et redusert tilskudd",
     )
 
     @Test
     fun `avslag journalføres med avslagsbrevet`() = journalfoererUtfall(
-        VedtakDomain.Utfall.AVSLAA, ForelopigUtfall.AVSLAA, "Avslag på søknad om ekspertbistand", "Dere får ikke tilskudd",
+        VedtakDomain.Utfall.AVSLAA, ForelopigUtfall.AVSLAA, "Avslag på søknad om ekspertbistand", "Avslag på søknaden om tilskudd",
     )
 
     private fun sladding(adressebeskyttelse: SakDomain.Adressebeskyttelse?, skjermet: Boolean, sladdet: Boolean) =

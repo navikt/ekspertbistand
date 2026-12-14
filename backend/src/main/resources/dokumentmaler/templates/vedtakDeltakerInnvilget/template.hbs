@@ -1,11 +1,15 @@
 {{> felles/vedtakHodeDeltaker}}
 
+<div class="avsnitt">
+
 <h1>Du får tilskudd til ekspertbistand</h1>
 
-<p>Du, {{arbeidsgiver.navn}} og Nav har blitt enige om at ekspertbistand kan bidra til å bedre din arbeidssituasjon. Tilskuddet utbetales til arbeidsgiveren din. Du kan lese mer om ekspertbistand på nav.no.</p>
-
-{{> felles/vedtakHjemmel}}
+<p>Du, {{arbeidsgiver.navn}} og Nav er enige om at ekspertbistand kan bidra til å finne løsninger som gjør det mulig for deg å være i arbeid. Arbeidsgiveren din har derfor fått tilskudd til å få bistand fra en ekspert med kompetanse på sykefravær og arbeidsmiljø. {{#if tiltaksperiode}}Tilskuddet gjelder for perioden {{tiltaksperiode.fra}} til {{tiltaksperiode.til}}. {{/if}}Tilskuddet utbetales til arbeidsgiveren din.</p>
 
 <p>{{begrunnelse}}</p>
 
+{{> felles/vedtakDeltakerInnvilgetInfo}}
+
 {{> felles/vedtakDeltakerAvslutning}}
+
+</div>

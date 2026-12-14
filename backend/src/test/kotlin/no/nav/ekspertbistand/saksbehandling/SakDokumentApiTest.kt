@@ -336,7 +336,7 @@ class SakDokumentApiTest {
             val arbeidsgiverHtml = brevHtml.last()
             assertTrue("Til arbeidsgiver" in arbeidsgiverHtml)
             assertTrue("Til deltaker" !in arbeidsgiverHtml)
-            assertTrue("Dere har fått innvilget lavere tilskudd" in arbeidsgiverHtml)
+            assertTrue("Dere har fått innvilget et redusert tilskudd" in arbeidsgiverHtml)
             assertTrue("15\u00A0000" in arbeidsgiverHtml)
             assertTrue("30. juni 2027" in arbeidsgiverHtml)
             assertTrue("Nav Test" in arbeidsgiverHtml)
@@ -601,7 +601,7 @@ class SakDokumentApiTest {
         assertPdfResponse(nedlasting, "attachment", "forelopig-vedtak-arbeidsgiver.pdf", stubPdf)
         val html = brevHtml.single()
         assertTrue("Dere har fått innvilget tilskudd" in html)
-        assertTrue("Dere får ikke tilskudd" !in html)
+        assertTrue("Avslag på søknaden om tilskudd" !in html)
         assertTrue("Navn $navIdent" in html)
         assertTrue("1. desember 2026" in html)
 
@@ -624,7 +624,7 @@ class SakDokumentApiTest {
             bearerAuth(gyldigToken)
         }
         assertPdfResponse(response, "attachment", "forelopig-vedtak-arbeidsgiver.pdf", stubPdf)
-        assertTrue("Dere får ikke tilskudd" in brevHtml.single())
+        assertTrue("Avslag på søknaden om tilskudd" in brevHtml.single())
         assertTrue("Til arbeidsgiver v1" in brevHtml.single())
         assertTrue("Navn Z999999" in brevHtml.single())
     }
@@ -674,7 +674,7 @@ class SakDokumentApiTest {
             }
             assertPdfResponse(hent(), "inline", "forelopig-vurdering-refusjon.pdf", stubPdf)
             val html = brevHtml.single()
-            assertTrue("Foreløpig vurdering - refusjon" in html)
+            assertTrue("Foreløpig vurdering" in html)
             assertTrue("18\u00A0400" in html)
         }
 
@@ -733,7 +733,7 @@ class SakDokumentApiTest {
             LagreForelopigRefusjonsvurdering(db.config.jdbcDatabase).handle(Event(600L, event))
             val lagret = oppsett.client.get("$url/brev") { bearerAuth(gyldigToken) }
             assertPdfResponse(lagret, "attachment", "forelopig-vurdering-refusjon.pdf", stubPdf)
-            assertTrue("<h1>Foreløpig vurdering - refusjon</h1>" in brevHtml.last())
+            assertTrue("Foreløpig vurdering" in brevHtml.last())
             assertTrue("Dokumenterte utgifter." in brevHtml.last())
             assertTrue("15\u00a0000" in brevHtml.last())
             val metadata = oppsett.client.get("/api/saksbehandling/v1/saker/${sak.sakId}/refusjon") {
@@ -772,8 +772,8 @@ class SakDokumentApiTest {
             assertEquals(15000, vedtak.godkjentBelopKroner)
             val godkjentBrev = oppsett.client.get("$url/brev") { bearerAuth(gyldigToken) }
             assertPdfResponse(godkjentBrev, "attachment", "vedtak-refusjon.pdf", stubPdf)
-            assertTrue("<h1>Vedtak - refusjon</h1>" in brevHtml.last())
-            assertTrue("Utkast. Teksten i brevet er ikke ferdig." in brevHtml.last())
+            assertTrue("Foreløpig vurdering" !in brevHtml.last())
+            assertTrue("Dere har fått godkjent deler av refusjonskravet" in brevHtml.last())
             assertTrue("Dokumenterte utgifter." in brevHtml.last())
             assertTrue("15\u00a0000" in brevHtml.last())
         }

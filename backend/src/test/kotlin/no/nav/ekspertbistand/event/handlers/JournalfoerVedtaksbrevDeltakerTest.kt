@@ -204,7 +204,7 @@ class JournalfoerVedtaksbrevDeltakerTest {
 
     @Test
     fun `avslag journalføres med avslagsbrevet til deltaker`() = journalfoererUtfall(
-        VedtakDomain.Utfall.AVSLAA, ForelopigUtfall.AVSLAA, "Du får ikke tilskudd til ekspertbistand",
+        VedtakDomain.Utfall.AVSLAA, ForelopigUtfall.AVSLAA, "Avslag på søknad om tilskudd til ekspertbistand",
     )
 
     private fun ikkeSladdet(adressebeskyttelse: SakDomain.Adressebeskyttelse) = testApplicationWithDatabase {
