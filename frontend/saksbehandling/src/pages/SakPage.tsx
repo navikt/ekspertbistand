@@ -122,10 +122,17 @@ const nyttSkjema = (
   sakId: string,
   startdato: string,
   foreslattKostnadssted: string | null,
-  returnertVedtak: ForelopigVedtak | null
+  returnertVedtak: ForelopigVedtak | null,
+  kostnadsstedKanVelges: boolean
 ) =>
   returnertVedtak
-    ? tilstandFraForelopigVedtak(sakId, startdato, returnertVedtak)
+    ? tilstandFraForelopigVedtak(
+        sakId,
+        startdato,
+        returnertVedtak,
+        foreslattKostnadssted,
+        kostnadsstedKanVelges
+      )
     : startTilstand(sakId, startdato, foreslattKostnadssted);
 
 type ForelopigVedtakFaneProps = {
@@ -454,6 +461,7 @@ export default function SakPage() {
   const beslutning = useBeslutning(sakId ?? "");
   const { oppsett: forelopigVedtakOppsett } = useForelopigVedtakOppsett(kanRedigereVilkår);
   const kostnadssteder = forelopigVedtakOppsett?.kostnadssteder;
+  const kostnadsstedKanVelges = forelopigVedtakOppsett?.kostnadsstedKanVelges ?? false;
   const [valgtFane, setValgtFane] = useState<{ sakId: string; fane: Fane } | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const visSluttrapportFane = !erArenaSak && !!sak?.harSluttrapport;
@@ -499,12 +507,18 @@ export default function SakPage() {
         const gjeldende =
           forrige?.sakId === sakId
             ? forrige
-            : nyttSkjema(sakId, startdato, foreslattKostnadssted, returnertVedtak);
+            : nyttSkjema(
+                sakId,
+                startdato,
+                foreslattKostnadssted,
+                returnertVedtak,
+                kostnadsstedKanVelges
+              );
         const delvis = typeof endring === "function" ? endring(gjeldende) : endring;
         return { ...gjeldende, ...delvis };
       });
     },
-    [sakId, startdato, foreslattKostnadssted, returnertVedtak]
+    [sakId, startdato, foreslattKostnadssted, returnertVedtak, kostnadsstedKanVelges]
   );
 
   if (isLoading) return <Loader size="large" title="Laster sak" />;
@@ -536,7 +550,8 @@ export default function SakPage() {
           sak.sakId,
           behovForBistand.startdato,
           sak.foreslattKostnadssted,
-          returnertVedtak
+          returnertVedtak,
+          kostnadsstedKanVelges
         );
   const visRefusjonKvittering = kvittering?.sakId === sak.sakId && kvittering.type === "refusjon";
   const visKvittering =

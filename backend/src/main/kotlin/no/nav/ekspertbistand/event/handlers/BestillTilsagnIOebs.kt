@@ -49,9 +49,9 @@ private const val bestillingSubtask = "oebs_bestilling_vedtak"
  * Saksloggen skrives av [SkrivSaksloggForOebsBestillingStatus] når VALP melder status. Se
  * `specifications/oebs_status_til_saksgang.md`.
  *
- * Kostnadsstedet er det saksbehandler valgte, fra [EventData.VedtakFattet.vedtak]. Vedtak fra før
+ * Kostnadsstedet er det som ble satt ved foreløpig vedtak, fra [EventData.VedtakFattet.vedtak]. Vedtak fra før
  * feltet fantes (bare i dev) bruker sakens behandlende enhet. Se
- * `specifications/kostnadssted_forelopig_vedtak.md`.
+ * `specifications/kostnadssted_forelopig_vedtak.md` og `specifications/kostnadssted_behandlende_enhet.md`.
  */
 class BestillTilsagnIOebs(
     private val database: Database,

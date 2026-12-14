@@ -77,7 +77,7 @@ internal data class LokalAnsatt(
     val etternavn: String,
     val roller: Set<Role> = setOf(Role.SAKSBEHANDLER, Role.BESLUTTER),
     val tilganger: Set<LokalBeskyttelse> = emptySet(),
-    val enheter: List<LokalEnhet> = listOf(LokalEnhet.SYDPOLEN, LokalEnhet.NORDPOLEN),
+    val enheter: List<LokalEnhet> = listOf(LokalEnhet.OSLO, LokalEnhet.VESTLAND, LokalEnhet.TROMS_OG_FINNMARK),
 ) {
     val navn get() = "$fornavn $etternavn"
 }
@@ -312,7 +312,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                                 "tIdent": "T${ansatt.navIdent.drop(1)}",
                                 "fornavn": "${ansatt.fornavn}",
                                 "etternavn": "${ansatt.etternavn}",
-                                "enhet": { "enhetnummer": "1234", "navn": "Nav arbeidslivssenter Sydpolen" },
+                                "enhet": { "enhetnummer": "${LokalEnhet.OSLO.nummer}", "navn": "${LokalEnhet.OSLO.navn}" },
                                 "enheter": ${
                                     ansatt.enheter.joinToString(prefix = "[", postfix = "]") {
                                         """{ "enhetsnummer": "${it.nummer}", "navn": "${it.navn}" }"""

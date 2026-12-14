@@ -92,11 +92,16 @@ export function startTilstand(
   };
 }
 
-/** Etter retur starter skjemaet fra innstillingen beslutter sendte tilbake. */
+/**
+ * Etter retur starter skjemaet fra innstillingen beslutter sendte tilbake. Kan ikke kostnadssted
+ * velges, brukes forslaget, ellers kunne saksbehandler stå fast med en verdi API-et avviser.
+ */
 export function tilstandFraForelopigVedtak(
   sakId: string,
   soknadStartdato: string,
-  vedtak: ForelopigVedtak
+  vedtak: ForelopigVedtak,
+  foreslattKostnadssted: string | null,
+  kostnadsstedKanVelges: boolean
 ): ForelopigVedtakSkjemaTilstand {
   const { utfall, begrunnelseDeltaker, begrunnelseArbeidsgiver } = vedtak;
   return {
@@ -111,7 +116,7 @@ export function tilstandFraForelopigVedtak(
       utfall === "INNVILGE_REDUSERT" && vedtak.innvilgetBelop !== null
         ? String(vedtak.innvilgetBelop)
         : "",
-    kostnadssted: vedtak.kostnadssted,
+    kostnadssted: kostnadsstedKanVelges ? vedtak.kostnadssted : foreslattKostnadssted,
     redigerteBegrunnelser: {
       [utfall]: {
         deltaker: begrunnelseDeltaker,
@@ -253,6 +258,7 @@ type Valideringsgrunnlag = {
   begrunnelseDeltaker: string;
   begrunnelseArbeidsgiver: string;
   sluttdatoEtterÅrsskiftet: boolean;
+  kostnadsstedKanVelges: boolean;
 };
 
 /** Samme regler som backend (feltregler, sats og søknadssum). Gir input til API-et når alt er gyldig. */
@@ -263,6 +269,7 @@ export function validerSkjema({
   begrunnelseDeltaker,
   begrunnelseArbeidsgiver,
   sluttdatoEtterÅrsskiftet,
+  kostnadsstedKanVelges,
 }: Valideringsgrunnlag): { feil: Feil[]; input: ForelopigVedtakInput | null } {
   const { utfall, tiltaksperiodeFra: fra, tiltaksperiodeTil: til } = tilstand;
   const feil: Feil[] = [];
@@ -322,7 +329,14 @@ export function validerSkjema({
       leggTil("sluttdato", OVER_ÅRSSKIFTET_TEKST);
     }
 
-    if (!tilstand.kostnadssted) leggTil("kostnadssted", "Du må velge kostnadssted.");
+    if (!tilstand.kostnadssted) {
+      leggTil(
+        "kostnadssted",
+        kostnadsstedKanVelges
+          ? "Du må velge kostnadssted."
+          : "Fant ikke kostnadssted for saken. Prøv igjen senere."
+      );
+    }
   }
 
   leggTil("deltaker", tekstfeil(begrunnelseDeltaker, "deltaker"));
