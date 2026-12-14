@@ -49,10 +49,10 @@ andre. Antall blokker viser størrelsen:
 For 🟡 gjelder anslaget det som gjenstår. Summene regner M som 2,5 dager
 og XL som 10 dager.
 
-**Totalt cirka 77 utviklerdager** (15 utvikleruker). Omgjøring av vedtak
+**Totalt cirka 73 utviklerdager** (15 utvikleruker). Omgjøring av vedtak
 er ikke med. Kapasiteten er cirka 132 dager: 11 uker fra uke 51 × 3
 utviklere, uten jul og vinterferie, ganger 80 %. Det gir rom for at anslagene
-sprekker med rundt 70 %, men ikke for mye ny scope.
+sprekker med rundt 80 %, men ikke for mye ny scope.
 
 ### Søknad (arbeidsgiver)
 
@@ -190,12 +190,12 @@ Gjenstår: cirka 17 dager.
 
 | Status | Frist | Størrelse | Leveranse | Trello |
 |:------:|---------|-----------|-----------|--------|
-| 🟡 | uke 7 | `XS ▪` | 🚫 Saksbehandler trekker eller avviser søknaden før vedtak, med årsak. Saken og søknaden får egen sluttstatus. En godkjent søknad kan ikke trekkes. I PR [#325](https://github.com/navikt/ekspertbistand/pull/325). | [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
-| 🟡 | uke 7 | `S  ■` | 🚫 Informasjon til arbeidsgiver og deltaker når søknaden er trukket eller avvist: varsel og visning på ny rute for arbeidsgiver, brev med dokdist til deltaker, og brevet journalføres på både arbeidsgivermappa og personmappa. Ved trekk står det at arbeidsgiver mister klageretten. I PR [#325](https://github.com/navikt/ekspertbistand/pull/325), også statistikken. Brevtekstene venter på godkjenning fra Espen og Ida. | [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
+| 🟢 | – | – | 🚫 Saksbehandler trekker eller avviser søknaden før vedtak, med årsak. Saken og søknaden får egen sluttstatus. En godkjent søknad kan ikke trekkes ([#325](https://github.com/navikt/ekspertbistand/pull/325), 14.12.). | [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
+| 🟡 | uke 7 | `XS ▪` | 🚫 Informasjon til arbeidsgiver og deltaker når søknaden er trukket eller avvist: varsel og visning på ny rute for arbeidsgiver, brev med dokdist til deltaker, og brevet journalføres på både arbeidsgivermappa og personmappa. Ved trekk står det at arbeidsgiver mister klageretten. Merget i [#325](https://github.com/navikt/ekspertbistand/pull/325) (14.12.), også statistikken. Bare brevtekstene gjenstår: de venter på godkjenning fra Espen og Ida. | [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) |
 | 🔴 | uke 7 | `L  ■■■` | 🚫 Avbryte tiltaket: saksbehandler legger inn ny sluttdato i et notatfelt, og arbeidsgiver og deltaker får vedtak. Tilsagnet annulleres ikke, og arbeidsgiver kan fortsatt sende sluttrapport og refusjonskrav. Sluttdatoen på tilsagnet må endres (økonomiregelverket). Om det betyr ny bestilling i OeBS, er uavklart. | [741](https://trello.com/c/KNcxovZp) |
 | 🔴 | Uavklart | – | Omgjøring av vedtak: nytt vedtak til arbeidsgiver og deltaker, og det gamle tilsagnet annulleres. Ikke regnet med. Grovt anslag: 2 uker eller mer. | [689](https://trello.com/c/KwIMHZP9) |
 
-Gjenstår: cirka 6 dager, uten omgjøring. Brevtekstene til trekk og
+Gjenstår: cirka 5 dager, uten omgjøring. Brevtekstene til trekk og
 avvisning venter på godkjenning, og teksten til avbrudd må komme fra fag.
 
 ### Prodsetting og overgang fra Arena
@@ -207,14 +207,14 @@ avvisning venter på godkjenning, og teksten til avbrudd må komme fra fag.
 | 🔴 | uke 9 | `M  ■■` | 📡 Salesforce får arbeidsgiveraktivitet for nye saker fra go-live (i dag Kafka fra Arena) | [552](https://trello.com/c/6mVfQgod) |
 | 🟢 | – | – | 📡 Modia viser tiltaket for nye saker fra go-live (i dag fra Arena). Vi publiserer innvilgede deltakelser på et compacted topic, og Team Valp viser dem i tiltakshistorikken ([#309](https://github.com/navikt/ekspertbistand/pull/309), bare dev). Valp tester mottaket før uke 9. Aktivitetsplanen får ikke aktivitetskort (744). | [596](https://trello.com/c/bgtBcIzk), [743](https://trello.com/c/eBs2DNWQ) |
 | 🟢 | – | – | 📡 Hendelsen `TiltaksgjennomforingAvsluttet` når sluttdatoen har passert eller sluttrapporten er mottatt, det som skjer først. Én hendelse per innvilget sak, med post i saksloggen ([#312](https://github.com/navikt/ekspertbistand/pull/312)). | [759](https://trello.com/c/NX6zvUtS) |
-| 🟡 | uke 9 | `M  ■■` | 📡 Oppdatere tiltakshistorikken og saksstatistikken i datavarehuset (BigQuery) når tiltaksgjennomføringen er avsluttet (759). Handlerne må tåle samme hendelse to ganger. Ken skriver specen. | [761](https://trello.com/c/P5Xf7oqT) |
+| 🟢 | – | – | 📡 Når tiltaksgjennomføringen er avsluttet (759), får tiltakshistorikken hos Team Valp `AVSLUTTET`, og saksstatistikken i datavarehuset (BigQuery) får en egen deltakelsestabell med viewet `tiltaksdeltakelse_delt` til Team Oppfølging. `sak_nummer` i statistikken er det korte saksnummeret Team Sak ba om ([#326](https://github.com/navikt/ekspertbistand/pull/326), 14.12.). | [761](https://trello.com/c/P5Xf7oqT) |
 | 🔴 | uke 9 | `M  ■■` | 🧾 Projeksjonene venter på neste hendelse i stedet for å hoppe over den. Gjelder alle projeksjonene, også statistikken. Funnet i arbeidet med 761. | [776](https://trello.com/c/3HVBRiKQ) |
 | 🔴 | uke 7 | `S  ■` | 🧾 Gå gjennom rekkefølgen på hendelsene før prod, og endre det som bør endres | [768](https://trello.com/c/dMd413TA) |
 | 🔴 | uke 9 | `L  ■■■` | 🧪 Akseptansetest og opplæring med saksbehandlere | [755](https://trello.com/c/FnxpyBFS) |
 | 🔴 | uke 9 | `XS ▪` | 🚦 Gjøre Entra-gruppene synlige i prod og bestille visning i Mine tilganger | [687](https://trello.com/c/zAfM9svq) |
 | 🔴 | uke 9 | `XS ▪` | 📡 Avklare hvor saksbehandlingsløsningen åpnes fra, for eksempel Modia | [711](https://trello.com/c/MfEIrQO6) |
 
-Gjenstår: cirka 19 dager. Salesforce er et grovt anslag til vi vet hvordan
+Gjenstår: cirka 16 dager. Salesforce er et grovt anslag til vi vet hvordan
 de tar imot data.
 
 ### Etterlevelse, sikkerhet og drift
@@ -405,7 +405,7 @@ refusjonsbehandling noen uker etter. Det er en nødplan, ikke målet.
 | 🚦 Saksbehandlingsappen i prod | 🔴 Ingen `prod-gcp-saksbehandling.yaml` ennå |
 | 🚦 Bytte prod fra Arena-flyten til `OpprettSak` (`basedOnEnvSuspending` i `configureEventHandlers`). Søknader sendt inn etter go-live går til oss, eldre saker blir i Arena. Ingen synk. | 🔴 Kort finnes (754) |
 | Entra-grupper i prod og rutine for å be om tilgang (STS-56018, Mine tilganger) | 🟢 Ferdig |
-| 📡 **Salesforce og Modia får data om nye saker fra go-live.** Salesforce leser i dag arbeidsgiveraktivitet fra et Kafka-topic i Arena, og Modia viser tiltaket fra Arena. | 🟡 Krav for overgangen. Modia: 🟢 innvilgede deltakelser publiseres på et compacted topic til tiltakshistorikken hos Team Valp (743, [#309](https://github.com/navikt/ekspertbistand/pull/309), bare dev). Avsluttet gjennomføring oppdateres via 761. Ingen aktivitetskort (744). Salesforce: mottaket er ikke avklart (552). |
+| 📡 **Salesforce og Modia får data om nye saker fra go-live.** Salesforce leser i dag arbeidsgiveraktivitet fra et Kafka-topic i Arena, og Modia viser tiltaket fra Arena. | 🟡 Krav for overgangen. Modia: 🟢 innvilgede deltakelser publiseres på et compacted topic til tiltakshistorikken hos Team Valp (743, [#309](https://github.com/navikt/ekspertbistand/pull/309), bare dev). Avsluttet gjennomføring oppdateres også (761, [#326](https://github.com/navikt/ekspertbistand/pull/326)). Ingen aktivitetskort (744). Salesforce: mottaket er ikke avklart (552). |
 | 🚦 Gjøre Entra-gruppene synlige i prod og bestille visning i Mine tilganger | 🔴 Kort finnes (687). Må være klart i uke 9, så saksbehandlerne rekker å be om tilgang før go-live. |
 | 🧪 Akseptansetest og opplæring med saksbehandlere | 🔴 Kort finnes (755) |
 | 📡 Hvor saksbehandlingsløsningen åpnes fra, for eksempel Modia | 🔴 Kort finnes (711), uten beskrivelse |
@@ -432,8 +432,8 @@ Fra Hanna (e-post 16.11.). Klage er fortsatt utenfor scope.
 
 | Situasjon | Når | Vedtak | Hvem får beskjed | Status |
 |-----------|-----|:------:|------------------|--------|
-| 🚫 **Trekke søknaden.** Arbeidsgiver vil trekke en søknad som ikke er behandlet, og mister da klageretten. I første omgang registrerer saksbehandler trekket. Arbeidsgiver kan ikke trekke søknaden selv. | Før vedtak. En godkjent søknad kan ikke trekkes. | Nei | Arbeidsgiver får varsel, deltaker brev med dokdist. Brevet journalføres på begge mappene. | 🟡 PR [#325](https://github.com/navikt/ekspertbistand/pull/325) (739). Brevtekstene venter på godkjenning. |
-| 🚫 **Avvise søknaden.** Søknaden er kommet inn på feil grunnlag, for eksempel fordi deltaker ikke var informert. Vilkårene før søknad er ikke oppfylt, så saksbehandler behandler den ikke ordinært. | Før vedtak | Nei | Arbeidsgiver får varsel, deltaker brev med dokdist. Brevet journalføres på begge mappene. | 🟡 PR [#325](https://github.com/navikt/ekspertbistand/pull/325) (740). Brevtekstene venter på godkjenning. |
+| 🚫 **Trekke søknaden.** Arbeidsgiver vil trekke en søknad som ikke er behandlet, og mister da klageretten. I første omgang registrerer saksbehandler trekket. Arbeidsgiver kan ikke trekke søknaden selv. | Før vedtak. En godkjent søknad kan ikke trekkes. | Nei | Arbeidsgiver får varsel, deltaker brev med dokdist. Brevet journalføres på begge mappene. | 🟡 Merget i [#325](https://github.com/navikt/ekspertbistand/pull/325) (739). Brevtekstene venter på godkjenning. |
+| 🚫 **Avvise søknaden.** Søknaden er kommet inn på feil grunnlag, for eksempel fordi deltaker ikke var informert. Vilkårene før søknad er ikke oppfylt, så saksbehandler behandler den ikke ordinært. | Før vedtak | Nei | Arbeidsgiver får varsel, deltaker brev med dokdist. Brevet journalføres på begge mappene. | 🟡 Merget i [#325](https://github.com/navikt/ekspertbistand/pull/325) (740). Brevtekstene venter på godkjenning. |
 | 🚫 **Avbryte tiltaket.** Tiltaket er godkjent, og arbeidsgiver eller deltaker vil avslutte før planlagt slutt. Saksbehandler legger inn ny sluttdato i et notatfelt. Tilsagnet annulleres ikke, så arbeidsgiver kan fortsatt sende sluttrapport og refusjonskrav for påløpte utgifter. Deltaker skal ikke lenger stå på tiltak i Modia. Sluttdatoen på tilsagnet må endres. | Etter innvilget vedtak. Startdatoen spiller ingen rolle. | Ja | Arbeidsgiver og deltaker får vedtak | 🔴 Kort finnes (741) |
 | **Omgjøre vedtaket.** Et vedtak må endres eller oppheves, etter klage eller fordi Nav finner en feil selv, for eksempel for lavt tilskudd eller feil ekspert. Gjelder retting og omgjøring etter forvaltningsloven kapittel 9 (§ 70 og § 71). Det gamle tilsagnet annulleres når nytt vedtak fattes. | Etter innvilget eller avslått vedtak | Ja | Arbeidsgiver og deltaker får vedtak | 🔴 Kort finnes (689). Ikke regnet med. |
 
@@ -504,7 +504,7 @@ go-live.
 
 De største blokkene med frist i uke 7 er refusjonen (cirka 17 dager),
 fakturaen mot OeBS (10 dager) og avbrudd av tiltaket (5 dager). Trekk og
-avvisning er i PR ([#325](https://github.com/navikt/ekspertbistand/pull/325)). Blokkene bør være i gang før jul. Juleferien (uke 52–53) er ikke regnet med.
+avvisning er merget ([#325](https://github.com/navikt/ekspertbistand/pull/325)), og bare brevtekstene gjenstår. Blokkene bør være i gang før jul. Juleferien (uke 52–53) er ikke regnet med.
 
 Fram til uke 7 har vi cirka 8 arbeidsuker (uke 51 og uke 1–7) for tre
 utviklere, minus ferie. Det holder hvis de store blokkene starter før jul.
@@ -542,7 +542,7 @@ Brevtekster fra fag ──> 🚫 brev ved trukket, avvist og avbrutt
 📡 tiltakshistorikk hos Valp (743) ──> 🚫 deltaker står ikke på tiltak etter avbrudd
 
 sluttdato passert eller sluttrapport mottatt ──> TiltaksgjennomforingAvsluttet (759, ferdig) ──┬──> oppgave om sluttrapport (760)
-tiltakshistorikk hos Valp (743) ───────────────────────────────────────────────────────────────┴──> tiltakshistorikk og saksstatistikk (761)
+tiltakshistorikk hos Valp (743) ───────────────────────────────────────────────────────────────┴──> tiltakshistorikk og saksstatistikk (761, ferdig)
 
 Salesforce og Valp har svart ──> data om nye saker ────┐
 klart i uke 7 + akseptansetest ─────────────────────────┴──> saksbehandling i prod ──> go-live
@@ -751,7 +751,8 @@ avslag med forhåndsvarsel. Kortet 752 viser fortsatt til de gamle kortene.
   fram til beslutningen.
 - **`AVSLUTTET` i statistikken ([#301](https://github.com/navikt/ekspertbistand/pull/301)):** Betyr at
   søknadsbehandlingen er ferdig, ikke at saken er lukket. Avsluttet
-  gjennomføring skal vises i statistikken via 761.
+  gjennomføring vises i en egen deltakelsestabell med viewet
+  `tiltaksdeltakelse_delt` til Team Oppfølging (761, [#326](https://github.com/navikt/ekspertbistand/pull/326)).
 - **Entra-grupper (31.10.):** På plass i prod (STS-56018). Gruppene må gjøres
   synlige og bestilles i Mine tilganger før go-live (687).
 
@@ -812,9 +813,9 @@ avslag med forhåndsvarsel. Kortet 752 viser fortsatt til de gamle kortene.
 18. Avsluttet tiltaksgjennomføring ([759](https://trello.com/c/NX6zvUtS)): utløses hendelsen når
     sluttrapporten er sendt inn, eller når saksbehandler har bekreftet den
     (715)? Hva skjer når saksbehandler ber om ny sluttrapport (717)? Skal
-    oppgaven til arbeidsgiver også be om refusjonskravet (760)? Hvilket
-    felt i saksstatistikken viser avsluttet gjennomføring (761)? Det
-    avklares med Team Sak og Team Oppfølging.
+    oppgaven til arbeidsgiver også be om refusjonskravet (760)? Statistikken er
+    avklart: avsluttet gjennomføring får egen deltakelsestabell (761,
+    [#326](https://github.com/navikt/ekspertbistand/pull/326)).
 19. Skal Arena-saker vises i sakslista for saksbehandling, for eksempel
     under «Alle saker» med egen merking ([734](https://trello.com/c/dkgJJt8N))?
 20. Må vi gjøre noe for tilbakekreving ([777](https://trello.com/c/NM9wQTTP))? Økonomi gjør det manuelt,
@@ -838,7 +839,7 @@ xychart-beta
     x-axis "Uke" ["43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
     y-axis "Dager" 0 --> 220
     bar "Ny scope" [0, 9, 6.5, 11.9, 21.1, 12.1, 13.6, 3.5]
-    line "Gjenstår" [138, 120, 108.5, 99, 112, 100, 95, 77]
+    line "Gjenstår" [138, 120, 108.5, 99, 112, 100, 95, 73]
     line "Ideell nedbrenning" [138, 130.3, 122.7, 115, 107.3, 99.7, 92, 84.3, 76.7, 76.7, 76.7, 69, 61.3, 53.7, 46, 38.3, 30.7, 23, 23, 15.3, 7.7, 0]
     line "Kapasitet igjen" [216, 204, 192, 180, 168, 156, 144, 132, 120, 120, 120, 108, 96, 84, 72, 60, 48, 36, 36, 24, 12, 0]
 ```
@@ -860,4 +861,4 @@ og avstanden øker uke for uke.
 | 47 | 20.11. | 112 | −8,5 | +21,1 | 168 | 🟢 66 % | **OeBS-prosesseringen kjører i dev** ([#259](https://github.com/navikt/ekspertbistand/pull/259)), og saksloggen viser `SENDT`, `AKTIV` og `FEILET` med feilkode fra Valp (726). Den manuelle testen er avsluttet, og testdataene blir liggende. Ferdig i dev: vilkåret om arbeidsforhold oppfylles fra Aa-reg (655), refusjonskrav på ny rute (683, 684), 🐛 kontrolltegn i utkastet og utkast først når deltaker er bekreftet (714, 708, [#269](https://github.com/navikt/ekspertbistand/pull/269)), 📜 hendelser for varsler til arbeidsgiver (598, [#266](https://github.com/navikt/ekspertbistand/pull/266)) og breadcrumb (653, [#265](https://github.com/navikt/ekspertbistand/pull/265)). Gotenberg 9 med PDF/A ([#275](https://github.com/navikt/ekspertbistand/pull/275)–[#277](https://github.com/navikt/ekspertbistand/pull/277)). Ny: trekke, avvise og avbryte (10 dager), påminnelser og frist for refusjonskrav (5), kostnadssted (728, 727), ny innsending av sluttrapport (717) og KRR-merking av deltaker (719). Kostnadssted er ikke behandlende enhet. Feilhåndtering mot OeBS (724) venter til etter lansering: OeBS retter feil og sender ny kvittering, og tiltaksøkonomi sender ikke faktura før bestillingen er aktiv. Leverandørfeil meldes til OeBS. Godkjenning av refusjonskrav går i to trinn, som avslag. I DOING: 656, 636, 685, 686 og 728. |
 | 48 | 30.11. | 100 | −24 | +12,1 | 156 | 🟢 64 % | Ferdig i dev: ⚖️ tre nye vilkår og låste vilkår for beslutter (656, 636, [#292](https://github.com/navikt/ekspertbistand/pull/292)), 🏦 kostnadssted ved foreløpig vedtak (728, [#291](https://github.com/navikt/ekspertbistand/pull/291)), 📤 refusjonskrav og sluttrapport etter Figma (685, 686, [#286](https://github.com/navikt/ekspertbistand/pull/286)), vurdering og ny innsending av sluttrapport (715, 717, [#297](https://github.com/navikt/ekspertbistand/pull/297)), notat i saken (736, [#302](https://github.com/navikt/ekspertbistand/pull/302)), virksomhetstype (737, [#296](https://github.com/navikt/ekspertbistand/pull/296)) og småfiks (731, 732, 733). Adressebeskyttelse i saksbehandling (592) var ferdig allerede i [#211](https://github.com/navikt/ekspertbistand/pull/211). 648 er lukket, og 744 ble «wont fix»: ingen aktivitetskort. Ny: tiltakshistorikk hos Team Valp i stedet for Modia-kortet (743), andre tiltak for deltaker (746), nytt refusjonskrav (729), oppgaven i sakslista (747), UU-fiks (745), Arena-saker i sakslista (734) og journalføring ved trekk og avvisning. Kort for trekk, avvisning og avbrudd (739, 740, 741) og for to trinn i refusjonsbehandlingen (748, 749, 750). Etterlevelse nedjustert: ROS er ferdig og venter på godkjenning, juridisk logg er dekket av egen arkitektur, 603 er lukket, og oppslagslogg og ArcSight er teknisk ferdig. Auditlogging av databaseendringer gjelder oss. Ny: forhåndsvarsel før avslag på refusjonskrav (750). Manuell OeBS-test avsluttet. Nye kort 751–757 for oppgaver som manglet kort. I DOING: 646, 599, 716, 729 og 727. |
 | 49 | 4.12. | 95 | −18,1 | +13,6 | 156 | 🟢 61 % | **Kostnadssted er behandlende enhet** (727, 4.12.), og kostnadsstedvelgeren kobles fra i GUI (ny: 772). Salesforce (552) er nedjustert fra L til M. Hendelsen `TiltaksgjennomforingAvsluttet` (759) er flyttet til prodsetting i uke 50, sammen med 761 som bruker den. Vi lager ingen egen feilhåndtering mot OeBS (724): OeBS har rettet alle feil Valp har sett i prod, og saksloggen viser feilen og rettingen. **Tiltakshistorikken er merget** (743, [#309](https://github.com/navikt/ekspertbistand/pull/309), 2.12.): innvilgede deltakelser publiseres til Team Valp, bare i dev. **Vedtaksbrevet til deltaker er merget** (646, 599, [#311](https://github.com/navikt/ekspertbistand/pull/311), 2.12.): journalført på personmappa og sendt med dokdist. **Godkjenning av refusjonskrav i to trinn er merget** ([#308](https://github.com/navikt/ekspertbistand/pull/308), 1.12.): helt eller med redusert beløp, med beslutter og retur (758), én oppgave per sak og kontroll før sluttrapporten (747), og godkjent krav på ny rute for arbeidsgiver. Brevet er et utkast. Nytt refusjonskrav (729, [#299](https://github.com/navikt/ekspertbistand/pull/299)) er merget. 758 erstatter 748 og 749. Avslag med forhåndsvarsel får eget kort fra Jonas. Team Valp svarte 30.11. om tiltakshistorikken, og PR [#309](https://github.com/navikt/ekspertbistand/pull/309) er åpen (743, nedjustert til M). Ny: hendelsen `TiltaksgjennomforingAvsluttet` (759), oppgave til arbeidsgiver om sluttrapporten (760), oppdatering av tiltakshistorikken og saksstatistikken (761), vedtaksbrevet om refusjonen (mangler kort), kvitteringsside for refusjon (767), returkoder fra ClamAV (762), permalenker (764), gjennomgang av hendelsene (768) og to småfiks (765, 766). I DOING: 743, 599, 646, 727 og 716, og 758 og 747, som er ferdige. Tre faste spor fungerte ikke i praksis og er fjernet, sammen med milepælene. Planen har i stedet tre frister: klart til akseptansetest (uke 7), prodklar (uke 9) og go-live (uke 11). Tidslinjen viser ferdig, pågående og gjenstående arbeid per område. «Kort fortalt» er fjernet, fordi alt der også står i statusoversikten, fristene, «Avklart» eller endringsloggen. Innholdsfortegnelse er lagt til øverst. Informasjon til arbeidsgiver om at søknader slettes etter 1 år er ferdig (595). |
-| 50 | 14.12. | 77 | −22,1 | +3,5 | 132 | 🟢 58 % | **Hendelsen `TiltaksgjennomforingAvsluttet` er merget** (759, [#312](https://github.com/navikt/ekspertbistand/pull/312), 7.12.). **Kostnadssted settes til behandlende enhet**, og velgeren er koblet fra i GUI (772, [#321](https://github.com/navikt/ekspertbistand/pull/321), 14.12.). Arena-saker får ikke forslag. Tiltakshistorikken fikk en midlertidig backfill i dev (773, [#317](https://github.com/navikt/ekspertbistand/pull/317), [#318](https://github.com/navikt/ekspertbistand/pull/318)). I PR: trekk og avvisning med brev, journalføring, dokdist og varsel (739, 740, [#325](https://github.com/navikt/ekspertbistand/pull/325)), og avslag på refusjonskrav med forhåndsvarsel og tre ukers svarfrist (750, 716, [#320](https://github.com/navikt/ekspertbistand/pull/320)). **Stans av behandlingen og sletting er en manuell prosess i første release** (584, 607), uten systemstøtte. Kortene står. Et refusjonskrav uten sluttrapport avslås ikke, og tilsagnet annulleres når fristen går ut (Hanna og Ida, 9.12.). Ny: saksnummer i alle brev (774) og projeksjoner som venter på neste hendelse (776). Tilbakekreving er åpent spørsmål (777). I DOING: 761, Ken skriver specen. Boardet har to nye lister, «Huskeliste ekspertbistand» og «etter release». Planen er ikke sjekket mot dem ennå. |
+| 50 | 14.12. | 73 | −25,6 | +3,5 | 132 | 🟢 55 % | **Hendelsen `TiltaksgjennomforingAvsluttet` er merget** (759, [#312](https://github.com/navikt/ekspertbistand/pull/312), 7.12.). **Kostnadssted settes til behandlende enhet**, og velgeren er koblet fra i GUI (772, [#321](https://github.com/navikt/ekspertbistand/pull/321), 14.12.). Arena-saker får ikke forslag. Tiltakshistorikken fikk en midlertidig backfill i dev (773, [#317](https://github.com/navikt/ekspertbistand/pull/317), [#318](https://github.com/navikt/ekspertbistand/pull/318)). **Trekk og avvisning er merget** med brev, journalføring, dokdist og varsel (739, 740, [#325](https://github.com/navikt/ekspertbistand/pull/325), 14.12.). Brevtekstene venter på godkjenning. **Tiltakshistorikken og saksstatistikken oppdateres når tiltaksgjennomføringen er avsluttet** (761, [#326](https://github.com/navikt/ekspertbistand/pull/326), 14.12.), og statistikken får det korte saksnummeret. I PR: avslag på refusjonskrav med forhåndsvarsel og tre ukers svarfrist (750, 716, [#320](https://github.com/navikt/ekspertbistand/pull/320)). **Stans av behandlingen og sletting er en manuell prosess i første release** (584, 607), uten systemstøtte. Kortene står. Et refusjonskrav uten sluttrapport avslås ikke, og tilsagnet annulleres når fristen går ut (Hanna og Ida, 9.12.). Ny: saksnummer i alle brev (774) og projeksjoner som venter på neste hendelse (776). Tilbakekreving er åpent spørsmål (777). Boardet har to nye lister, «Huskeliste ekspertbistand» og «etter release». Planen er ikke sjekket mot dem ennå. |

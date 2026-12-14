@@ -53,7 +53,7 @@ sequenceDiagram
     end
 
     rect rgba(6, 137, 58, 0.08)
-    Note over AG,EB: 2. Saksbehandling 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡
+    Note over AG,EB: 2. Saksbehandling 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡
     SB->>EB: 🟢 Tildeler seg saken
     Note over EB: Sak UNDER_BEHANDLING
     EB->>EB: 🟢 ⚖️ Vilkåret om arbeidsforhold oppfylt fra Aa-reg
@@ -68,7 +68,7 @@ sequenceDiagram
     end
     opt Arbeidsgiver trekker søknaden, eller søknaden avvises
         AG->>SB: Ber om å trekke søknaden (utenfor løsningen)
-        SB->>EB: 🟡 🚫 Registrerer trukket eller avvist søknad med årsak
+        SB->>EB: 🟢 🚫 Registrerer trukket eller avvist søknad med årsak
         Note over EB: Sak TRUKKET eller AVVIST. Saken er ferdig.
         EB-->>AG: 🟡 🚫 Informasjon om trukket eller avvist søknad
         EB-->>DT: 🟡 🚫 Informasjon om trukket eller avvist søknad (dokdist)
@@ -111,7 +111,7 @@ sequenceDiagram
     end
 
     rect rgba(102, 52, 176, 0.08)
-    Note over AG,EB: 4. Gjennomføring og refusjonskrav 🟢🟢🟢🟢🟢🟡🔴🔴🔴🔴🔴🔴
+    Note over AG,EB: 4. Gjennomføring og refusjonskrav 🟢🟢🟢🟢🟢🟢🔴🔴🔴🔴🔴🔴
     Note over AG: Eksperten gjennomfører bistanden (utenfor løsningen)
     opt Tiltaket avbrytes før planlagt slutt
         AG->>SB: Melder at tiltaket avsluttes tidlig, eller deltaker gjør det (utenfor løsningen)
@@ -122,7 +122,7 @@ sequenceDiagram
     end
     Note over EB: Sluttdatoen har passert, eller sluttrapporten er mottatt
     EB->>EB: 🟢 📡 Publiserer TiltaksgjennomforingAvsluttet
-    EB->>EB: 🟡 📡 Oppdaterer tiltakshistorikken og saksstatistikken
+    EB->>EB: 🟢 📡 Oppdaterer tiltakshistorikken og saksstatistikken
     opt Sluttrapporten mangler
         EB-->>AG: 🔴 📣 Oppgave om å sende inn sluttrapporten
     end
@@ -168,9 +168,9 @@ sequenceDiagram
     end
 ```
 
-🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🟡🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
 
-🟢 41 ferdig · 🟡 7 delvis · 🔴 12 mangler, av 60 steg i diagrammet. OeBS er ikke egen deltaker i
+🟢 43 ferdig · 🟡 5 delvis · 🔴 12 mangler, av 60 steg i diagrammet. OeBS er ikke egen deltaker i
 diagrammet. Kall til og svar fra OeBS vises som steg i Ekspertbistand.
 
 Deltaker får ikke varsel om refusjonen. Bare arbeidsgiver varsles når
@@ -197,9 +197,9 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 12 | Ber om at søknaden slettes (utenfor løsningen) | utenfor løsningen |
 | 13 | 🛡️ Stanser behandlingen og sletter, manuelt i første release | Manuell prosess, uten systemstøtte i første release (14.12.). Trello [584](https://trello.com/c/ft1q5B6v), [607](https://trello.com/c/aegaxk5R) |
 | 14 | Ber om å trekke søknaden (utenfor løsningen) | utenfor løsningen |
-| 15 | 🟡 🚫 Registrerer trukket eller avvist søknad med årsak | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325) |
-| 16 | 🟡 🚫 Informasjon om trukket eller avvist søknad | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325) |
-| 17 | 🟡 🚫 Informasjon om trukket eller avvist søknad (dokdist) | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325) |
+| 15 | 🟢 🚫 Registrerer trukket eller avvist søknad med årsak | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325) |
+| 16 | 🟡 🚫 Informasjon om trukket eller avvist søknad | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325). Brevtekstene venter på godkjenning. |
+| 17 | 🟡 🚫 Informasjon om trukket eller avvist søknad (dokdist) | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325). Brevtekstene venter på godkjenning. |
 | 18 | 🟢 🏦 Setter kostnadssted til behandlende enhet. Velgeren fra 728 er koblet fra. | Trello [772](https://trello.com/c/ofToRUYT), [727](https://trello.com/c/6K5Czv2I), [728](https://trello.com/c/gVCEUEry) \| PR [#291](https://github.com/navikt/ekspertbistand/pull/291), [#321](https://github.com/navikt/ekspertbistand/pull/321) |
 | 19 | 🟢 Sender foreløpig vedtak med brev | Trello [473](https://trello.com/c/M6Ei4UAR), [468](https://trello.com/c/gh8l45zx) |
 | 20 | 🟢 Tildeler seg saken | Trello [476](https://trello.com/c/4kkrg41a) \| PR [#200](https://github.com/navikt/ekspertbistand/pull/200) |
@@ -223,7 +223,7 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 38 | 🔴 🚫 Vedtak om avbrutt tiltak | Trello [741](https://trello.com/c/KNcxovZp) |
 | 39 | 🔴 🚫 Vedtak om avbrutt tiltak (dokdist) | Trello [741](https://trello.com/c/KNcxovZp) |
 | 40 | 🟢 📡 Publiserer TiltaksgjennomforingAvsluttet | Trello [759](https://trello.com/c/NX6zvUtS) \| PR [#312](https://github.com/navikt/ekspertbistand/pull/312) |
-| 41 | 🟡 📡 Oppdaterer tiltakshistorikken og saksstatistikken | Trello [761](https://trello.com/c/P5Xf7oqT) |
+| 41 | 🟢 📡 Oppdaterer tiltakshistorikken og saksstatistikken | Trello [761](https://trello.com/c/P5Xf7oqT) \| PR [#326](https://github.com/navikt/ekspertbistand/pull/326) |
 | 42 | 🔴 📣 Oppgave om å sende inn sluttrapporten | Trello [760](https://trello.com/c/pnmicyKL) |
 | 43 | 🟢 📤 Sender sluttrapport | Trello [686](https://trello.com/c/W4cdyLLf), [683](https://trello.com/c/omYxyPPP) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#268](https://github.com/navikt/ekspertbistand/pull/268), [#286](https://github.com/navikt/ekspertbistand/pull/286) |
 | 44 | 🟢 📤 Sender refusjonskrav med vedlegg | Trello [685](https://trello.com/c/ZY79MovZ), [684](https://trello.com/c/hxzNc8Z4) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#270](https://github.com/navikt/ekspertbistand/pull/270) |
@@ -371,7 +371,7 @@ lanseringsplanen:
    Trenger fag eller statistikken å skille dem? I statistikken betyr
    `AVSLUTTET` at søknadsbehandlingen er ferdig, ikke at saken er lukket
    ([#301](https://github.com/navikt/ekspertbistand/pull/301)). Tiltakshistorikken hos Team Valp (743) får
-   `AVSLUTTET` fra hendelsen når tiltaksgjennomføringen er avsluttet (759, 761).
+   `AVSLUTTET` fra hendelsen når tiltaksgjennomføringen er avsluttet (759, 761, [#326](https://github.com/navikt/ekspertbistand/pull/326)).
 7. **OeBS-integrasjonen kjører i dev, men ikke i prod.** Runde 1 mot T1 ble
    godkjent 13.11. ([704](https://trello.com/c/zUU0nQvu), [705](https://trello.com/c/HShDcuFH),
    [706](https://trello.com/c/qnJXAfzO)). [#259](https://github.com/navikt/ekspertbistand/pull/259) ble merget 20.11.: prosesseringen
