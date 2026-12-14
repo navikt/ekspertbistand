@@ -9,16 +9,15 @@ import no.nav.ekspertbistand.event.EventHandledResult.Companion.unrecoverableErr
 import no.nav.ekspertbistand.event.EventHandler
 import no.nav.ekspertbistand.event.IdempotencyGuard.Companion.idempotencyGuard
 import no.nav.ekspertbistand.event.domain.SakDomain
-import no.nav.ekspertbistand.infrastruktur.idag
+import no.nav.ekspertbistand.infrastruktur.datoIOslo
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding
 import no.nav.ekspertbistand.tiltakshistorikk.registrerDeltakelse
-import no.nav.ekspertbistand.tiltakshistorikk.statusForPeriode
+import no.nav.ekspertbistand.tiltakshistorikk.statusForStartDato
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import kotlin.reflect.KClass
-import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
 private const val tiltakshistorikkSubtask = "tiltakshistorikk_deltakelse"
@@ -30,8 +29,12 @@ private const val tiltakshistorikkSubtask = "tiltakshistorikk_deltakelse"
  * Bare saker med kilde [SakDomain.KildeTilBehandling.EKSPERTBISTAND] og utfall [Saksstatus.INNVILGET]
  * sendes. Avslag og Arena-saker gir ingen melding.
  *
- * Deltakelsen og outbox-raden skrives i samme transaksjon som idempotensvakten. Videre statuser setter
- * [no.nav.ekspertbistand.tiltakshistorikk.TiltakshistorikkStatusjobb].
+ * Startstatusen regnes fra datoen vedtaket ble fattet, ikke dagens dato, så samme vedtak gir samme
+ * startstatus hos Valp og i statistikken, også når registreringen prøves på nytt en annen dag.
+ *
+ * Deltakelsen og outbox-raden skrives i samme transaksjon som idempotensvakten.
+ * [no.nav.ekspertbistand.tiltakshistorikk.TiltakshistorikkStatusjobb] setter `GJENNOMFORES` på
+ * startdatoen, og [AvsluttDeltakelseITiltakshistorikk] setter `AVSLUTTET`.
  *
  * Nye sluttilstander på saken (avbrutt, annullert, trukket o.l.) må ta stilling til om deltakelsen
  * skal få ny status i tiltakshistorikken. Valp utleder ingenting selv. Se sjekklisten i
@@ -40,7 +43,6 @@ private const val tiltakshistorikkSubtask = "tiltakshistorikk_deltakelse"
 @OptIn(ExperimentalTime::class)
 class PubliserDeltakelseTilTiltakshistorikk(
     private val database: Database,
-    private val clock: Clock = Clock.System,
 ) : EventHandler<EventData.VedtakFattet> {
     override val id: String = "Publiser deltakelse til tiltakshistorikk"
     override val eventType: KClass<EventData.VedtakFattet> = EventData.VedtakFattet::class
@@ -74,7 +76,7 @@ class PubliserDeltakelseTilTiltakshistorikk(
             virksomhetsnummer = data.soknad.virksomhet.virksomhetsnummer,
             startDato = startDato,
             sluttDato = sluttDato,
-            status = statusForPeriode(startDato, sluttDato, idag(clock)),
+            status = statusForStartDato(startDato, datoIOslo(data.tidspunkt)),
             opprettetTidspunkt = data.tidspunkt,
             sistEndret = data.tidspunkt,
         )

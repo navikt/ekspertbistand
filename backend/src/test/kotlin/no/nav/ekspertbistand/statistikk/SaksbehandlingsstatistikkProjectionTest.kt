@@ -1,6 +1,7 @@
 package no.nav.ekspertbistand.statistikk
 
 import com.google.cloud.bigquery.Field
+import com.google.cloud.bigquery.Schema
 import kotlinx.datetime.LocalDate
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventData.SoknadAvsluttetUtenVedtak
@@ -15,6 +16,7 @@ import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.ReturArsak
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
+import no.nav.ekspertbistand.event.domain.TiltaksgjennomforingAvsluttetArsakDomain
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -25,6 +27,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -38,6 +41,7 @@ class SaksbehandlingsstatistikkProjectionTest {
     private lateinit var testDb: TestDatabase
     private lateinit var projection: SaksbehandlingsstatistikkProjection
     private val rader = mutableListOf<SaksbehandlingsstatistikkRad>()
+    private val deltakelser = mutableListOf<TiltaksdeltakelseRad>()
     private val adressebeskyttede = mutableSetOf<String>()
     private val registrerte = mutableListOf<String>()
     private var pdlFeil: Exception? = null
@@ -52,7 +56,15 @@ class SaksbehandlingsstatistikkProjectionTest {
         testDb = TestDatabase.isolert()
         projection = SaksbehandlingsstatistikkProjection(
             database = testDb.config.jdbcDatabase,
-            skriver = rader::add,
+            skriver = object : SaksbehandlingsstatistikkSkriver {
+                override fun skriv(rad: SaksbehandlingsstatistikkRad) {
+                    rader += rad
+                }
+
+                override fun skriv(rad: TiltaksdeltakelseRad) {
+                    deltakelser += rad
+                }
+            },
             adressebeskyttelse = { fnr ->
                 pdlFeil?.let { throw it }
                 fnr in adressebeskyttede
@@ -75,7 +87,7 @@ class SaksbehandlingsstatistikkProjectionTest {
     @Test
     fun `livslop med retur fra beslutter gir en melding per relevant hendelse`() = medDb {
         val soknad = soknad()
-        registrer(soknad, enhet = "0315")
+        val sak = registrer(soknad, enhet = "0315")
         publishAndFinalize(tildeltSaksbehandler(soknad, saksbehandler, tid(1)))
         publishAndFinalize(forelopigVedtak(soknad, ForelopigUtfall.INNVILGE_REDUSERT, tid(2), belop = 5000))
         publishAndFinalize(tildeltBeslutter(soknad, beslutter, tid(3)))
@@ -112,46 +124,126 @@ class SaksbehandlingsstatistikkProjectionTest {
         assertEquals(forste.registrertTid, forste.hendelseTid)
         assertEquals(tid(6), meldinger.last().ferdigbehandletTid)
         assertEquals(meldinger.map { it.sekvensnummer }.sorted(), meldinger.map { it.sekvensnummer })
-        assertEquals(1, meldinger.map { it.sakId }.distinct().size)
+        assertEquals(listOf(sak.sakId), meldinger.map { it.sakId }.distinct())
+        assertEquals(listOf(sak.saksnummer), meldinger.map { it.sakNummer }.distinct())
 
-        assertEquals("EKSPEBIST", forste.tiltakskodeArena)
-        assertEquals(soknad.virksomhet.virksomhetsnummer, forste.arrangorOrgnr)
-        assertEquals(12, forste.estimertAntallTimer)
-        assertEquals(9000, forste.estimertKostnad)
-        assertEquals(
-            listOf(null, null, 5000, 5000, null, 6000, 6000),
-            meldinger.map { it.innvilgetBelop },
-        )
-        assertEquals(periodeFra, meldinger.last().tiltaksperiodeFra)
-        assertEquals(periodeTil, meldinger.last().tiltaksperiodeTil)
+        val deltakelse = deltakelser(soknad).single()
+        assertEquals(sak.sakId, deltakelse.deltakelseId)
+        assertEquals(sak.saksnummer, deltakelse.saksnummer)
+        assertEquals(soknad.id, deltakelse.behandlingId)
+        assertEquals("EKSPERTBISTAND", deltakelse.tiltakskode)
+        assertEquals(soknad.virksomhet.virksomhetsnummer, deltakelse.arrangorOrgnr)
+        assertEquals(periodeFra, deltakelse.startdato)
+        assertEquals(periodeTil, deltakelse.sluttdato)
+        assertEquals("VEDTAK_FATTET", deltakelse.arsak)
+        assertEquals(tid(6), deltakelse.opprettetTid)
+        assertEquals(tid(6), deltakelse.hendelseTid)
+        assertEquals(6000, deltakelse.innvilgetBelop)
+        assertEquals(12, deltakelse.estimertAntallTimer)
+        assertEquals(9000, deltakelse.estimertKostnad)
+        assertEquals(meldinger.last().sekvensnummer, deltakelse.sekvensnummer)
         assertEquals(emptyList(), registrerte)
     }
 
     @Test
-    fun `rad til BigQuery passer med skjemaet`() = medDb {
+    fun `startstatus for deltakelsen regnes fra vedtaksdatoen i norsk tid`() = medDb {
+        listOf(
+            Instant.parse("2026-10-31T22:59:00Z") to "KLAR_FOR_OPPSTART",
+            Instant.parse("2026-10-31T23:00:00Z") to "GJENNOMFORES",
+        ).forEach { (vedtakstidspunkt, forventet) ->
+            val soknad = soknad()
+            registrer(soknad, enhet = "0315")
+            innvilg(soknad, vedtakstidspunkt)
+            pollAlt()
+
+            assertEquals(listOf(forventet), deltakelser(soknad).map { it.status }, vedtakstidspunkt.toString())
+        }
+    }
+
+    @Test
+    fun `avslag gir ingen deltakelse`() = medDb {
         val soknad = soknad()
         registrer(soknad, enhet = "0315")
+        publishAndFinalize(tildeltSaksbehandler(soknad, saksbehandler, tid(1)))
+        publishAndFinalize(forelopigVedtak(soknad, ForelopigUtfall.AVSLAA, tid(2)))
+        publishAndFinalize(tildeltBeslutter(soknad, beslutter, tid(3)))
+        publishAndFinalize(vedtak(soknad, versjon = 1, Saksstatus.AVSLATT, beslutter, tid(4)))
         pollAlt()
 
-        val verdier = meldinger(soknad).single().tilBigQuery()
-        val felt = skjema.fields.associateBy { it.name }
-        assertEquals(emptySet(), verdier.keys - felt.keys)
-        assertEquals(
-            emptyList(),
-            felt.values.filter { it.mode == Field.Mode.REQUIRED && it.name !in verdier }.map { it.name },
-        )
+        assertEquals("AVSLUTTET", meldinger(soknad).last().behandlingStatus)
+        assertEquals(emptyList(), deltakelser(soknad))
+    }
+
+    @Test
+    fun `avsluttet tiltaksgjennomforing gir AVSLUTTET med aarsak og ingen ny saksbehandlingsrad`() = medDb {
+        TiltaksgjennomforingAvsluttetArsakDomain.entries.forEach { arsak ->
+            val soknad = soknad()
+            val sak = registrer(soknad, enhet = "0315")
+            innvilg(soknad, Instant.parse("2026-10-15T09:00:00Z"))
+            pollAlt()
+            val saksbehandlingsrader = meldinger(soknad).size
+
+            publishAndFinalize(avsluttet(soknad, sak, arsak, Instant.parse("2027-02-01T06:00:00Z")))
+            pollAlt()
+
+            assertEquals(saksbehandlingsrader, meldinger(soknad).size)
+            val (vedtatt, avsluttet) = deltakelser(soknad)
+            assertEquals("AVSLUTTET", avsluttet.status)
+            assertEquals(arsak.name, avsluttet.arsak)
+            assertEquals(Instant.parse("2027-02-01T06:00:00Z"), avsluttet.hendelseTid)
+            assertEquals(vedtatt.copy(status = "", arsak = "", hendelseTid = start, sekvensnummer = 0, meldingTid = start),
+                avsluttet.copy(status = "", arsak = "", hendelseTid = start, sekvensnummer = 0, meldingTid = start))
+        }
+    }
+
+    @Test
+    fun `avsluttet tiltaksgjennomforing uten innvilget vedtak stopper projeksjonen`() {
+        val soknad = soknad()
+        medDb {
+            val sak = registrer(soknad, enhet = "0315")
+            publishAndFinalize(avsluttet(soknad, sak, TiltaksgjennomforingAvsluttetArsakDomain.SLUTTDATO_PASSERT, tid(1)))
+        }
+
+        val feil = assertFailsWith<Exception> { pollAlt() }
+        assertIs<IllegalStateException>(feil.cause)
+        assertEquals(emptyList(), deltakelser(soknad))
+    }
+
+    @Test
+    fun `rader til BigQuery passer med skjemaene`() = medDb {
+        val soknad = soknad()
+        registrer(soknad, enhet = "0315")
+        innvilg(soknad, tid(5))
+        pollAlt()
+
+        fun assertPasser(verdier: Map<String, Any>, skjema: Schema) {
+            val felt = skjema.fields.associateBy { it.name }
+            assertEquals(emptySet(), verdier.keys - felt.keys)
+            assertEquals(
+                emptyList(),
+                felt.values.filter { it.mode == Field.Mode.REQUIRED && it.name !in verdier }.map { it.name },
+            )
+            assertTrue((verdier["hendelse_tid"] as String).endsWith("Z"))
+        }
+
+        val verdier = meldinger(soknad).first().tilBigQuery()
+        assertPasser(verdier, skjema)
         assertEquals(soknad.behovForBistand.startdato.toString(), verdier["forventet_oppstart_tid"])
-        assertTrue((verdier["hendelse_tid"] as String).endsWith("Z"))
         assertNull(verdier["saksbehandler"])
+
+        val deltakelse = deltakelser(soknad).single().tilBigQuery()
+        assertPasser(deltakelse, deltakelseSkjema)
+        assertEquals(periodeFra.toString(), deltakelse["startdato"])
     }
 
     @Test
     fun `estimert kostnad med desimaler rundes av til hele kroner`() = medDb {
         val soknad = soknad().let { it.copy(behovForBistand = it.behovForBistand.copy(estimertKostnad = " 1500.5 ")) }
         registrer(soknad, enhet = "0315")
+        innvilg(soknad, tid(5))
         pollAlt()
 
-        assertEquals(1501, meldinger(soknad).single().estimertKostnad)
+        assertEquals(1501, deltakelser(soknad).single().estimertKostnad)
     }
 
     @Test
@@ -238,9 +330,7 @@ class SaksbehandlingsstatistikkProjectionTest {
         assertEquals("AVVIST", siste.behandlingResultat)
         assertEquals(beslutter, siste.ansvarligBeslutter)
         assertEquals(tid(4), siste.ferdigbehandletTid)
-        assertNull(siste.innvilgetBelop)
-        assertNull(siste.tiltaksperiodeFra)
-        assertNull(siste.tiltaksperiodeTil)
+        assertEquals(emptyList(), deltakelser(soknad))
     }
 
     @Test
@@ -275,17 +365,19 @@ class SaksbehandlingsstatistikkProjectionTest {
         val soknad = soknad(fnr = "02020254321").let { it.copy(ekspert = it.ekspert.copy(virksomhetOrgnr = "912345678")) }
         adressebeskyttede += soknad.ansatt.fnr
         registrer(soknad, enhet = "0315")
-        publishAndFinalize(tildeltSaksbehandler(soknad, saksbehandler, tid(1)))
+        innvilg(soknad, tid(5))
         pollAlt()
 
         val siste = meldinger(soknad).last()
         assertEquals(SaksbehandlingsstatistikkProjection.MASKERT, siste.ansvarligEnhet)
         assertEquals(SaksbehandlingsstatistikkProjection.MASKERT, siste.saksbehandler)
         assertEquals(SaksbehandlingsstatistikkProjection.MASKERT, siste.opprettetAv)
-        assertEquals(SaksbehandlingsstatistikkProjection.MASKERT, siste.arrangorOrgnr)
-        assertEquals(SaksbehandlingsstatistikkProjection.MASKERT, siste.ekspertVirksomhetOrgnr)
-        assertNull(siste.ansvarligBeslutter)
+        assertEquals(SaksbehandlingsstatistikkProjection.MASKERT, siste.ansvarligBeslutter)
         assertEquals(soknad.ansatt.fnr, siste.fnr)
+        val deltakelse = deltakelser(soknad).single()
+        assertEquals(SaksbehandlingsstatistikkProjection.MASKERT, deltakelse.arrangorOrgnr)
+        assertEquals(SaksbehandlingsstatistikkProjection.MASKERT, deltakelse.ekspertVirksomhetOrgnr)
+        assertEquals(soknad.ansatt.fnr, deltakelse.fnr)
         assertEquals(setOf(soknad.id), registrerte.toSet())
     }
 
@@ -352,17 +444,40 @@ class SaksbehandlingsstatistikkProjectionTest {
         soknad: SoknadDomainV1,
         enhet: String,
         adressebeskyttelse: Adressebeskyttelse? = null,
-    ) {
+    ): EventData.SakOpprettet {
         publishAndFinalize(EventData.SoknadInnsendt(soknad))
         publishAndFinalize(journalfoert(soknad, enhet))
-        publishAndFinalize(
-            EventData.SakOpprettet(
-                sakId = UUID.randomUUID().toString(),
-                soknad = soknad,
-                adressebeskyttelse = adressebeskyttelse,
-            )
+        val sak = EventData.SakOpprettet(
+            sakId = UUID.randomUUID().toString(),
+            saksnummer = (100_000..999_999).random().toString(),
+            soknad = soknad,
+            adressebeskyttelse = adressebeskyttelse,
         )
+        publishAndFinalize(sak)
+        return sak
     }
+
+    private fun JdbcTransaction.innvilg(soknad: SoknadDomainV1, vedtakstidspunkt: Instant) {
+        publishAndFinalize(tildeltSaksbehandler(soknad, saksbehandler, tid(1)))
+        publishAndFinalize(forelopigVedtak(soknad, ForelopigUtfall.INNVILGE, tid(2), belop = 5000))
+        publishAndFinalize(tildeltBeslutter(soknad, beslutter, tid(3)))
+        publishAndFinalize(vedtak(soknad, versjon = 1, Saksstatus.INNVILGET, beslutter, vedtakstidspunkt))
+    }
+
+    private fun avsluttet(
+        soknad: SoknadDomainV1,
+        sak: EventData.SakOpprettet,
+        arsak: TiltaksgjennomforingAvsluttetArsakDomain,
+        tidspunkt: Instant,
+    ) = EventData.TiltaksgjennomforingAvsluttet(
+        sakId = sak.sakId,
+        soknadId = soknad.id!!,
+        tiltaksperiodeFra = periodeFra,
+        tiltaksperiodeTil = periodeTil,
+        arsak = arsak,
+        sluttrapportId = if (arsak == TiltaksgjennomforingAvsluttetArsakDomain.SLUTTRAPPORT_BEKREFTET) "1" else null,
+        tidspunkt = tidspunkt,
+    )
 
     private fun medDb(block: JdbcTransaction.() -> Unit) {
         transaction(testDb.config.jdbcDatabase) { block() }
@@ -373,6 +488,8 @@ class SaksbehandlingsstatistikkProjectionTest {
     }
 
     private fun meldinger(soknad: SoknadDomainV1) = rader.filter { it.behandlingId == soknad.id }
+
+    private fun deltakelser(soknad: SoknadDomainV1) = deltakelser.filter { it.behandlingId == soknad.id }
 
     private fun tid(minutter: Int): Instant = start + minutter.minutes
 

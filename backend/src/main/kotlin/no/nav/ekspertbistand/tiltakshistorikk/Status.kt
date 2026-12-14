@@ -4,11 +4,9 @@ import kotlinx.datetime.LocalDate
 import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding.Status
 
 /**
- * Statusen deltakelsen har ut fra tiltaksperioden. [sluttDato] er inklusiv. Brukes ved vedtak og av
- * [TiltakshistorikkStatusjobb]. Sluttilstander fra saken (`AVBRUTT`, `ANNULLERT`) kommer ikke herfra.
+ * Startstatusen til deltakelsen per [dato]. Brukes ved vedtak, med vedtaksdatoen, og av
+ * [TiltakshistorikkStatusjobb]. `AVSLUTTET` kommer bare fra `TiltaksgjennomforingAvsluttet`, og
+ * sluttilstander fra saken (`AVBRUTT`, `ANNULLERT`) kommer heller ikke herfra.
  */
-fun statusForPeriode(startDato: LocalDate, sluttDato: LocalDate, idag: LocalDate): Status = when {
-    idag < startDato -> Status.KLAR_FOR_OPPSTART
-    idag <= sluttDato -> Status.GJENNOMFORES
-    else -> Status.AVSLUTTET
-}
+fun statusForStartDato(startDato: LocalDate, dato: LocalDate): Status =
+    if (dato < startDato) Status.KLAR_FOR_OPPSTART else Status.GJENNOMFORES

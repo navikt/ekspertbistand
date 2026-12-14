@@ -14,21 +14,12 @@ import kotlin.time.Instant
 class StatusTest {
 
     private val start = LocalDate(2026, 4, 1)
-    private val slutt = LocalDate(2026, 6, 30)
 
     @Test
-    fun `status ut fra perioden med inklusiv sluttdato`() {
-        assertEquals(Status.KLAR_FOR_OPPSTART, statusForPeriode(start, slutt, LocalDate(2026, 3, 31)))
-        assertEquals(Status.GJENNOMFORES, statusForPeriode(start, slutt, start))
-        assertEquals(Status.GJENNOMFORES, statusForPeriode(start, slutt, slutt))
-        assertEquals(Status.AVSLUTTET, statusForPeriode(start, slutt, LocalDate(2026, 7, 1)))
-    }
-
-    @Test
-    fun `start og slutt samme dag`() {
-        assertEquals(Status.KLAR_FOR_OPPSTART, statusForPeriode(start, start, LocalDate(2026, 3, 31)))
-        assertEquals(Status.GJENNOMFORES, statusForPeriode(start, start, start))
-        assertEquals(Status.AVSLUTTET, statusForPeriode(start, start, LocalDate(2026, 4, 2)))
+    fun `startstatus ut fra startdatoen, aldri AVSLUTTET`() {
+        assertEquals(Status.KLAR_FOR_OPPSTART, statusForStartDato(start, LocalDate(2026, 3, 31)))
+        assertEquals(Status.GJENNOMFORES, statusForStartDato(start, start))
+        assertEquals(Status.GJENNOMFORES, statusForStartDato(start, LocalDate(2026, 7, 1)))
     }
 
     @Test

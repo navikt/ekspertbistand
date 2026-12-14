@@ -47,13 +47,14 @@ Ekspertbistand sender innvilgede deltakelser til tiltakshistorikken hos Team Val
 |---|---|
 | `KLAR_FOR_OPPSTART` | Vedtaket er fattet, og `startDato` er ikke nådd |
 | `GJENNOMFORES` | Fra og med `startDato` til og med `sluttDato` |
-| `AVSLUTTET` | Dagen etter `sluttDato` |
+| `AVSLUTTET` | Dagen etter `sluttDato`, eller når sluttrapporten er bekreftet senest på `sluttDato` |
 | `AVBRUTT` | Reservert. Settes ikke ennå |
 | `ANNULLERT` | Reservert. Settes ikke ennå |
 
-Datoene regnes i norsk tid. `TiltakshistorikkStatusjobb` sjekker hver time, så en ny status kommer
-innen en time etter midnatt. Er vedtaket fattet etter at perioden startet eller sluttet, har første
-melding statusen som gjelder da.
+Datoene regnes i norsk tid. Jobbene som setter `GJENNOMFORES` og `AVSLUTTET`, sjekker hver time, så
+en ny status kommer innen en time etter midnatt. Er vedtaket fattet etter at perioden startet, har
+første melding `GJENNOMFORES`. Første melding er aldri `AVSLUTTET`, heller ikke når vedtaket er
+fattet etter sluttdatoen. Da kommer `AVSLUTTET` som egen melding innen en time.
 
 Nye statusverdier kan komme. Vi varsler Valp før vi tar dem i bruk.
 
@@ -66,8 +67,13 @@ sletter deltakelsen.
 
 - `PubliserDeltakelseTilTiltakshistorikk` lytter på `VedtakFattet`. Den lagrer deltakelsen i
   `tiltakshistorikk_deltakelse` og legger meldingen i `tiltakshistorikk_outbox`, i samme transaksjon.
-- `TiltakshistorikkStatusjobb` flytter deltakelser til ny status når perioden starter eller er over.
-  Den rører bare `KLAR_FOR_OPPSTART` og `GJENNOMFORES`.
+  Startstatusen regnes fra datoen vedtaket ble fattet, så et nytt forsøk dagen etter gir samme
+  melding.
+- `TiltakshistorikkStatusjobb` setter `GJENNOMFORES` når startdatoen er nådd. Den rører bare
+  `KLAR_FOR_OPPSTART`.
+- `AvsluttDeltakelseITiltakshistorikk` lytter på `TiltaksgjennomforingAvsluttet` og setter
+  `AVSLUTTET` på deltakelser med `KLAR_FOR_OPPSTART` eller `GJENNOMFORES`. Andre statuser blir
+  stående. Finnes ikke deltakelsen ennå, prøver handleren igjen senere.
 - `TiltakshistorikkOutboxPoller` sender outbox-radene i rekkefølge. Feiler sendingen, blir raden
   liggende og sendes på nytt. Alle pods poller, men en rad sendes ikke så lenge en eldre rad for
   samme sak venter. Da havner aldri en eldre status sist på topicet.
@@ -86,9 +92,6 @@ periode eller lignende), må endringen ta stilling til tiltakshistorikken:
       Valp før utrulling, og oppdater tabellen over.
 - [ ] Endres perioden? Oppdater `startDato` og `sluttDato` på deltakelsen, så statusjobben regner
       riktig.
-- [ ] Skal statusjobben la deltakelsen være? Jobben rører bare `KLAR_FOR_OPPSTART` og
-      `GJENNOMFORES`.
-
-`TiltaksgjennomforingAvsluttet` publiseres når sluttdatoen har passert, eller når sluttrapporten
-er bekreftet senest på sluttdatoen. Kort 761 skal lytte på den og sette `AVSLUTTET`. Da forsvinner
-sluttdatologikken i statusjobben, og jobben setter bare `GJENNOMFORES`.
+- [ ] Skal statusjobben la deltakelsen være? Jobben rører bare `KLAR_FOR_OPPSTART`.
+- [ ] Gir sluttilstanden rad i deltakelsestabellen i statistikken? Legg til en ny årsak i
+      `DeltakelseArsak` og i kodeverket i `statistikk/README.md`.
