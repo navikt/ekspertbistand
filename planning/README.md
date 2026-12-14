@@ -53,7 +53,7 @@ sequenceDiagram
     end
 
     rect rgba(6, 137, 58, 0.08)
-    Note over AG,EB: 2. Saksbehandling 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡
+    Note over AG,EB: 2. Saksbehandling 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢
     SB->>EB: 🟢 Tildeler seg saken
     Note over EB: Sak UNDER_BEHANDLING
     EB->>EB: 🟢 ⚖️ Vilkåret om arbeidsforhold oppfylt fra Aa-reg
@@ -70,8 +70,8 @@ sequenceDiagram
         AG->>SB: Ber om å trekke søknaden (utenfor løsningen)
         SB->>EB: 🟢 🚫 Registrerer trukket eller avvist søknad med årsak
         Note over EB: Sak TRUKKET eller AVVIST. Saken er ferdig.
-        EB-->>AG: 🟡 🚫 Informasjon om trukket eller avvist søknad
-        EB-->>DT: 🟡 🚫 Informasjon om trukket eller avvist søknad (dokdist)
+        EB-->>AG: 🟢 🚫 Informasjon om trukket eller avvist søknad
+        EB-->>DT: 🟢 🚫 Informasjon om trukket eller avvist søknad (dokdist)
     end
     EB->>EB: 🟢 🏦 Setter kostnadssted til behandlende enhet
     SB->>EB: 🟢 Sender foreløpig vedtak med brev
@@ -168,9 +168,9 @@ sequenceDiagram
     end
 ```
 
-🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
 
-🟢 43 ferdig · 🟡 5 delvis · 🔴 12 mangler, av 60 steg i diagrammet. OeBS er ikke egen deltaker i
+🟢 45 ferdig · 🟡 3 delvis · 🔴 12 mangler, av 60 steg i diagrammet. OeBS er ikke egen deltaker i
 diagrammet. Kall til og svar fra OeBS vises som steg i Ekspertbistand.
 
 Deltaker får ikke varsel om refusjonen. Bare arbeidsgiver varsles når
@@ -198,8 +198,8 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 13 | 🛡️ Stanser behandlingen og sletter, manuelt i første release | Manuell prosess, uten systemstøtte i første release (14.12.). Trello [584](https://trello.com/c/ft1q5B6v), [607](https://trello.com/c/aegaxk5R) |
 | 14 | Ber om å trekke søknaden (utenfor løsningen) | utenfor løsningen |
 | 15 | 🟢 🚫 Registrerer trukket eller avvist søknad med årsak | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325) |
-| 16 | 🟡 🚫 Informasjon om trukket eller avvist søknad | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325). Brevtekstene venter på godkjenning. |
-| 17 | 🟡 🚫 Informasjon om trukket eller avvist søknad (dokdist) | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325). Brevtekstene venter på godkjenning. |
+| 16 | 🟢 🚫 Informasjon om trukket eller avvist søknad | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325) |
+| 17 | 🟢 🚫 Informasjon om trukket eller avvist søknad (dokdist) | Trello [739](https://trello.com/c/SyXB58aF), [740](https://trello.com/c/QPzCH0td) \| PR [#325](https://github.com/navikt/ekspertbistand/pull/325) |
 | 18 | 🟢 🏦 Setter kostnadssted til behandlende enhet. Velgeren fra 728 er koblet fra. | Trello [772](https://trello.com/c/ofToRUYT), [727](https://trello.com/c/6K5Czv2I), [728](https://trello.com/c/gVCEUEry) \| PR [#291](https://github.com/navikt/ekspertbistand/pull/291), [#321](https://github.com/navikt/ekspertbistand/pull/321) |
 | 19 | 🟢 Sender foreløpig vedtak med brev | Trello [473](https://trello.com/c/M6Ei4UAR), [468](https://trello.com/c/gh8l45zx) |
 | 20 | 🟢 Tildeler seg saken | Trello [476](https://trello.com/c/4kkrg41a) \| PR [#200](https://github.com/navikt/ekspertbistand/pull/200) |
