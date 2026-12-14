@@ -714,7 +714,9 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     * Konsumenter: [no.nav.ekspertbistand.event.handlers.AvsluttDeltakelseITiltakshistorikk] og
+     * [no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkProjection]. Se
+     * `specifications/tiltaksgjennomforing_avsluttet_konsumenter.md`.
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -1399,10 +1401,7 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(SkrivSaksloggForSluttrapport::class))
         register(dependencies.create(LagreSluttrapportBekreftet::class))
         register(dependencies.create(LagreSluttrapportNyInnsendingKrevd::class))
-        register<EventData.TiltaksgjennomforingAvsluttet>("TiltaksgjennomforingAvsluttetNoop") { _ ->
-            // Konsumentene kommer i kort 760 (oppgave til arbeidsgiver) og 761 (tiltakshistorikk og statistikk).
-            EventHandledResult.Success()
-        }
+        register(dependencies.create(AvsluttDeltakelseITiltakshistorikk::class))
         register(dependencies.create(LagreRefusjonskravNyInnsendingKrevd::class))
         register(dependencies.create(LagreRefusjonskravKontrollert::class))
         register(dependencies.create(LagreForelopigRefusjonsvurdering::class))

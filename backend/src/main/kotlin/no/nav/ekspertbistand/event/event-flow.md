@@ -86,6 +86,7 @@ flowchart TD
     h_ArbeidsgiverVarsletSoknadGodkjentNoop["ArbeidsgiverVarsletSoknadGodkjentNoop"]:::handler
     h_ArbeidsgiverVarsletSoknadMottattNoop["ArbeidsgiverVarsletSoknadMottattNoop"]:::handler
     h_ArbeidsgiverVarsletVedtakFattetNoop["ArbeidsgiverVarsletVedtakFattetNoop"]:::handler
+    h_AvsluttDeltakelseITiltakshistorikk["AvsluttDeltakelseITiltakshistorikk"]:::handler
     h_BestillTilsagnIOebs["BestillTilsagnIOebs"]:::handler
     h_DistribuerSoknadKopiDeltaker["DistribuerSoknadKopiDeltaker"]:::handler
     h_DistribuerVedtaksbrevDeltaker["DistribuerVedtaksbrevDeltaker"]:::handler
@@ -131,7 +132,6 @@ flowchart TD
     h_TildelRefusjonBeslutter["TildelRefusjonBeslutter"]:::handler
     h_TildelSaksbehandler["TildelSaksbehandler"]:::handler
     h_TilskuddsbrevVistNoop["TilskuddsbrevVistNoop"]:::handler
-    h_TiltaksgjennomforingAvsluttetNoop["TiltaksgjennomforingAvsluttetNoop"]:::handler
     h_VarsleArbeidsgiverSakOpprettet["VarsleArbeidsgiverSakOpprettet"]:::handler
     h_VarsleArbeidsgiverSoknadAvlyst["VarsleArbeidsgiverSoknadAvlyst"]:::handler
     h_VarsleArbeidsgiverSoknadGodkjent["VarsleArbeidsgiverSoknadGodkjent"]:::handler
@@ -215,6 +215,7 @@ flowchart TD
     e_ArbeidsgiverVarsletSoknadGodkjent --> h_ArbeidsgiverVarsletSoknadGodkjentNoop
     e_ArbeidsgiverVarsletSoknadMottatt --> h_ArbeidsgiverVarsletSoknadMottattNoop
     e_ArbeidsgiverVarsletVedtakFattet --> h_ArbeidsgiverVarsletVedtakFattetNoop
+    e_TiltaksgjennomforingAvsluttet --> h_AvsluttDeltakelseITiltakshistorikk
     e_VedtakFattet --> h_BestillTilsagnIOebs
     e_SoknadKopiDeltakerJournalfoert --> h_DistribuerSoknadKopiDeltaker
     e_VedtaksbrevDeltakerJournalfoert --> h_DistribuerVedtaksbrevDeltaker
@@ -260,7 +261,6 @@ flowchart TD
     e_RefusjonskravTildeltBeslutter --> h_TildelRefusjonBeslutter
     e_SakTildeltSaksbehandler --> h_TildelSaksbehandler
     e_TilskuddsbrevVist --> h_TilskuddsbrevVistNoop
-    e_TiltaksgjennomforingAvsluttet --> h_TiltaksgjennomforingAvsluttetNoop
     e_SakOpprettet --> h_VarsleArbeidsgiverSakOpprettet
     e_SoknadAvlystIArena --> h_VarsleArbeidsgiverSoknadAvlyst
     e_TilsagnsdataLagret --> h_VarsleArbeidsgiverSoknadGodkjent

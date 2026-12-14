@@ -4,11 +4,8 @@ import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding.St
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.java.javaUUID
-import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption.PostgreSQL.ForUpdate
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption.PostgreSQL.MODE.SKIP_LOCKED
 import org.jetbrains.exposed.v1.datetime.CurrentTimestamp
@@ -107,18 +104,25 @@ fun JdbcTransaction.oppdaterStatus(
     return ny
 }
 
+/** Deltakelsen for [sakId], låst med `FOR UPDATE`, eller `null` hvis saken ikke har en deltakelse. */
+fun JdbcTransaction.hentDeltakelseForOppdatering(sakId: UUID): EkspertbistandDeltakelseMelding? =
+    TiltakshistorikkDeltakelse
+        .selectAll()
+        .where { TiltakshistorikkDeltakelse.sakId eq sakId }
+        .forUpdate()
+        .map { it[TiltakshistorikkDeltakelse.meldingJson] }
+        .singleOrNull()
+
 /**
- * Deltakelser der periodestatusen er utdatert per [idag], låst med `FOR UPDATE SKIP LOCKED`. Bare
- * `KLAR_FOR_OPPSTART` og `GJENNOMFORES` er med, så en sluttilstand fra saken blir aldri overskrevet.
+ * Deltakelser som er `KLAR_FOR_OPPSTART` og har nådd startdatoen per [idag], låst med
+ * `FOR UPDATE SKIP LOCKED`. `AVSLUTTET` og sluttilstander fra saken er aldri med.
  */
 fun JdbcTransaction.finnDeltakelserMedUtdatertStatus(idag: LocalDate): List<EkspertbistandDeltakelseMelding> =
     TiltakshistorikkDeltakelse
         .selectAll()
         .where {
-            ((TiltakshistorikkDeltakelse.status eq Status.KLAR_FOR_OPPSTART) and
-                (TiltakshistorikkDeltakelse.startDato lessEq idag)) or
-                ((TiltakshistorikkDeltakelse.status inList listOf(Status.KLAR_FOR_OPPSTART, Status.GJENNOMFORES)) and
-                    (TiltakshistorikkDeltakelse.sluttDato less idag))
+            (TiltakshistorikkDeltakelse.status eq Status.KLAR_FOR_OPPSTART) and
+                (TiltakshistorikkDeltakelse.startDato lessEq idag)
         }
         .orderBy(TiltakshistorikkDeltakelse.sakId)
         .forUpdate(ForUpdate(SKIP_LOCKED))
