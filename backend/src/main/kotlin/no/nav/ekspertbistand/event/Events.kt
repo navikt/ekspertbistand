@@ -162,6 +162,9 @@ sealed interface EventData {
      * [sektorkode] er sektorkoden til juridisk enhet på toppen av kjeden over virksomheten, fra Ereg da saken ble
      * opprettet. Null når Ereg ikke har den, og for eldre events.
      *
+     * [saksnummer] er det korte saksnummeret fra `sak.saksnummer`. Eldre events i dev ble beriket med verdien
+     * etter deploy, se `specifications/tiltaksgjennomforing_avsluttet_konsumenter.md`.
+     *
      * Konsumenter: [no.nav.ekspertbistand.event.handlers.VarsleArbeidsgiverSakOpprettet] og
      * [no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkProjection].
      */
@@ -169,6 +172,7 @@ sealed interface EventData {
     @SerialName("sakOpprettet")
     data class SakOpprettet(
         val sakId: String,
+        val saksnummer: String,
         val soknad: SoknadDomainV1,
         val adressebeskyttelse: Adressebeskyttelse? = null,
         val skjermet: Boolean = false,

@@ -26,6 +26,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.datetime.CurrentDate
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -65,6 +66,7 @@ class OpprettSakTest {
 
         val opprettet = events.filterIsInstance<EventData.SakOpprettet>().single()
         assertEquals(sak.sakId.toString(), opprettet.sakId)
+        assertEquals(sak.saksnummer, opprettet.saksnummer)
         assertEquals(soknad, opprettet.soknad)
         assertNull(opprettet.adressebeskyttelse)
         assertFalse(opprettet.skjermet)
@@ -181,12 +183,33 @@ class OpprettSakTest {
     @Test
     fun `SakOpprettet fra før sektorkode fantes leses med null`() = testApplicationWithDatabase {
         val soknad = lagreSoknad(it.config.jdbcDatabase)
-        val gammelJson = Json.Default.encodeToString<EventData>(EventData.SakOpprettet(sakId = "1", soknad = soknad))
+        val gammelJson = Json.Default.encodeToString<EventData>(
+            EventData.SakOpprettet(sakId = "1", saksnummer = "2026/1000001", soknad = soknad)
+        )
         assertTrue("sektorkode" !in gammelJson)
 
         val data = assertIs<EventData.SakOpprettet>(Json.Default.decodeFromString<EventData>(gammelJson))
 
         assertNull(data.sektorkode)
+    }
+
+    @Test
+    fun `eksisterende sak uten saksnummer gir unrecoverable error uten events`() = testApplicationWithDatabase {
+        val database = it.config.jdbcDatabase
+        val soknad = lagreSoknad(database)
+        transaction(database) {
+            SakTable.insert {
+                it[soknadId] = UUID.fromString(soknad.id)
+                it[status] = Saksstatus.OPPRETTET.name
+                it[kildeTilBehandling] = KildeTilBehandling.ARENA.name
+            }
+        }
+
+        val result = opprettSak(database).handle(journalfoert(soknad, behandlendeEnhetId = "4242"))
+
+        assertIs<EventHandledResult.UnrecoverableError>(result)
+        assertNull(hentSak(database, soknad).behandlendeEnhet)
+        assertTrue(hentEvents(database).isEmpty())
     }
 
     @Test

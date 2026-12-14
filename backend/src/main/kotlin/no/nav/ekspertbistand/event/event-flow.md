@@ -285,6 +285,7 @@ flowchart TD
     e_SakTildeltBeslutter -.-> p_SaksbehandlingsstatistikkProjection
     e_SakTildeltSaksbehandler -.-> p_SaksbehandlingsstatistikkProjection
     e_SoknadInnsendt -.-> p_SaksbehandlingsstatistikkProjection
+    e_TiltaksgjennomforingAvsluttet -.-> p_SaksbehandlingsstatistikkProjection
     e_VedtakFattet -.-> p_SaksbehandlingsstatistikkProjection
     e_SoknadAvlystIArena -.-> p_SoknadBehandletForsinkelseProjection
     e_SoknadInnsendt -.-> p_SoknadBehandletForsinkelseProjection

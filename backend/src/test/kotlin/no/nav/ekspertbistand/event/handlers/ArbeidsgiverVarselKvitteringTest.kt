@@ -103,7 +103,7 @@ class ArbeidsgiverVarselKvitteringTest {
 
     private fun sakOpprettet() = Event(
         2L,
-        EventData.SakOpprettet(sakId = "11111111-1111-1111-1111-111111111111", soknad = soknad),
+        EventData.SakOpprettet(sakId = "11111111-1111-1111-1111-111111111111", saksnummer = "2026/1000001", soknad = soknad),
     )
 
     private fun godkjent() = Event(

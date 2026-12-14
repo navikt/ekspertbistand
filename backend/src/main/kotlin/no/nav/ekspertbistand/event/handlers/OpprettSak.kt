@@ -75,8 +75,8 @@ class OpprettSak(
         }
 
         val tidspunkt = clock.now()
-        val sakId = transaction(database) {
-            val sakId = opprettSakForSoknad(
+        val (sakId, saksnummer) = transaction(database) {
+            val (sakId, saksnummer) = opprettSakForSoknad(
                 soknadId = soknadId,
                 behandlendeEnhet = behandlendeEnhet,
                 kommunenummer = event.data.virksomhetKommunenummer,
@@ -85,6 +85,10 @@ class OpprettSak(
                 sektorkode = sektorkode,
                 tidspunkt = tidspunkt,
             ) ?: return@transaction null
+            if (saksnummer == null) {
+                rollback()
+                return@transaction sakId to null
+            }
             publishEventQueue(
                 EventData.SakOppdatert(
                     sakId = sakId.toString(),
@@ -98,6 +102,7 @@ class OpprettSak(
             publishEventQueue(
                 EventData.SakOpprettet(
                     sakId = sakId.toString(),
+                    saksnummer = saksnummer,
                     soknad = event.data.soknad,
                     adressebeskyttelse = adressebeskyttelse,
                     skjermet = skjermet,
@@ -105,8 +110,11 @@ class OpprettSak(
                 )
             )
             idempotencyGuard.guard(event, opprettSakSubtask)
-            sakId
+            sakId to saksnummer
         } ?: return unrecoverableError("Søknad $soknadId finnes ikke, kan ikke opprette sak")
+        if (saksnummer == null) {
+            return unrecoverableError("Sak $sakId for søknad $soknadId mangler saksnummer")
+        }
 
         logger.info("Opprettet sak {} for søknad {}", sakId, soknadId)
         return success()
@@ -130,7 +138,7 @@ class OpprettSak(
         /**
          * Oppretter sak for søknaden (`OPPRETTET`, kilde `EKSPERTBISTAND`) med [behandlendeEnhet], [kommunenummer],
          * [adressebeskyttelse], [skjermet], [sektorkode], et nytt saksnummer ([nesteSaksnummer]) og alle vilkår, og
-         * returnerer `sakId`. Idempotent på `soknad_id`: finnes saken allerede (for eksempel opprettet av
+         * returnerer `sakId` og saksnummeret. Saksnummeret er null bare for en Arena-sak uten saksnummer. Idempotent på `soknad_id`: finnes saken allerede (for eksempel opprettet av
          * [no.nav.ekspertbistand.event.projections.SakProjection]), settes enhet, kommune, flagg og sektorkode bare hvis
          * enheten mangler, og saksnummeret endres ikke. Et nummer fra sekvensen går da tapt, og det gir bare et hull i serien.
          * Returnerer null hvis søknaden ikke finnes. Må kalles i en pågående transaksjon.
@@ -143,7 +151,7 @@ class OpprettSak(
             skjermet: Boolean,
             sektorkode: String?,
             tidspunkt: Instant,
-        ): UUID? {
+        ): Pair<UUID, String?>? {
             val soknadFinnes = !SoknadTable.select(SoknadTable.id).where { SoknadTable.id eq soknadId }.empty()
             if (!soknadFinnes) return null
 
@@ -169,9 +177,10 @@ class OpprettSak(
                 it[sistEndret] = tidspunkt
             }
 
-            val sakId = SakTable.select(SakTable.sakId).where { SakTable.soknadId eq soknadId }.single()[SakTable.sakId]
+            val sak = SakTable.select(SakTable.sakId, SakTable.saksnummer).where { SakTable.soknadId eq soknadId }.single()
+            val sakId = sak[SakTable.sakId]
             opprettVilkarForSak(sakId)
-            return sakId
+            return sakId to sak[SakTable.saksnummer]
         }
     }
 }

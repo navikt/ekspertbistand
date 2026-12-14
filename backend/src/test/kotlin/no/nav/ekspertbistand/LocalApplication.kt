@@ -53,7 +53,9 @@ import no.nav.ekspertbistand.sokos.configureKontoregisterApiV1
 import no.nav.ekspertbistand.statistikk.AdressebeskyttedeBehandlinger
 import no.nav.ekspertbistand.statistikk.AdressebeskyttelseOppslag
 import no.nav.ekspertbistand.statistikk.PdlAdressebeskyttelseOppslag
+import no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkRad
 import no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkSkriver
+import no.nav.ekspertbistand.statistikk.TiltaksdeltakelseRad
 import no.nav.ekspertbistand.tilgangsmaskin.*
 import no.nav.ekspertbistand.tilsagndata.configureTilsagnDataApiV1
 import no.nav.ekspertbistand.vedlegg.configureVedleggApiV1
@@ -649,7 +651,12 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                 )
             }
             provide(FagsakIdService::class)
-            provide<SaksbehandlingsstatistikkSkriver> { SaksbehandlingsstatistikkSkriver { } }
+            provide<SaksbehandlingsstatistikkSkriver> {
+                object : SaksbehandlingsstatistikkSkriver {
+                    override fun skriv(rad: SaksbehandlingsstatistikkRad) {}
+                    override fun skriv(rad: TiltaksdeltakelseRad) {}
+                }
+            }
             provide<AdressebeskyttedeBehandlinger> {
                 object : AdressebeskyttedeBehandlinger {
                     override fun registrer(behandlingIder: Collection<String>) = Unit

@@ -24,6 +24,7 @@ class EventDataAggregateRootIdTest {
             TestEventData.soknadKopiDeltakerDistribuert to soknadRoot,
             EventData.SakOpprettet(
                 "11111111-1111-1111-1111-111111111111",
+                "2026/1000001",
                 TestEventData.sampleSoknad,
                 Adressebeskyttelse.FORTROLIG,
                 skjermet = true,

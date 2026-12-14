@@ -59,6 +59,7 @@ class VarsleArbeidsgiverSakOpprettetTest {
             data = EventData.SakOpprettet(
                 soknad = soknad1,
                 sakId = UUID.randomUUID().toString(),
+                saksnummer = "2026/1000001",
             )
         )
         assertIs<EventHandledResult.Success>(handler.handle(event))
@@ -79,6 +80,7 @@ class VarsleArbeidsgiverSakOpprettetTest {
             data = EventData.SakOpprettet(
                 soknad = soknad1,
                 sakId = UUID.randomUUID().toString(),
+                saksnummer = "2026/1000001",
             )
         )
         assertIs<EventHandledResult.TransientError>(handler.handle(event))
@@ -100,6 +102,7 @@ class VarsleArbeidsgiverSakOpprettetTest {
                 data = EventData.SakOpprettet(
                     soknad = soknad1,
                     sakId = UUID.randomUUID().toString(),
+                    saksnummer = "2026/1000001",
                 )
             )
             assertIs<EventHandledResult.TransientError>(handler.handle(event)) // Sak velykket, beskjed feilet

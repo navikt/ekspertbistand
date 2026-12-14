@@ -2,13 +2,14 @@ package no.nav.ekspertbistand.statistikk
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
-import no.nav.ekspertbistand.arena.EKSPERTBISTAND_TILTAKSKODE
 import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventLog
 import no.nav.ekspertbistand.event.LoggedEvent.Companion.tilLoggedEvent
 import no.nav.ekspertbistand.event.ProcessingStatus.COMPLETED
+import no.nav.ekspertbistand.event.domain.TiltaksgjennomforingAvsluttetArsakDomain
 import no.nav.ekspertbistand.event.projections.EventLogProjectionBuilder
+import no.nav.ekspertbistand.infrastruktur.datoIOslo
 import no.nav.ekspertbistand.norg.BehandlendeEnhetService
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.ReturArsak
@@ -16,6 +17,8 @@ import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.saksbehandling.SisteForelopigVedtakRef
 import no.nav.ekspertbistand.saksbehandling.beslutningHindring
 import no.nav.ekspertbistand.saksbehandling.saksstatus
+import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding
+import no.nav.ekspertbistand.tiltakshistorikk.statusForStartDato
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.less
@@ -27,9 +30,9 @@ import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /**
- * Bygger meldinger til felles saksbehandlingsstatistikk (Team Sak) og tiltaksstatistikk i datavarehuset
- * fra event-loggen, og skriver dem til BigQuery. Se `README.md` i samme pakke og
- * `specifications/saksbehandlingsstatistikk.md`.
+ * Bygger meldinger til felles saksbehandlingsstatistikk (Team Sak) og tiltaksdeltakelser (Team Oppfølging)
+ * i datavarehuset fra event-loggen, og skriver dem til BigQuery. Se `README.md` i samme pakke,
+ * `specifications/saksbehandlingsstatistikk.md` og `specifications/tiltaksgjennomforing_avsluttet_konsumenter.md`.
  *
  * Behandlingen er søknadsbehandlingen, med søknad-id som `behandling_id`. Bare saker opprettet av
  * [no.nav.ekspertbistand.event.handlers.OpprettSak] (kilde EKSPERTBISTAND) rapporteres. Arena-saker
@@ -38,10 +41,14 @@ import kotlin.time.Instant
  * Tilstanden lagres ikke. Den bygges for hver event fra tidligere eventer i loggen med samme
  * aggregatrot, som er søknad-id-en. Hver event som endrer meldingsinnholdet gir én ny rad.
  *
- * Adressebeskyttelse: før hver rad skrives slår vi opp gjeldende gradering i PDL. Alle graderinger (kode 6 og 7)
+ * Deltakelsestabellen får én rad for innvilget [EventData.VedtakFattet] og én for
+ * [EventData.TiltaksgjennomforingAvsluttet]. Startstatusen regnes fra vedtaksdatoen, ikke dagens dato, så
+ * projeksjonen gir samme rader når den kjøres på nytt. `GJENNOMFORES` på startdatoen legges til i viewet.
+ *
+ * Adressebeskyttelse: før radene fra en hendelse skrives, slår vi opp gjeldende gradering i PDL én gang. Alle graderinger (kode 6 og 7)
  * teller, det samme gjør adressebeskyttelse ved saksopprettelse ([adressebeskyttetVedOpprettelse]). Behandlende
- * enhet brukes ikke som signal. En adressebeskyttet behandling registreres i [adressebeskyttede] før raden skrives,
- * slik at viewet vi deler holder hele behandlingen utenfor, også rader skrevet før personen fikk adressebeskyttelse.
+ * enhet brukes ikke som signal. En adressebeskyttet behandling registreres i [adressebeskyttede] før radene skrives,
+ * slik at begge viewene vi deler holder hele behandlingen utenfor, også rader skrevet før personen fikk adressebeskyttelse.
  * [Adressebeskyttelseskontroll] fanger dem som får adressebeskyttelse etter siste hendelse.
  *
  * Resending: bump versjonen i [name]. Projeksjonen leser loggen på nytt fra start og skriver nye rader
@@ -54,7 +61,7 @@ class SaksbehandlingsstatistikkProjection(
     private val adressebeskyttelse: AdressebeskyttelseOppslag,
     private val adressebeskyttede: AdressebeskyttedeBehandlinger,
 ) : EventLogProjectionBuilder(database) {
-    override val name = "Saksbehandlingsstatistikk-v1"
+    override val name = "Saksbehandlingsstatistikk-v2"
 
     private val versjon = System.getenv("NAIS_APP_IMAGE")?.substringAfterLast(':') ?: "lokal"
 
@@ -63,17 +70,58 @@ class SaksbehandlingsstatistikkProjection(
         val behandlingId = event.aggregateRootId
 
         val forrige = tilstandFor(behandlingId, event.id)
-        val overgang = nesteTilstand(forrige, event.id, event.data, eventTimestamp) ?: return
+        val overgang = nesteTilstand(forrige, event.id, event.data, eventTimestamp)
 
-        val melding = overgang.tilstand.meldingsinnhold() ?: return
-        if (melding == forrige?.meldingsinnhold()) return
+        val melding = overgang?.tilstand?.meldingsinnhold()?.takeIf { it != forrige?.meldingsinnhold() }
+        val deltakelse = deltakelsesinnhold(forrige, overgang, event.data)
+        if (melding == null && deltakelse == null) return
 
-        val adressebeskyttet = overgang.tilstand.adressebeskyttetVedOpprettelse ||
-            runBlocking { adressebeskyttelse.harAdressebeskyttelse(melding.fnr) }
+        val tilstand = overgang?.tilstand ?: checkNotNull(forrige)
+        val fnr = checkNotNull(tilstand.fnr) { "Behandling $behandlingId mangler fnr" }
+        val adressebeskyttet = tilstand.adressebeskyttetVedOpprettelse ||
+            runBlocking { adressebeskyttelse.harAdressebeskyttelse(fnr) }
         if (adressebeskyttet) adressebeskyttede.registrer(listOf(behandlingId))
-        val utgaende = if (adressebeskyttet) melding.maskert() else melding
 
-        skriver.skriv(rad(behandlingId, utgaende, overgang.hendelseTid, event.id))
+        if (melding != null) {
+            val utgaende = if (adressebeskyttet) melding.maskert() else melding
+            skriver.skriv(rad(behandlingId, utgaende, checkNotNull(overgang).hendelseTid, event.id))
+        }
+        if (deltakelse != null) {
+            val utgaende = if (adressebeskyttet) deltakelse.maskert() else deltakelse
+            skriver.skriv(deltakelsesrad(behandlingId, utgaende, event.id))
+        }
+    }
+
+    /**
+     * Innholdet i deltakelsesraden for hendelsen, eller null når hendelsen ikke endrer deltakelsen. Bare innvilgede
+     * vedtak gir deltakelse. [EventData.TiltaksgjennomforingAvsluttet] kommer bare for innvilgede saker, så mangler
+     * vedtaket, er dataene i ustand, og projeksjonen stopper til feilen er rettet.
+     */
+    private fun deltakelsesinnhold(
+        forrige: BehandlingTilstand?,
+        overgang: Overgang?,
+        data: EventData,
+    ): Deltakelsesinnhold? = when (data) {
+        is EventData.VedtakFattet -> overgang?.tilstand
+            ?.takeIf { it.saksstatus == Saksstatus.INNVILGET }
+            ?.let { t ->
+                t.deltakelsesinnhold(
+                    status = statusForStartDato(t.startdato(), datoIOslo(data.tidspunkt)),
+                    arsak = DeltakelseArsak.VEDTAK_FATTET,
+                    hendelseTid = data.tidspunkt,
+                )
+            }
+
+        is EventData.TiltaksgjennomforingAvsluttet -> checkNotNull(
+            forrige?.takeIf { it.saksstatus == Saksstatus.INNVILGET }
+        ) { "Sak ${data.sakId} er avsluttet uten innvilget vedtak i statistikken" }
+            .deltakelsesinnhold(
+                status = EkspertbistandDeltakelseMelding.Status.AVSLUTTET,
+                arsak = data.arsak.tilArsak(),
+                hendelseTid = data.tidspunkt,
+            )
+
+        else -> null
     }
 
     /** Tilstanden etter alle fullførte eventer for behandlingen med lavere id enn [eventId]. */
@@ -94,7 +142,7 @@ class SaksbehandlingsstatistikkProjection(
         SaksbehandlingsstatistikkRad(
             sekvensnummer = eventId,
             sakId = melding.sakId,
-            sakNummer = melding.sakId,
+            sakNummer = melding.saksnummer,
             behandlingId = behandlingId,
             fnr = melding.fnr,
             hendelseTid = hendelseTid,
@@ -116,16 +164,31 @@ class SaksbehandlingsstatistikkProjection(
             ansvarligEnhet = melding.ansvarligEnhet,
             vedtaksloesningNavn = VEDTAKSLOESNING_NAVN,
             vedtaksloesningVersjon = versjon,
-            tiltakskodeArena = EKSPERTBISTAND_TILTAKSKODE,
-            arrangorOrgnr = melding.arrangorOrgnr,
-            estimertAntallTimer = melding.estimertAntallTimer,
-            estimertKostnad = melding.estimertKostnad,
-            ekspertVirksomhetOrgnr = melding.ekspertVirksomhetOrgnr,
-            ekspertUtdanning = melding.ekspertUtdanning,
-            ekspertKompetanse = melding.ekspertKompetanse,
-            innvilgetBelop = melding.innvilgetBelop,
-            tiltaksperiodeFra = melding.tiltaksperiodeFra,
-            tiltaksperiodeTil = melding.tiltaksperiodeTil,
+            projeksjon = name,
+        )
+
+    private fun deltakelsesrad(behandlingId: String, deltakelse: Deltakelsesinnhold, eventId: Long) =
+        TiltaksdeltakelseRad(
+            sekvensnummer = eventId,
+            deltakelseId = deltakelse.sakId,
+            saksnummer = deltakelse.saksnummer,
+            behandlingId = behandlingId,
+            fnr = deltakelse.fnr,
+            tiltakskode = TILTAKSKODE,
+            arrangorOrgnr = deltakelse.arrangorOrgnr,
+            startdato = deltakelse.startdato,
+            sluttdato = deltakelse.sluttdato,
+            status = deltakelse.status.name,
+            arsak = deltakelse.arsak.name,
+            opprettetTid = deltakelse.opprettetTid,
+            hendelseTid = deltakelse.hendelseTid,
+            meldingTid = Clock.System.now(),
+            innvilgetBelop = deltakelse.innvilgetBelop,
+            estimertAntallTimer = deltakelse.estimertAntallTimer,
+            estimertKostnad = deltakelse.estimertKostnad,
+            ekspertVirksomhetOrgnr = deltakelse.ekspertVirksomhetOrgnr,
+            ekspertUtdanning = deltakelse.ekspertUtdanning,
+            ekspertKompetanse = deltakelse.ekspertKompetanse,
             projeksjon = name,
         )
 
@@ -134,6 +197,7 @@ class SaksbehandlingsstatistikkProjection(
         const val SAK_YTELSE = "EKSPERTBISTAND"
         const val SAK_UTLAND = "NASJONAL"
         const val BEHANDLING_TYPE = "SOKNAD"
+        const val TILTAKSKODE = "EKSPERTBISTAND"
 
         /** Verdien i geo-lokaliserende felter når søker har adressebeskyttelse (kode 6 eller 7). */
         const val MASKERT = "-5"
@@ -147,7 +211,8 @@ class SaksbehandlingsstatistikkProjection(
             is EventData.SakTildeltBeslutter,
             is EventData.ForelopigVedtakSendtTilBeslutter,
             is EventData.ForelopigVedtakReturnert,
-            is EventData.VedtakFattet -> true
+            is EventData.VedtakFattet,
+            is EventData.TiltaksgjennomforingAvsluttet -> true
 
             else -> false
         }
@@ -184,6 +249,7 @@ fun nesteTilstand(
         return Overgang(
             t.copy(
                 sakId = data.sakId,
+                saksnummer = data.saksnummer,
                 fnr = data.soknad.ansatt.fnr,
                 registrertTid = eventTimestamp,
                 forventetOppstartTid = data.soknad.behovForBistand.startdato,
@@ -308,6 +374,19 @@ enum class BehandlingMetode {
     MANUELL,
 }
 
+/** Hvorfor deltakelsen fikk statusen sin. Kodeverket står i `README.md` i samme pakke. */
+enum class DeltakelseArsak {
+    VEDTAK_FATTET,
+    PERIODE_STARTET,
+    SLUTTDATO_PASSERT,
+    SLUTTRAPPORT_BEKREFTET,
+}
+
+fun TiltaksgjennomforingAvsluttetArsakDomain.tilArsak(): DeltakelseArsak = when (this) {
+    TiltaksgjennomforingAvsluttetArsakDomain.SLUTTDATO_PASSERT -> DeltakelseArsak.SLUTTDATO_PASSERT
+    TiltaksgjennomforingAvsluttetArsakDomain.SLUTTRAPPORT_BEKREFTET -> DeltakelseArsak.SLUTTRAPPORT_BEKREFTET
+}
+
 private val ForelopigUtfall.statistikkResultat: StatistikkResultat
     get() = when (this) {
         ForelopigUtfall.INNVILGE -> StatistikkResultat.INNVILGET
@@ -331,6 +410,7 @@ data class BehandlingTilstand(
     val mottattTid: Instant,
     val ansvarligEnhet: String? = null,
     val sakId: String? = null,
+    val saksnummer: String? = null,
     val fnr: String? = null,
     val registrertTid: Instant? = null,
     val forventetOppstartTid: LocalDate? = null,
@@ -388,13 +468,14 @@ data class BehandlingTilstand(
     /** Feltene i meldingen som avgjør om hendelsen er relevant, før maskering. Null før saken er registrert. */
     fun meldingsinnhold(): Meldingsinnhold? {
         val sakId = sakId ?: return null
+        val saksnummer = saksnummer ?: return null
         val fnr = fnr ?: return null
         val registrertTid = registrertTid ?: return null
         val status = status ?: return null
-        val estimertKostnad = estimertKostnad ?: return null
 
         return Meldingsinnhold(
             sakId = sakId,
+            saksnummer = saksnummer,
             fnr = fnr,
             mottattTid = mottattTid,
             registrertTid = registrertTid,
@@ -408,22 +489,41 @@ data class BehandlingTilstand(
             saksbehandler = saksbehandler,
             ansvarligBeslutter = beslutter,
             ansvarligEnhet = ansvarligEnhet,
-            arrangorOrgnr = arrangorOrgnr,
+        )
+    }
+
+    fun startdato(): LocalDate = checkNotNull(tiltaksperiodeFra) { "Sak $sakId er innvilget uten tiltaksperiode" }
+
+    /** Deltakelsen etter et innvilget vedtak. */
+    fun deltakelsesinnhold(
+        status: EkspertbistandDeltakelseMelding.Status,
+        arsak: DeltakelseArsak,
+        hendelseTid: Instant,
+    ): Deltakelsesinnhold =
+        Deltakelsesinnhold(
+            sakId = checkNotNull(sakId),
+            saksnummer = checkNotNull(saksnummer),
+            fnr = checkNotNull(fnr),
+            arrangorOrgnr = checkNotNull(arrangorOrgnr),
+            startdato = startdato(),
+            sluttdato = checkNotNull(tiltaksperiodeTil) { "Sak $sakId er innvilget uten tiltaksperiode" },
+            status = status,
+            arsak = arsak,
+            opprettetTid = checkNotNull(ferdigbehandletTid),
+            hendelseTid = hendelseTid,
+            innvilgetBelop = innvilgetBelop,
             estimertAntallTimer = estimertAntallTimer,
             estimertKostnad = estimertKostnad,
             ekspertVirksomhetOrgnr = ekspertVirksomhetOrgnr,
             ekspertUtdanning = ekspertUtdanning,
             ekspertKompetanse = ekspertKompetanse,
-            innvilgetBelop = innvilgetBelop,
-            tiltaksperiodeFra = tiltaksperiodeFra,
-            tiltaksperiodeTil = tiltaksperiodeTil,
         )
-    }
 }
 
 @OptIn(ExperimentalTime::class)
 data class Meldingsinnhold(
     val sakId: String,
+    val saksnummer: String,
     val fnr: String,
     val mottattTid: Instant,
     val registrertTid: Instant,
@@ -437,15 +537,6 @@ data class Meldingsinnhold(
     val saksbehandler: String?,
     val ansvarligBeslutter: String?,
     val ansvarligEnhet: String?,
-    val arrangorOrgnr: String?,
-    val estimertAntallTimer: Int?,
-    val estimertKostnad: Int,
-    val ekspertVirksomhetOrgnr: String?,
-    val ekspertUtdanning: String?,
-    val ekspertKompetanse: String?,
-    val innvilgetBelop: Int?,
-    val tiltaksperiodeFra: LocalDate?,
-    val tiltaksperiodeTil: LocalDate?,
 ) {
     /**
      * Meldingen ved adressebeskyttelse (kode 6 eller 7): felt som kan avsløre hvor personen bor, blir `-5`.
@@ -458,10 +549,34 @@ data class Meldingsinnhold(
             saksbehandler = masker(saksbehandler),
             ansvarligBeslutter = masker(ansvarligBeslutter),
             ansvarligEnhet = masker(ansvarligEnhet),
-            arrangorOrgnr = masker(arrangorOrgnr),
-            ekspertVirksomhetOrgnr = masker(ekspertVirksomhetOrgnr),
         )
     }
+}
+
+@OptIn(ExperimentalTime::class)
+data class Deltakelsesinnhold(
+    val sakId: String,
+    val saksnummer: String,
+    val fnr: String,
+    val arrangorOrgnr: String,
+    val startdato: LocalDate,
+    val sluttdato: LocalDate,
+    val status: EkspertbistandDeltakelseMelding.Status,
+    val arsak: DeltakelseArsak,
+    val opprettetTid: Instant,
+    val hendelseTid: Instant,
+    val innvilgetBelop: Int?,
+    val estimertAntallTimer: Int?,
+    val estimertKostnad: Int?,
+    val ekspertVirksomhetOrgnr: String?,
+    val ekspertUtdanning: String?,
+    val ekspertKompetanse: String?,
+) {
+    /** Som [Meldingsinnhold.maskert]: orgnumrene kan avsløre hvor personen bor. Viewet viser dem aldri. */
+    fun maskert() = copy(
+        arrangorOrgnr = SaksbehandlingsstatistikkProjection.MASKERT,
+        ekspertVirksomhetOrgnr = ekspertVirksomhetOrgnr?.let { SaksbehandlingsstatistikkProjection.MASKERT },
+    )
 }
 
 /**

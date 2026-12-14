@@ -773,6 +773,7 @@ object TestEventData {
         soknadKopiDeltakerDistribuert,
         EventData.SakOpprettet(
             sakId = "11111111-1111-1111-1111-111111111111",
+            saksnummer = "2026/1000001",
             soknad = sampleSoknad,
             adressebeskyttelse = Adressebeskyttelse.FORTROLIG,
             skjermet = true,
