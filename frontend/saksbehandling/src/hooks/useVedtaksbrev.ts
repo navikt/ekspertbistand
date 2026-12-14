@@ -4,19 +4,14 @@ import {
   SAKSBEHANDLING_FORELOPIG_VEDTAK_BREV_URL,
   SAKSBEHANDLING_FORELOPIG_VEDTAK_FORHANDSVISNING_URL,
 } from "../utils/constants";
-import { HttpError } from "../utils/http";
-import { hentPdf, useObjectUrl } from "./usePdf";
+import type { HttpError } from "../utils/http";
+import { hentLagretPdf, hentPdf, useObjectUrl, utenRevalidering } from "./usePdf";
 import type { ForelopigVedtakInput } from "./useForelopigVedtak";
 
 export type Mottaker = "deltaker" | "arbeidsgiver";
 
 export const vedtaksbrevFilnavn = (mottaker: Mottaker, fattet: boolean) =>
   fattet ? `Vedtak - ${mottaker}.pdf` : `Foreløpig vedtak - ${mottaker}.pdf`;
-
-// Handleren lagrer vedtaket kort tid etter 202 (EventManager poller hvert 100. ms), så GET kan gi
-// 404 rett etter innsending.
-const MAKS_FORSOK_VED_404 = 5;
-const VENT_FOR_NYTT_FORSOK_MS = 300;
 
 type ForhandsvisningNokkel = [url: string, mottaker: Mottaker, body: string];
 type LagretNokkel = [url: string, versjon: number];
@@ -28,22 +23,7 @@ const hentForhandsvisning = ([url, mottaker, body]: ForhandsvisningNokkel) =>
     body,
   });
 
-async function hentLagret([url]: LagretNokkel): Promise<Blob> {
-  for (let forsok = 0; ; forsok++) {
-    try {
-      return await hentPdf(url);
-    } catch (e) {
-      if (!(e instanceof HttpError) || e.status !== 404 || forsok >= MAKS_FORSOK_VED_404) throw e;
-      await new Promise((resolve) => setTimeout(resolve, VENT_FOR_NYTT_FORSOK_MS * 2 ** forsok));
-    }
-  }
-}
-
-const utenRevalidering = {
-  revalidateIfStale: false,
-  revalidateOnFocus: false,
-  revalidateOnReconnect: false,
-};
+const hentLagret = ([url]: LagretNokkel) => hentLagretPdf(url);
 
 function useForhandsvistBrev(sakId: string, mottaker: Mottaker, body: string) {
   const swr = useSWR<Blob, HttpError, ForhandsvisningNokkel>(

@@ -1,0 +1,11 @@
+{
+  "dato": "11. desember 2026",
+  "deltaker": {
+    "navn": "Ola Testdeltaker"
+  },
+  "arbeidsgiver": {
+    "navn": "Eksempel Bedrift AS",
+    "orgnr": "123456780"
+  },
+  "tekst": "Søknaden gjelder et tiltak som ikke kan få tilskudd til ekspertbistand."
+}

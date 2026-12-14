@@ -3,6 +3,7 @@ package no.nav.ekspertbistand.statistikk
 import com.google.cloud.bigquery.Field
 import kotlinx.datetime.LocalDate
 import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.event.EventData.SoknadAvsluttetUtenVedtak
 import no.nav.ekspertbistand.event.EventQueue
 import no.nav.ekspertbistand.event.TestEventData
 import no.nav.ekspertbistand.event.domain.VedtakDomain
@@ -202,6 +203,74 @@ class SaksbehandlingsstatistikkProjectionTest {
     }
 
     @Test
+    fun `trukket soknad under behandling avslutter behandlingen med resultat TRUKKET`() = medDb {
+        val soknad = soknad()
+        registrer(soknad, enhet = "0315")
+        publishAndFinalize(tildeltSaksbehandler(soknad, saksbehandler, tid(1)))
+        publishAndFinalize(avsluttetUtenVedtak(soknad, SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_TRUKKET, tid(2)))
+        pollAlt()
+
+        val siste = meldinger(soknad).last()
+        assertEquals(
+            listOf("REGISTRERT", "UNDER_BEHANDLING", "AVSLUTTET"),
+            meldinger(soknad).map { it.behandlingStatus },
+        )
+        assertEquals("TRUKKET", siste.behandlingResultat)
+        assertNull(siste.resultatBegrunnelse)
+        assertEquals("MANUELL", siste.behandlingMetode)
+        assertEquals(saksbehandler, siste.saksbehandler)
+        assertEquals(tid(2), siste.ferdigbehandletTid)
+        assertEquals(tid(2), siste.hendelseTid)
+    }
+
+    @Test
+    fun `avvist soknad hos beslutter nuller resultatet fra det forelopige vedtaket`() = medDb {
+        val soknad = soknad()
+        registrer(soknad, enhet = "0315")
+        publishAndFinalize(tildeltSaksbehandler(soknad, saksbehandler, tid(1)))
+        publishAndFinalize(forelopigVedtak(soknad, ForelopigUtfall.INNVILGE, tid(2), belop = 5000))
+        publishAndFinalize(tildeltBeslutter(soknad, beslutter, tid(3)))
+        publishAndFinalize(avsluttetUtenVedtak(soknad, SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_AVVIST, tid(4)))
+        pollAlt()
+
+        val siste = meldinger(soknad).last()
+        assertEquals("AVSLUTTET", siste.behandlingStatus)
+        assertEquals("AVVIST", siste.behandlingResultat)
+        assertEquals(beslutter, siste.ansvarligBeslutter)
+        assertEquals(tid(4), siste.ferdigbehandletTid)
+        assertNull(siste.innvilgetBelop)
+        assertNull(siste.tiltaksperiodeFra)
+        assertNull(siste.tiltaksperiodeTil)
+    }
+
+    @Test
+    fun `avslutning uten vedtak som handleren avviser gir ingen melding`() = medDb {
+        val registrert = soknad()
+        registrer(registrert, enhet = "0315")
+        publishAndFinalize(avsluttetUtenVedtak(registrert, SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_TRUKKET, tid(1)))
+
+        val vedtatt = soknad()
+        registrer(vedtatt, enhet = "0315")
+        publishAndFinalize(tildeltSaksbehandler(vedtatt, saksbehandler, tid(1)))
+        publishAndFinalize(forelopigVedtak(vedtatt, ForelopigUtfall.AVSLAA, tid(2)))
+        publishAndFinalize(tildeltBeslutter(vedtatt, beslutter, tid(3)))
+        publishAndFinalize(vedtak(vedtatt, versjon = 1, Saksstatus.AVSLATT, beslutter, tid(4)))
+        publishAndFinalize(avsluttetUtenVedtak(vedtatt, SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_AVVIST, tid(5)))
+
+        val trukket = soknad()
+        registrer(trukket, enhet = "0315")
+        publishAndFinalize(tildeltSaksbehandler(trukket, saksbehandler, tid(1)))
+        publishAndFinalize(avsluttetUtenVedtak(trukket, SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_TRUKKET, tid(2)))
+        publishAndFinalize(avsluttetUtenVedtak(trukket, SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_AVVIST, tid(3)))
+        pollAlt()
+
+        assertEquals(listOf("REGISTRERT"), meldinger(registrert).map { it.behandlingStatus })
+        assertEquals("AVSLATT", meldinger(vedtatt).last().behandlingResultat)
+        assertEquals(tid(4), meldinger(vedtatt).last().ferdigbehandletTid)
+        assertEquals(listOf(null, null, "TRUKKET"), meldinger(trukket).map { it.behandlingResultat })
+    }
+
+    @Test
     fun `adressebeskyttelse i PDL maskerer geo-lokaliserende felter uansett enhet`() = medDb {
         val soknad = soknad(fnr = "02020254321").let { it.copy(ekspert = it.ekspert.copy(virksomhetOrgnr = "912345678")) }
         adressebeskyttede += soknad.ansatt.fnr
@@ -373,6 +442,15 @@ class SaksbehandlingsstatistikkProjectionTest {
         returnertAvNavn = "Navn $beslutter",
         tidspunkt = tidspunkt,
     )
+
+    private fun avsluttetUtenVedtak(soknad: SoknadDomainV1, arsak: SoknadAvsluttetUtenVedtak.Arsak, tidspunkt: Instant) =
+        TestEventData.soknadAvsluttetUtenVedtak(
+            sakId = UUID.randomUUID().toString(),
+            soknadId = soknad.id!!,
+            arsak = arsak,
+            avsluttetAvIdent = saksbehandler,
+            tidspunkt = tidspunkt,
+        )
 
     private fun vedtak(soknad: SoknadDomainV1, versjon: Int, utfall: Saksstatus, ident: String, tidspunkt: Instant) =
         TestEventData.vedtakFattet(

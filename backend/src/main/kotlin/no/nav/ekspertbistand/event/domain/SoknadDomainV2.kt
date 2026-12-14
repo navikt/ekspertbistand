@@ -28,7 +28,7 @@ data class SoknadDomainV2(
 ) {
     @Suppress("EnumEntryName")
     @Serializable
-    enum class Status { innsendt, godkjent, avlyst, avslatt }
+    enum class Status { innsendt, godkjent, avlyst, avslatt, trukket, avvist }
 
     @Serializable
     data class Virksomhet(

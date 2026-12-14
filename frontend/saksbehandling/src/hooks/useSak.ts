@@ -40,11 +40,24 @@ export type Vedtak = {
   fattetTidspunkt: string;
 };
 
+export type AvsluttUtenVedtakArsak = "SOKNAD_TRUKKET" | "SOKNAD_AVVIST";
+
+/** Speiler `AvsluttUtenVedtakDTO` i backend. Tekstene kan inneholde helseopplysninger. */
+export type AvsluttUtenVedtak = {
+  arsak: AvsluttUtenVedtakArsak;
+  tekstDeltaker: string;
+  tekstArbeidsgiver: string;
+  avsluttetAvNavn: string;
+  tidspunkt: string;
+};
+
 export type SakDetaljer = SakInfo & {
   soknad: SoknadDetaljer;
   forelopigVedtak: ForelopigVedtak | null;
   sisteRetur: Retur | null;
   vedtak: Vedtak | null;
+  /** Satt når søknaden er trukket tilbake eller avvist. */
+  avsluttUtenVedtak: AvsluttUtenVedtak | null;
   /** Kostnadsstedet skjemaet for foreløpig vedtak starter med. Behandlende enhet, eller for saker hos Nav Vikafossen enheten saken hadde fått uten adressebeskyttelse. Null når enheten ikke er et kostnadssted. */
   foreslattKostnadssted: string | null;
   /** Når refusjonskrav og sluttrapport ble mottatt, eller null. */

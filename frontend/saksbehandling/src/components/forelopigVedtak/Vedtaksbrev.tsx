@@ -40,14 +40,14 @@ function ForhandsvisteBrev({ sakId, vedtak }: { sakId: string; vedtak: Forelopig
   return <Brev {...useVedtaksbrevForhandsvisning(sakId, vedtak)} />;
 }
 
-type BrevProps = {
+export type BrevProps = {
   deltaker?: PdfFil;
   arbeidsgiver?: PdfFil;
   isLoading: boolean;
   error?: Error;
 };
 
-function Brev({ deltaker, arbeidsgiver, isLoading, error }: BrevProps) {
+export function Brev({ deltaker, arbeidsgiver, isLoading, error }: BrevProps) {
   if (error) {
     return (
       <Alert variant="warning" size="small">
