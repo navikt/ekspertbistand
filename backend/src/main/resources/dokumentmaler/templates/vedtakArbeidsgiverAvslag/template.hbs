@@ -1,31 +1,35 @@
 {{> felles/brevHodeArbeidsgiver}}
 
-<div class="avsnitt">
+<div class="brev">
 
 <h1>Avslag på søknaden om tilskudd til ekspertbistand</h1>
 
 <p>Nav har avslått søknaden deres om tilskudd til ekspertbistand.</p>
 
-<table>
+<table class="fakta">
     <tr>
-        <td class="td02">Ansatt</td>
-        <td>{{deltaker.navn}}</td>
+        <th scope="row">Ansatt</th>
+        <td>{{deltaker.navn}}, {{deltaker.fnr}}</td>
+    </tr>
+    <tr>
+        <th scope="row">Ansvarlig ekspert</th>
+        <td>{{ekspert.navn}}, {{ekspert.virksomhet}}</td>
     </tr>
     {{#if tiltaksperiode}}
     <tr>
-        <td class="td02">Planlagt tiltaksperiode</td>
+        <th scope="row">Planlagt tiltaksperiode</th>
         <td>{{tiltaksperiode.fra}} til {{tiltaksperiode.til}}</td>
     </tr>
     {{/if}}
     {{#if soknadssum}}
     <tr>
-        <td class="td02">Beløp dere har søkt om</td>
+        <th scope="row">Beløp dere har søkt om</th>
         <td>Opptil {{soknadssum}} kroner</td>
     </tr>
     {{/if}}
 </table>
 
-<h3>Begrunnelsen for avslaget</h3>
+<h2>Begrunnelsen for avslaget</h2>
 <p>{{begrunnelse}}</p>
 
 <p>Nav har vurdert søknaden etter folketrygdloven § 8-7a femte ledd og forskrift om tilskudd til ekspertbistand.</p>

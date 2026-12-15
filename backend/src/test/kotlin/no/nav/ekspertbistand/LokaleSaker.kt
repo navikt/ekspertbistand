@@ -26,6 +26,7 @@ import no.nav.ekspertbistand.saksbehandling.Vilkar
 import no.nav.ekspertbistand.saksbehandling.VilkarsvurderingRequest
 import no.nav.ekspertbistand.saksbehandling.Virksomhetstype
 import no.nav.ekspertbistand.saksbehandling.hentSakIdForSoknad
+import no.nav.ekspertbistand.saksbehandling.hentSaksnummer
 import no.nav.ekspertbistand.saksbehandling.saksstatus
 import no.nav.ekspertbistand.soknad.SoknadTable
 import no.nav.ekspertbistand.soknad.encodeStringList
@@ -742,6 +743,7 @@ private fun behandlingseventer(sak: LokalSak, sakId: String): List<EventData> {
             soknad = checkNotNull(findSoknadDomainV2ById(sak.soknadId, filterForArbeidsgiver = false)),
             sak = SakDomain(
                 sakId = sakId,
+                saksnummer = hentSaksnummer(UUID.fromString(sakId)),
                 status = SakDomain.Status.TIL_BESLUTNING,
                 kildeTilBehandling = SakDomain.KildeTilBehandling.EKSPERTBISTAND,
                 behandlendeEnhet = sak.virksomhet.enhet.nummer,

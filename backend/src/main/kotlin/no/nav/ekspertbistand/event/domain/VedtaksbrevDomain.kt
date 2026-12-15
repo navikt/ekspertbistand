@@ -7,13 +7,16 @@ import kotlinx.serialization.Serializable
  * kan brevet rendres på nytt fra eventen alene. Verdiene er tekst, så brevet blir likt selv om formateringen
  * eller reglene for beløp og refusjonsfrist endres senere.
  *
- * Deltakers navn og begrunnelsen kan ha personopplysninger og helseopplysninger, og skal ikke logges.
+ * Deltakers navn og fødselsnummer og begrunnelsen kan ha personopplysninger og helseopplysninger, og skal ikke
+ * logges.
  */
 @Serializable
 data class VedtaksbrevDomain(
     val dato: String,
+    val saksnummer: String?,
     val deltaker: Deltaker,
     val arbeidsgiver: Arbeidsgiver,
+    val ekspert: Ekspert,
     val soknadssum: String?,
     val innvilgetBelop: String?,
     val tiltaksperiode: Periode?,
@@ -23,7 +26,10 @@ data class VedtaksbrevDomain(
     val saksbehandler: String?,
 ) {
     @Serializable
-    data class Deltaker(val navn: String)
+    data class Deltaker(val navn: String, val fnr: String)
+
+    @Serializable
+    data class Ekspert(val navn: String, val virksomhet: String)
 
     @Serializable
     data class Arbeidsgiver(val navn: String, val orgnr: String)

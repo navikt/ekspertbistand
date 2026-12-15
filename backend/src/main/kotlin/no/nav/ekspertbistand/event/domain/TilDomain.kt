@@ -158,8 +158,10 @@ fun ForelopigVedtakDTO.tilDomain() = VedtakDomain(
 
 fun VedtaksbrevData.tilDomain() = VedtaksbrevDomain(
     dato = dato,
-    deltaker = VedtaksbrevDomain.Deltaker(navn = deltaker.navn),
+    saksnummer = saksnummer,
+    deltaker = VedtaksbrevDomain.Deltaker(navn = deltaker.navn, fnr = deltaker.fnr),
     arbeidsgiver = VedtaksbrevDomain.Arbeidsgiver(navn = arbeidsgiver.navn, orgnr = arbeidsgiver.orgnr),
+    ekspert = VedtaksbrevDomain.Ekspert(navn = ekspert.navn, virksomhet = ekspert.virksomhet),
     soknadssum = soknadssum,
     innvilgetBelop = innvilgetBelop,
     tiltaksperiode = tiltaksperiode?.let { VedtaksbrevDomain.Periode(fra = it.fra, til = it.til) },
@@ -172,8 +174,10 @@ fun VedtaksbrevData.tilDomain() = VedtaksbrevDomain(
 /** Malene tar [VedtaksbrevData], så brevet må tilbake fra domain for å rendres på nytt. */
 fun VedtaksbrevDomain.tilVedtaksbrevData() = VedtaksbrevData(
     dato = dato,
-    deltaker = VedtaksbrevData.Deltaker(navn = deltaker.navn),
+    saksnummer = saksnummer,
+    deltaker = VedtaksbrevData.Deltaker(navn = deltaker.navn, fnr = deltaker.fnr),
     arbeidsgiver = VedtaksbrevData.Arbeidsgiver(navn = arbeidsgiver.navn, orgnr = arbeidsgiver.orgnr),
+    ekspert = VedtaksbrevData.Ekspert(navn = ekspert.navn, virksomhet = ekspert.virksomhet),
     soknadssum = soknadssum,
     innvilgetBelop = innvilgetBelop,
     tiltaksperiode = tiltaksperiode?.let { VedtaksbrevData.Periode(fra = it.fra, til = it.til) },
@@ -202,6 +206,7 @@ fun hentSakDomain(sakId: UUID, behandlendeEnhetNavn: String?): SakDomain? {
     val behandlendeEnhet = rad[SakTable.behandlendeEnhet] ?: return null
     return SakDomain(
         sakId = sakId.toString(),
+        saksnummer = rad[SakTable.saksnummer],
         status = Saksstatus.valueOf(rad[SakTable.status]).tilDomain(),
         kildeTilBehandling = KildeTilBehandling.valueOf(rad[SakTable.kildeTilBehandling]).tilDomain(),
         behandlendeEnhet = behandlendeEnhet,

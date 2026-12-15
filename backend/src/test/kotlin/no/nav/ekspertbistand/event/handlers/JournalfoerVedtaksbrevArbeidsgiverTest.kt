@@ -226,6 +226,7 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
             val html = gotenberg.html.single()
             assertEquals(sladdet, SLADDET_NAVN in html)
             assertEquals(!sladdet, "Deltaker Fra Eventen" in html)
+            assertEquals(!sladdet, event.data.soknad.ansatt.fnr in html, "fødselsnummeret sladdes sammen med navnet")
 
             val kvittering = journalfoert(database).single()
             assertEquals(adressebeskyttelse, kvittering.adressebeskyttelse)
@@ -236,11 +237,11 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
         }
 
     @Test
-    fun `deltakers navn sladdes ved strengt fortrolig adresse`() =
+    fun `deltakers navn og fødselsnummer sladdes ved strengt fortrolig adresse`() =
         sladding(SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG, skjermet = false, sladdet = true)
 
     @Test
-    fun `deltakers navn sladdes ved fortrolig adresse`() =
+    fun `deltakers navn og fødselsnummer sladdes ved fortrolig adresse`() =
         sladding(SakDomain.Adressebeskyttelse.FORTROLIG, skjermet = false, sladdet = true)
 
     @Test

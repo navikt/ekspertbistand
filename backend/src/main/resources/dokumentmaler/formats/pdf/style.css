@@ -143,21 +143,95 @@ h4 + h4 {
     margin-top: 32pt;
 }
 
-.avsnitt p + p,
-.avsnitt p + table,
-.avsnitt table + p,
-.avsnitt p + ul,
-.avsnitt ul + p {
-    margin-top: 8pt;
+/*
+ * Brev etter Aksels visuelle retningslinjer for brev (aksel.nav.no/god-praksis/artikler/visuelle-retningslinjer-for-brev).
+ * Bare malene med .brev og .brevhode bruker reglene, så eldre maler ser ut som før.
+ * Retningslinjene måler i px på et A4-ark på 595 x 842, som tilsvarer pt her.
+ */
+.brevhode {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 32pt 0;
 }
 
-.avsnitt ul {
-    margin: 4pt 0 0 0;
-}
-
-.avsnitt li {
+.brevhode td {
     font-size: 11pt;
     line-height: 16pt;
+    padding: 0;
+    vertical-align: bottom;
+}
+
+.brevhode td.hoyre {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.brev h1 {
+    margin: 0 0 26pt 0;
+}
+
+.brev h2,
+.brev h3,
+.brev h4 {
+    margin: 0 0 6pt 0;
+}
+
+.brev * + h2,
+.brev * + h3,
+.brev * + h4 {
+    margin-top: 26pt;
+}
+
+.brev p + p,
+.brev p + table,
+.brev table + p,
+.brev p + ul,
+.brev ul + p {
+    margin-top: 16pt;
+}
+
+.brev ul {
+    margin: 0;
+    padding-left: 16pt;
+}
+
+.brev li {
+    font-size: 11pt;
+    line-height: 16pt;
+}
+
+.brev table.fakta {
+    border-collapse: collapse;
+    width: 100%;
+}
+
+.brev table.fakta th,
+.brev table.fakta td {
+    font-size: 11pt;
+    line-height: 16pt;
+    text-align: left;
+    vertical-align: top;
+    padding: 4pt 8pt;
+}
+
+.brev table.fakta th {
+    font-weight: 600;
+    border: 1pt solid #000000;
+    background-color: #e6f0ff;
+    width: 40%;
+}
+
+.brev table.fakta td {
+    font-weight: 400;
+    border: 1pt solid #6f7785;
+}
+
+.brev table.fakta tr:nth-child(even) td {
+    background-color: #f5f6f7;
+}
+
+.brev .signatur {
+    margin: 32pt 0 40pt 0;
 }
 
 .bold {

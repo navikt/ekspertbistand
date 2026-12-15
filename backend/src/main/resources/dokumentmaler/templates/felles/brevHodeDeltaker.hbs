@@ -1,10 +1,16 @@
-<p style="text-align:center;font-size:11pt;">Unntatt offentlighet, jf. offentleglova § 13</p>
-<br/>
-
-<table>
+<table class="brevhode">
     <tr>
-        <td>Til {{deltaker.navn}}</td>
-        <td class="td01">Dato: {{dato}}</td>
+        <td>Navn: {{deltaker.navn}}</td>
+        <td class="hoyre">Unntatt offentlighet, jf. offentleglova § 13</td>
     </tr>
+    <tr>
+        <td>Fødselsnummer: {{deltaker.fnr}}</td>
+        <td class="hoyre">{{#unless saksnummer}}{{dato}}{{/unless}}</td>
+    </tr>
+    {{#if saksnummer}}
+    <tr>
+        <td>Saksnummer: {{saksnummer}}</td>
+        <td class="hoyre">{{dato}}</td>
+    </tr>
+    {{/if}}
 </table>
-<br/>

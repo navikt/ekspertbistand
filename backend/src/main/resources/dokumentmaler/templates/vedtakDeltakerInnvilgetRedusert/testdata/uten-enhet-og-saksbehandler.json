@@ -1,7 +1,9 @@
 {
   "dato": "13. oktober 2026",
+  "saksnummer": "2026/1000001",
   "deltaker": {
-    "navn": "Ola Testdeltaker"
+    "navn": "Ola Testdeltaker",
+    "fnr": "12345678910"
   },
   "arbeidsgiver": {
     "navn": "Eksempel Bedrift AS",
@@ -16,5 +18,9 @@
   "refusjonsfrist": "30. juni 2027",
   "begrunnelse": "Ekspertbistand kan hjelpe deg tilbake i arbeid.\nVi har lagt vekt på det du og arbeidsgiveren din har beskrevet.",
   "navEnhet": null,
-  "saksbehandler": null
+  "saksbehandler": null,
+  "ekspert": {
+    "navn": "Eva Ekspert",
+    "virksomhet": "Ekspertene AS"
+  }
 }

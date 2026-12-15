@@ -13,6 +13,9 @@ import no.nav.ekspertbistand.dokument.utenMellomlagring
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.infrastruktur.rethrowIfCancellation
 import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
+import no.nav.ekspertbistand.saksbehandling.hentInnvilgetTilsagn
+import no.nav.ekspertbistand.saksbehandling.hentSakIdForSoknad
+import no.nav.ekspertbistand.saksbehandling.hentSaksnummer
 import no.nav.ekspertbistand.saksbehandling.refusjonsvurderingsbrevData
 import no.nav.ekspertbistand.soknad.DTO
 import no.nav.ekspertbistand.soknad.findSoknadById
@@ -44,12 +47,25 @@ class RefusjonsvedtakArbeidsgiverApi(
 
     suspend fun RoutingContext.hentBrevutkastPdf(soknadId: UUID) {
         val (soknad, vedtak) = hentMedTilgang(soknadId) ?: return
+        val sak = transaction(database) {
+            hentSakIdForSoknad(soknadId)?.let { sakId ->
+                hentInnvilgetTilsagn(sakId)?.let { tilsagn -> hentSaksnummer(sakId) to tilsagn }
+            }
+        }
+        if (sak == null) {
+            call.respond(HttpStatusCode.NotFound, "tilsagn ikke funnet")
+            return
+        }
+        val (saksnummer, tilsagn) = sak
         val data = refusjonsvurderingsbrevData(
-            deltakerNavn = soknad.ansatt.navn,
+            saksnummer = saksnummer,
+            deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
             arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
                 navn = soknad.virksomhet.virksomhetsnavn,
                 orgnr = soknad.virksomhet.virksomhetsnummer,
             ),
+            ekspert = VedtaksbrevData.Ekspert(navn = soknad.ekspert.navn, virksomhet = soknad.ekspert.virksomhet),
+            tilsagn = tilsagn,
             kravBelopKroner = (vedtak.kravBelopOre / 100).toInt(),
             godkjentBelopKroner = (vedtak.godkjentBelopOre / 100).toInt(),
             utfall = vedtak.utfall,

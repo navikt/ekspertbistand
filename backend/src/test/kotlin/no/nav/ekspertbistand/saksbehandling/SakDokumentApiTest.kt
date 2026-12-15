@@ -329,7 +329,7 @@ class SakDokumentApiTest {
             assertTrue("Til deltaker" in deltakerHtml)
             assertTrue("Til arbeidsgiver" !in deltakerHtml)
             assertTrue("Ansatt NN" in deltakerHtml)
-            assertTrue(fnr !in deltakerHtml)
+            assertTrue(fnr in deltakerHtml)
 
             val arbeidsgiver = oppsett.client.forhandsvisning(sakId, "ARBEIDSGIVER", redusertBody)
             assertPdfResponse(arbeidsgiver, "inline", "forelopig-vedtak-arbeidsgiver.pdf", stubPdf)
@@ -476,7 +476,7 @@ class SakDokumentApiTest {
             assertTrue("Til deltaker" in deltakerHtml)
             assertTrue("Til arbeidsgiver" !in deltakerHtml)
             assertTrue("Ansatt NN" in deltakerHtml)
-            assertTrue(fnr !in deltakerHtml)
+            assertTrue(fnr in deltakerHtml)
 
             val arbeidsgiver = oppsett.client.avsluttUtenVedtakForhandsvisning(
                 tilBeslutning,

@@ -1,7 +1,9 @@
 {
   "dato": "13. oktober 2026",
+  "saksnummer": "2026/1000001",
   "deltaker": {
-    "navn": "Ola Testdeltaker"
+    "navn": "Ola Testdeltaker",
+    "fnr": "12345678910"
   },
   "arbeidsgiver": {
     "navn": "Eksempel Bedrift AS",
@@ -13,5 +15,9 @@
   "refusjonsfrist": null,
   "begrunnelse": "Vilkårene for tilskudd er ikke oppfylt.",
   "navEnhet": null,
-  "saksbehandler": null
+  "saksbehandler": null,
+  "ekspert": {
+    "navn": "Eva Ekspert",
+    "virksomhet": "Ekspertene AS"
+  }
 }

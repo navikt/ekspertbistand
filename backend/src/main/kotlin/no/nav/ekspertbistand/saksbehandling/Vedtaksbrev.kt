@@ -31,13 +31,15 @@ enum class Mottaker {
 
 /**
  * Alt et vedtaksbrev kan vise. Verdiene er ferdig formatert, så malene ikke trenger helpers.
- * Fødselsnummer, kontaktperson og ekspert er bevisst ikke med.
+ * Kontaktpersonen hos arbeidsgiver er bevisst ikke med. Har deltakers fødselsnummer, så payloaden skal ikke logges.
  */
 @Serializable
 data class VedtaksbrevData(
     val dato: String,
+    val saksnummer: String?,
     val deltaker: Deltaker,
     val arbeidsgiver: Arbeidsgiver,
+    val ekspert: Ekspert,
     val soknadssum: String?,
     val innvilgetBelop: String?,
     val tiltaksperiode: Periode?,
@@ -48,7 +50,10 @@ data class VedtaksbrevData(
     val saksbehandler: String?,
 ) {
     @Serializable
-    data class Deltaker(val navn: String)
+    data class Deltaker(val navn: String, val fnr: String)
+
+    @Serializable
+    data class Ekspert(val navn: String, val virksomhet: String)
 
     @Serializable
     data class Arbeidsgiver(val navn: String, val orgnr: String)
@@ -77,8 +82,10 @@ fun vedtaksbrevMal(utfall: ForelopigUtfall, mottaker: Mottaker): String = when (
  * Tar verdiene hver for seg, så brevet ikke avhenger av hvor søknaden kommer fra.
  */
 fun vedtaksbrevData(
-    deltakerNavn: String,
+    saksnummer: String?,
+    deltaker: VedtaksbrevData.Deltaker,
     arbeidsgiver: VedtaksbrevData.Arbeidsgiver,
+    ekspert: VedtaksbrevData.Ekspert,
     soknadssum: Int?,
     utfall: ForelopigUtfall,
     belop: Int?,
@@ -103,8 +110,10 @@ fun vedtaksbrevData(
     }
     return VedtaksbrevData(
         dato = dato.somBrevdato(),
-        deltaker = VedtaksbrevData.Deltaker(navn = deltakerNavn),
+        saksnummer = saksnummer,
+        deltaker = deltaker,
         arbeidsgiver = arbeidsgiver,
+        ekspert = ekspert,
         soknadssum = soknadssum?.somBelop(),
         innvilgetBelop = innvilgetBelop?.somBelop(),
         tiltaksperiode = periode,
@@ -127,11 +136,13 @@ private val OSLO = TimeZone.of("Europe/Oslo")
  */
 @OptIn(ExperimentalTime::class)
 fun EventData.VedtakFattet.vedtaksbrev(mottaker: Mottaker): VedtaksbrevData = vedtaksbrevData(
-    deltakerNavn = soknad.ansatt.navn,
+    saksnummer = sak.saksnummer,
+    deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
     arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
         navn = soknad.virksomhet.virksomhetsnavn,
         orgnr = soknad.virksomhet.virksomhetsnummer,
     ),
+    ekspert = VedtaksbrevData.Ekspert(navn = soknad.ekspert.navn, virksomhet = soknad.ekspert.virksomhet),
     soknadssum = tolkSoknadssum(soknad.behovForBistand.estimertKostnad),
     utfall = vedtak.utfall.tilForelopigUtfall(),
     belop = vedtak.innvilgetBelop,
@@ -161,15 +172,18 @@ fun AzureAdPrincipal.enhetsnavn(enhetsnummer: String?): String? =
 
 const val SLADDET_NAVN = "***********"
 
+/** Deltakeren slik den står i et sladdet brev: navn og fødselsnummer er sladdet. */
+val SLADDET_DELTAKER = VedtaksbrevData.Deltaker(navn = SLADDET_NAVN, fnr = SLADDET_NAVN)
+
 /**
- * Sladder deltakers navn ved kode 6 og 7, som Team Tiltak gjør i tilsagnsbrevet. Brukes bare på brevet som
+ * Sladder deltakers navn og fødselsnummer ved kode 6 og 7, som Team Tiltak gjør i tilsagnsbrevet. Brukes bare på brevet som
  * journalføres: arbeidsgivermappa ligger på orgnr, så tilgangskontrollen på person i Gosys og Joark beskytter
  * ikke deltakeren der. Arbeidsgiver får brevet usladdet. Skjerming alene gir ingen sladding.
  */
 fun VedtaksbrevData.sladdVedAdressebeskyttelse(adressebeskyttelse: SakDomain.Adressebeskyttelse?): VedtaksbrevData =
     when (adressebeskyttelse) {
         SakDomain.Adressebeskyttelse.FORTROLIG,
-        SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG -> copy(deltaker = VedtaksbrevData.Deltaker(SLADDET_NAVN))
+        SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG -> copy(deltaker = SLADDET_DELTAKER)
         null -> this
     }
 

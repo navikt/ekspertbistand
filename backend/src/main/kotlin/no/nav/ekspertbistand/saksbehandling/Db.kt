@@ -132,6 +132,49 @@ fun hentInnvilgetBelopKroner(sakId: UUID): Int? =
         ?.get(ForelopigVedtakTable.innvilgetBelop)
         ?.takeIf { it > 0 }
 
+/** Saksnummeret, eller null for saker fra Arena og saker som ikke finnes. Må kalles i en transaksjon. */
+fun hentSaksnummer(sakId: UUID): String? =
+    SakTable.select(SakTable.saksnummer)
+        .where { SakTable.sakId eq sakId }
+        .singleOrNull()
+        ?.get(SakTable.saksnummer)
+
+/** Det innvilgede tilsagnet slik refusjonsbrevet viser det. */
+@OptIn(ExperimentalTime::class)
+data class InnvilgetTilsagn(
+    val tiltaksperiodeFra: LocalDate,
+    val tiltaksperiodeTil: LocalDate,
+    val innvilgetBelopKroner: Int,
+    val fattetTidspunkt: Instant,
+)
+
+/**
+ * Tilsagnet fra beslutters innvilgede vedtak på saken. Null når saken ikke har et innvilget vedtak med
+ * tiltaksperiode og beløp. Må kalles i en transaksjon.
+ */
+@OptIn(ExperimentalTime::class)
+fun hentInnvilgetTilsagn(sakId: UUID): InnvilgetTilsagn? =
+    VedtakTable
+        .join(ForelopigVedtakTable, JoinType.INNER, VedtakTable.forelopigVedtakId, ForelopigVedtakTable.id)
+        .select(
+            VedtakTable.utfall,
+            VedtakTable.fattetTidspunkt,
+            ForelopigVedtakTable.innvilgetBelop,
+            ForelopigVedtakTable.tiltaksperiodeFra,
+            ForelopigVedtakTable.tiltaksperiodeTil,
+        )
+        .where { VedtakTable.sakId eq sakId }
+        .singleOrNull()
+        ?.takeIf { it[VedtakTable.utfall] == Saksstatus.INNVILGET.name }
+        ?.let {
+            InnvilgetTilsagn(
+                tiltaksperiodeFra = it[ForelopigVedtakTable.tiltaksperiodeFra] ?: return null,
+                tiltaksperiodeTil = it[ForelopigVedtakTable.tiltaksperiodeTil] ?: return null,
+                innvilgetBelopKroner = it[ForelopigVedtakTable.innvilgetBelop] ?: return null,
+                fattetTidspunkt = it[VedtakTable.fattetTidspunkt],
+            )
+        }
+
 /** Må kalles i en transaksjon. Returnerer null hvis søknaden ikke har sak. */
 fun hentSakIdForSoknad(soknadId: UUID): UUID? =
     SakTable.select(SakTable.sakId)

@@ -163,7 +163,7 @@ class JournalfoerVedtaksbrevDeltakerTest {
 
             val html = gotenberg.html.single()
             assertContains(html, overskrift)
-            assertContains(html, "Til Deltaker Fra Eventen")
+            assertContains(html, "Navn: Deltaker Fra Eventen")
             assertContains(html, "Fra Eventen AS")
             assertContains(html, "Begrunnelse til deltaker")
             assertFalse("Begrunnelse til arbeidsgiver" in html, "brevet har bare begrunnelsen til deltakeren")

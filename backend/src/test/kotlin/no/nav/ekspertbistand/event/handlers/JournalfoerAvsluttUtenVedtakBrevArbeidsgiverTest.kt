@@ -141,7 +141,7 @@ class JournalfoerAvsluttUtenVedtakBrevArbeidsgiverTest {
 
         val html = gotenberg.html.single()
         assertContains(html, overskrift)
-        assertContains(html, "Til Fra Eventen AS")
+        assertContains(html, "Mottaker: Fra Eventen AS")
         assertContains(html, event.data.tekstArbeidsgiver)
         assertFalse(event.data.tekstDeltaker in html, "brevet har bare teksten til arbeidsgiveren")
         assertContains(html, "11. desember 2026", message = "brevdato er tidspunkt i Oslo-tid")
