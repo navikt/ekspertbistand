@@ -95,7 +95,7 @@ legges til senere.
 
 **Mal `soknadKopiDeltaker`:**
 
-- Side 1 er infoskrivet. Hodet gjenbruker `felles/vedtakHodeDeltaker`
+- Side 1 er infoskrivet. Hodet står i malen
   («Unntatt offentlighet», «Til {navn}» og dato). Teksten er fra kort 695,
   skrevet om til HTML. Lenkene skrives som faste `https://www.nav.no/...`-URL-er,
   fordi `DokumentmalTest` bare tillater `https://` (kortet har `http://`).

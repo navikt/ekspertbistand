@@ -33,6 +33,22 @@ Malene her rendres med Handlebars til HTML. Gotenberg (Chromium) gjør HTML-en o
 4. Render lokalt med `RenderDokumentmaler` og se på PDF-en.
 5. Be om review fra noen i teamet på både malen og payloaden.
 
+## Felles deler
+
+Teksten til et brev står i malen til brevet. Fag skriver hvert brev for seg, og et brev skal kunne endres uten at andre brev endres.
+
+En del hører hjemme i `felles/` bare når den skal være lik i minst tre maler, eller når to maler må vise nøyaktig det samme innholdet:
+
+| Del | Brukes av | Hvorfor felles |
+|---|---|---|
+| `brevHodeArbeidsgiver` | vedtak, refusjon, avvist og trukket til arbeidsgiver | Samme hode i alle brev til arbeidsgiver |
+| `brevHodeDeltaker` | vedtak, avvist og trukket til deltaker | Samme hode i alle brev til deltaker |
+| `vedtakArbeidsgiverAvslutning` | vedtak og refusjon til arbeidsgiver | Klage, personopplysninger, veiledning og kontakt skal være like |
+| `vedtakDeltakerAvslutning` | vedtak til deltaker | Klage, innsyn, personopplysninger, veiledning og kontakt skal være like |
+| `soknadInnhold` | `soknad`, `soknadKopiDeltaker` | Kopien til deltaker skal vise nøyaktig samme søknad |
+
+Ikke lag felles deler inne i andre felles deler. Er en tekst bare lik i to brev, kopier den.
+
 ## Hvor reglene håndheves
 
 | Regel | Håndheves av |
