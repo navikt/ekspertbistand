@@ -211,7 +211,7 @@ function Skjema({
   return (
     <VStack gap="space-24">
       <RadioGroup
-        legend="Vurdering"
+        legend={`Vurdering (${antallOppfylt} av ${vilkår.length} vilkår oppfylt)`}
         value={utfall ?? ""}
         onChange={(verdi: ForelopigUtfall) => oppdater({ utfall: verdi })}
         error={feilFor("utfall")}
@@ -226,9 +226,7 @@ function Skjema({
               u === "INNVILGE" && innvilgeSperret && sats ? innvilgeSperretTekst(sats) : undefined
             }
           >
-            {u === "INNVILGE"
-              ? `${UTFALL_TEKST[u]} (${antallOppfylt} av ${vilkår.length} vilkår oppfylt)`
-              : UTFALL_TEKST[u]}
+            {UTFALL_TEKST[u]}
           </Radio>
         ))}
       </RadioGroup>
