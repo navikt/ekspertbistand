@@ -16,7 +16,9 @@ async function bredde(page: Page) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("sidepanelet for logg og notater kan dras bredere med tastaturet", async ({ page }) => {
+test("sidepanelet for logg og notater kan dras bredere med tastaturet og beholder bredden", async ({
+  page,
+}) => {
   await openMockedPage(page, sakUrl);
 
   await loggKnapp(page).click();
@@ -38,5 +40,5 @@ test("sidepanelet for logg og notater kan dras bredere med tastaturet", async ({
   await expect(skillelinje(page)).toHaveCount(0);
 
   await loggKnapp(page).click();
-  await expect.poll(() => bredde(page)).toBeCloseTo(standard, -1);
+  await expect.poll(() => bredde(page)).toBeCloseTo(justert, 0);
 });
