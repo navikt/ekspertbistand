@@ -72,7 +72,7 @@ private val log = LoggerFactory.getLogger("SakDokumentApi")
  * GET  …/refusjon/{refusjonskravId}/forelopig-vurdering/brev lager et utkast til brevet for nyeste krav.
  *     Et `KONTROLLERT` krav gir brevet slik det blir når saksbehandler godkjenner. Ellers brukes siste
  *     lagrede vurdering. 404 for andre statuser.
- *     Etter godkjenning får brevet overskriften «Vedtak - refusjon» og vedtaksdato.
+ *     Før godkjenning er brevet merket «Foreløpig vurdering». Etter godkjenning får det vedtaksdato.
  */
 @OptIn(ExperimentalTime::class)
 suspend fun Application.configureSakDokumentApiV1() {
