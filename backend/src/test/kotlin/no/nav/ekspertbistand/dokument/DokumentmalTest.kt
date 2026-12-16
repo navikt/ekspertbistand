@@ -19,6 +19,7 @@ import no.nav.ekspertbistand.saksbehandling.tolkSoknadssum
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrevData
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
@@ -143,8 +144,12 @@ class DokumentmalTest {
                             assertTrue("Ekspert Navn, Ekspertselskap" in rendret, "arbeidsgiverbrevet mangler eksperten")
                         }
                         assertTrue(data.begrunnelse == null || data.begrunnelse!! in rendret, "brevet mangler begrunnelsen")
-                        if (!avslag && (mottaker == Mottaker.ARBEIDSGIVER || utfall == ForelopigUtfall.INNVILGE_REDUSERT)) {
+                        if (!avslag && mottaker == Mottaker.ARBEIDSGIVER) {
                             assertTrue(requireNotNull(data.innvilgetBelop) in rendret, "brevet mangler beløpet")
+                        }
+                        if (mottaker == Mottaker.DELTAKER && utfall == ForelopigUtfall.INNVILGE_REDUSERT) {
+                            assertFalse(requireNotNull(data.soknadssum) in rendret, "deltakerbrevet skal ikke vise søknadsbeløpet")
+                            assertFalse(requireNotNull(data.innvilgetBelop) in rendret, "deltakerbrevet skal ikke vise innvilget beløp")
                         }
                         if (!avslag && mottaker == Mottaker.ARBEIDSGIVER) {
                             assertTrue("30. september 2025" in rendret, "arbeidsgiverbrevet mangler refusjonsfristen")
