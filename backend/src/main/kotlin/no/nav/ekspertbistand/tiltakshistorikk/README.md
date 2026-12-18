@@ -65,7 +65,7 @@ sletter deltakelsen.
 
 ## Slik virker det
 
-- `PubliserDeltakelseTilTiltakshistorikk` lytter på `VedtakFattet`. Den lagrer deltakelsen i
+- `PubliserDeltakelseTilTiltakshistorikk` lytter på `VedtakLagret`. Den lagrer deltakelsen i
   `tiltakshistorikk_deltakelse` og legger meldingen i `tiltakshistorikk_outbox`, i samme transaksjon.
   Startstatusen regnes fra datoen vedtaket ble fattet, så et nytt forsøk dagen etter gir samme
   melding.

@@ -5,6 +5,7 @@ package no.nav.ekspertbistand.event.handlers
 import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventHandledResult
 import no.nav.ekspertbistand.event.TestEventData
+import no.nav.ekspertbistand.event.tilVedtakLagret
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
 import no.nav.ekspertbistand.sak.LagretSak

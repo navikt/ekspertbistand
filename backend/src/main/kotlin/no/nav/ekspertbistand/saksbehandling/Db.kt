@@ -454,8 +454,8 @@ enum class BeslutningHindring {
 }
 
 /**
- * Den ene regelen for om en beslutning kan tas på saken. Brukes av API-et, handlerne og
- * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet], så alle svarer likt.
+ * Den ene regelen for om en beslutning kan tas på saken. Brukes av API-et og handlerne, så alle
+ * svarer likt.
  * [fattetAvIdent] er null ved retur, som ikke sjekker habilitet. Mangler foreløpig vedtak, avvises
  * beslutningen (fail-closed). Returnerer null når beslutningen kan tas.
  */
@@ -551,29 +551,6 @@ fun returnerForelopigVedtak(data: EventData.ForelopigVedtakReturnert, eventId: L
         it[sistEndret] = data.tidspunkt
     }
     return true
-}
-
-/** Utfallet i vedtaket som ble lagret for eventen, eller null. Må kalles i en pågående transaksjon. */
-fun hentVedtakUtfallForEvent(eventId: Long): Saksstatus? =
-    VedtakTable.select(VedtakTable.utfall)
-        .where { VedtakTable.eventId eq eventId }
-        .singleOrNull()
-        ?.let { Saksstatus.valueOf(it[VedtakTable.utfall]) }
-
-/**
- * Om [EventData.VedtakFattet] fortsatt kan lagres av [fattVedtak], slik saken står nå.
- * Må kalles i en pågående transaksjon.
- */
-fun vedtakKanFattes(data: EventData.VedtakFattet): Boolean {
-    val soknadId = UUID.fromString(data.soknadId)
-    val sak = SakTable.select(SakTable.sakId, SakTable.status)
-        .where { SakTable.soknadId eq soknadId }
-        .singleOrNull()
-        ?: return false
-    val siste = hentSisteForelopigVedtakRef(sak[SakTable.sakId])
-    return beslutningHindring(
-        Saksstatus.valueOf(sak[SakTable.status]), siste, data.forelopigVedtakVersjon, data.fattetAvIdent,
-    ) == null
 }
 
 /** Sakene blant [sakIder] som har minst én retur. Må kalles i en pågående transaksjon. */

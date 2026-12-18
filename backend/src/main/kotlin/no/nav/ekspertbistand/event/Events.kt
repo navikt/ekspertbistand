@@ -1023,21 +1023,6 @@ sealed interface EventData {
         }
 
         override val aggregateRootId: String get() = soknadId
-
-        /** [VedtakLagret] med de samme feltene og [vedtakId] fra `vedtak.id`. */
-        fun tilVedtakLagret(vedtakId: Long) = VedtakLagret(
-            vedtakId = vedtakId,
-            sakId = sakId,
-            soknadId = soknadId,
-            forelopigVedtakVersjon = forelopigVedtakVersjon,
-            utfall = utfall,
-            fattetAvIdent = fattetAvIdent,
-            fattetAvNavn = fattetAvNavn,
-            tidspunkt = tidspunkt,
-            soknad = soknad,
-            sak = sak,
-            vedtak = vedtak,
-        )
     }
 
     /**

@@ -157,8 +157,9 @@ data class VedtakLagret(
   har de samme personopplysningene som `VedtakFattet`, og lister konsumentene.
 - KDoc på `VedtakFattet` lister bare `FattVedtak` som konsument, og peker til
   `VedtakLagret`.
-- `fun VedtakFattet.tilVedtakLagret(vedtakId: Long): VedtakLagret` kopierer
-  feltene.
+- `FattVedtak` bygger `VedtakLagret` med et eksplisitt `EventData.VedtakLagret(...)`-kall,
+  slik at `EventFlowDiagram` finner publiseringen. Testene har en
+  `tilVedtakLagret(vedtakId)`-extension i `TestEventData.kt`.
 
 ### 2. `FattVedtak` publiserer `VedtakLagret`
 
@@ -167,7 +168,7 @@ data class VedtakLagret(
   feil), idempotens-raden skrives, og handleren gir `Success` uten å lagre.
 - `fattVedtak(data, eventId, forelopigVedtakId)` bare lagrer og returnerer
   `Long?`. Id-en hentes fra `insertIgnore` når raden ble satt inn, ellers null.
-- `FattVedtak` publiserer `data.tilVedtakLagret(vedtakId)` og `SakOppdatert` i
+- `FattVedtak` publiserer `VedtakLagret` med `vedtakId` og `SakOppdatert` i
   samme transaksjon som lagringen og idempotens-raden. Når vedtaket er hindret
   eller `fattVedtak` gir null, publiseres ingenting, som i dag.
 
@@ -246,7 +247,7 @@ Kjør `mvn test` i `backend`.
 
 | Fil | Endring |
 |-----|---------|
-| `backend/src/main/kotlin/no/nav/ekspertbistand/event/Events.kt` | Ny `VedtakLagret`, `tilVedtakLagret`, KDoc på `VedtakFattet` |
+| `backend/src/main/kotlin/no/nav/ekspertbistand/event/Events.kt` | Ny `VedtakLagret`, KDoc på `VedtakFattet` |
 | `backend/src/main/kotlin/no/nav/ekspertbistand/event/handlers/FattVedtak.kt` | Publiserer `VedtakLagret` |
 | `backend/src/main/kotlin/no/nav/ekspertbistand/event/handlers/BestillTilsagnIOebs.kt` | `VedtakLagret`, tidlig retur ved avslag, oppslag på `vedtakId` |
 | `backend/src/main/kotlin/no/nav/ekspertbistand/event/handlers/PubliserDeltakelseTilTiltakshistorikk.kt` | `VedtakLagret` |

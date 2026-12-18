@@ -963,3 +963,18 @@ object TestEventData {
         oebsFakturaStatusMottatt,
     )
 }
+
+/** [EventData.VedtakLagret] med de samme feltene som [this] og [vedtakId], slik `FattVedtak` publiserer den. */
+fun EventData.VedtakFattet.tilVedtakLagret(vedtakId: Long) = EventData.VedtakLagret(
+    vedtakId = vedtakId,
+    sakId = sakId,
+    soknadId = soknadId,
+    forelopigVedtakVersjon = forelopigVedtakVersjon,
+    utfall = utfall,
+    fattetAvIdent = fattetAvIdent,
+    fattetAvNavn = fattetAvNavn,
+    tidspunkt = tidspunkt,
+    soknad = soknad,
+    sak = sak,
+    vedtak = vedtak,
+)

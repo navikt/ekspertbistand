@@ -70,7 +70,21 @@ class FattVedtak(
 
                 val vedtakId = fattVedtak(data, event.id, forelopig.id)
                 if (vedtakId != null) {
-                    publishEventQueue(data.tilVedtakLagret(vedtakId))
+                    publishEventQueue(
+                        EventData.VedtakLagret(
+                            vedtakId = vedtakId,
+                            sakId = data.sakId,
+                            soknadId = data.soknadId,
+                            forelopigVedtakVersjon = data.forelopigVedtakVersjon,
+                            utfall = data.utfall,
+                            fattetAvIdent = data.fattetAvIdent,
+                            fattetAvNavn = data.fattetAvNavn,
+                            tidspunkt = data.tidspunkt,
+                            soknad = data.soknad,
+                            sak = data.sak,
+                            vedtak = data.vedtak,
+                        ),
+                    )
                     publishEventQueue(
                         EventData.SakOppdatert(
                             sakId = sak.sakId.toString(),

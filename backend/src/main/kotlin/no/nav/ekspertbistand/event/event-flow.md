@@ -84,6 +84,7 @@ flowchart TD
     e_TiltaksgjennomforingAvsluttet(["TiltaksgjennomforingAvsluttet"]):::event
     e_TiltaksgjennomforingOpprettet(["TiltaksgjennomforingOpprettet"]):::event
     e_VedtakFattet(["VedtakFattet"]):::event
+    e_VedtakLagret(["VedtakLagret"]):::event
     e_VedtaksbrevArbeidsgiverJournalfoert(["VedtaksbrevArbeidsgiverJournalfoert"]):::event
     e_VedtaksbrevDeltakerDistribuert(["VedtaksbrevDeltakerDistribuert"]):::event
     e_VedtaksbrevDeltakerJournalfoert(["VedtaksbrevDeltakerJournalfoert"]):::event
@@ -173,6 +174,7 @@ flowchart TD
     h_DistribuerVedtaksbrevDeltaker --> e_VedtaksbrevDeltakerDistribuert
     h_EndreSaksnotat --> e_SakOppdatert
     h_FattVedtak --> e_SakOppdatert
+    h_FattVedtak --> e_VedtakLagret
     s_ForelopigVedtakApi --> e_ForelopigVedtakSendtTilBeslutter
     h_FrigjoerSak --> e_SakOppdatert
     h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver --> e_AvsluttUtenVedtakBrevArbeidsgiverJournalfoert
@@ -242,7 +244,7 @@ flowchart TD
     e_ArbeidsgiverVarsletVedtakFattet --> h_ArbeidsgiverVarsletVedtakFattetNoop
     e_TiltaksgjennomforingAvsluttet --> h_AvsluttDeltakelseITiltakshistorikk
     e_AvsluttUtenVedtakBrevDeltakerDistribuert --> h_AvsluttUtenVedtakBrevDeltakerDistribuertNoop
-    e_VedtakFattet --> h_BestillTilsagnIOebs
+    e_VedtakLagret --> h_BestillTilsagnIOebs
     e_AvsluttUtenVedtakBrevDeltakerJournalfoert --> h_DistribuerAvsluttUtenVedtakBrevDeltaker
     e_SoknadKopiDeltakerJournalfoert --> h_DistribuerSoknadKopiDeltaker
     e_VedtaksbrevDeltakerJournalfoert --> h_DistribuerVedtaksbrevDeltaker
@@ -257,8 +259,8 @@ flowchart TD
     e_SoknadInnsendt --> h_JournalfoerSoknadKopiDeltaker
     e_TilskuddsbrevMottatt --> h_JournalfoerTilskuddsbrev
     e_TilskuddsbrevMottattKildeAltinn --> h_JournalfoerTilskuddsbrevKildeAltinn
-    e_VedtakFattet --> h_JournalfoerVedtaksbrevArbeidsgiver
-    e_VedtakFattet --> h_JournalfoerVedtaksbrevDeltaker
+    e_VedtakLagret --> h_JournalfoerVedtaksbrevArbeidsgiver
+    e_VedtakLagret --> h_JournalfoerVedtaksbrevDeltaker
     e_RefusjonskravSendtTilBeslutter --> h_LagreForelopigRefusjonsvurdering
     e_ForelopigVedtakSendtTilBeslutter --> h_LagreForelopigVedtak
     e_RefusjonskravKontrollert --> h_LagreRefusjonskravKontrollert
@@ -275,12 +277,12 @@ flowchart TD
     e_InnsendtSoknadJournalfoert --> h_OpprettSak
     e_SaksnotatOpprettet --> h_OpprettSaksnotat
     e_InnsendtSoknadJournalfoert --> h_OpprettTiltaksgjennomfoeringForInnsendtSoknad
-    e_VedtakFattet --> h_PubliserDeltakelseTilTiltakshistorikk
+    e_VedtakLagret --> h_PubliserDeltakelseTilTiltakshistorikk
     e_ForelopigVedtakReturnert --> h_ReturnerForelopigVedtak
     e_RefusjonskravReturnert --> h_ReturnerRefusjonsvurdering
     e_SoknadAvlystIArena --> h_SettAvlystSoknadStatus
     e_TilskuddsbrevJournalfoert --> h_SettGodkjentSoknadStatus
-    e_VedtakFattet --> h_SettSoknadStatusVedtakFattet
+    e_VedtakLagret --> h_SettSoknadStatusVedtakFattet
     e_SakOppdatert --> h_SkrivSakslogg
     e_OebsBestillingStatusMottatt --> h_SkrivSaksloggForOebsBestillingStatus
     e_RefusjonskravMottatt --> h_SkrivSaksloggForRefusjonskrav
