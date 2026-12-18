@@ -61,12 +61,6 @@ class BestillTilsagnIOebsTest {
         OebsBestillingReferanse.selectAll().toList()
     }
 
-    /** Kjører [FattVedtak] på [fattet] og gir [EventData.VedtakLagret] den publiserte. */
-    private suspend fun lagreVedtak(database: Database, fattet: EventData.VedtakFattet): Event<EventData.VedtakLagret> {
-        assertIs<EventHandledResult.Success>(FattVedtak(database).handle(Event(1L, fattet)))
-        return Event(2L, hentVedtakLagret(database).single())
-    }
-
     @Test
     fun `innvilget vedtak bestiller tilsagnet i OeBS`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase

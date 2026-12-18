@@ -76,6 +76,12 @@ internal fun hentVedtakLagret(database: Database): List<EventData.VedtakLagret> 
         .filterIsInstance<EventData.VedtakLagret>()
 }
 
+/** Kjører [FattVedtak] på [fattet] og gir [EventData.VedtakLagret] som ble publisert. */
+internal suspend fun lagreVedtak(database: Database, fattet: EventData.VedtakFattet): Event<EventData.VedtakLagret> {
+    assertIs<EventHandledResult.Success>(FattVedtak(database).handle(Event(1L, fattet)))
+    return Event(2L, hentVedtakLagret(database).single())
+}
+
 @OptIn(ExperimentalTime::class)
 internal fun vedtakFattet(
     sak: LagretSak,

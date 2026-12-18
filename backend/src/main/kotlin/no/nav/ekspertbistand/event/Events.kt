@@ -996,10 +996,8 @@ sealed interface EventData {
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
      * Konsumenter: [no.nav.ekspertbistand.event.handlers.FattVedtak],
-     * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet],
-     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver],
-     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker] og
-     * [no.nav.ekspertbistand.event.handlers.PubliserDeltakelseTilTiltakshistorikk].
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver] og
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker].
      * [no.nav.ekspertbistand.event.handlers.FattVedtak] publiserer [VedtakLagret] når vedtaket er lagret.
      */
     @OptIn(ExperimentalTime::class)
@@ -1058,7 +1056,9 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsument: [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs].
+     * Konsumenter: [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
+     * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet] og
+     * [no.nav.ekspertbistand.event.handlers.PubliserDeltakelseTilTiltakshistorikk].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable

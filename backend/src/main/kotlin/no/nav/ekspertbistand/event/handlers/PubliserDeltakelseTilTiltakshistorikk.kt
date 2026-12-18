@@ -23,11 +23,12 @@ import kotlin.time.ExperimentalTime
 private const val tiltakshistorikkSubtask = "tiltakshistorikk_deltakelse"
 
 /**
- * Registrerer deltakelsen i tiltakshistorikken til Team Valp når et vedtak er innvilget. Se
+ * Registrerer deltakelsen i tiltakshistorikken til Team Valp når et innvilget vedtak er lagret. Se
  * `specifications/tiltakshistorikk_deltakelser.md` og kontrakten i `tiltakshistorikk/README.md`.
  *
- * Bare saker med kilde [SakDomain.KildeTilBehandling.EKSPERTBISTAND] og utfall [Saksstatus.INNVILGET]
- * sendes. Avslag og Arena-saker gir ingen melding.
+ * Lytter på [EventData.VedtakLagret], så vedtak som [FattVedtak] avviste, gir ingen melding. Bare saker med kilde
+ * [SakDomain.KildeTilBehandling.EKSPERTBISTAND] og utfall [Saksstatus.INNVILGET] sendes. Avslag og Arena-saker gir
+ * ingen melding.
  *
  * Startstatusen regnes fra datoen vedtaket ble fattet, ikke dagens dato, så samme vedtak gir samme
  * startstatus hos Valp og i statistikken, også når registreringen prøves på nytt en annen dag.
@@ -43,14 +44,14 @@ private const val tiltakshistorikkSubtask = "tiltakshistorikk_deltakelse"
 @OptIn(ExperimentalTime::class)
 class PubliserDeltakelseTilTiltakshistorikk(
     private val database: Database,
-) : EventHandler<EventData.VedtakFattet> {
+) : EventHandler<EventData.VedtakLagret> {
     override val id: String = "Publiser deltakelse til tiltakshistorikk"
-    override val eventType: KClass<EventData.VedtakFattet> = EventData.VedtakFattet::class
+    override val eventType: KClass<EventData.VedtakLagret> = EventData.VedtakLagret::class
 
     private val idempotencyGuard = idempotencyGuard(database)
     private val log = logger()
 
-    override suspend fun handle(event: Event<EventData.VedtakFattet>): EventHandledResult {
+    override suspend fun handle(event: Event<EventData.VedtakLagret>): EventHandledResult {
         if (idempotencyGuard.isGuarded(event.id, tiltakshistorikkSubtask)) {
             return success()
         }
