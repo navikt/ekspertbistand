@@ -96,6 +96,8 @@ Disse står ikke i kortet:
 - **`vedtakId` er `Long`**, som `vedtak.id`.
 - **`fattVedtak` returnerer `Long?`**, id-en til vedtaket som ble lagret, i stedet
   for `Boolean`.
+- **Sjekken av `beslutningHindring` flyttes fra `fattVedtak` til `FattVedtak`**
+  (Anders, review 2026-12-18). `fattVedtak` bare lagrer.
 - **Handlerne beholder navnene sine**, også `SettSoknadStatusVedtakFattet`.
   Navnet beskriver hva som har skjedd i domenet, og handler-id-ene er lagret i
   handlerstatusen for eventer i køen.
@@ -160,11 +162,14 @@ data class VedtakLagret(
 
 ### 2. `FattVedtak` publiserer `VedtakLagret`
 
-- `fattVedtak` returnerer `Long?`. Id-en hentes fra `insertIgnore` når raden ble
-  satt inn, ellers null.
+- `FattVedtak` låser saken med `lastSakForSoknad`, henter siste foreløpige vedtak
+  og sjekker `beslutningHindring`. Er vedtaket hindret, logges det (inhabil som
+  feil), idempotens-raden skrives, og handleren gir `Success` uten å lagre.
+- `fattVedtak(data, eventId, forelopigVedtakId)` bare lagrer og returnerer
+  `Long?`. Id-en hentes fra `insertIgnore` når raden ble satt inn, ellers null.
 - `FattVedtak` publiserer `data.tilVedtakLagret(vedtakId)` og `SakOppdatert` i
-  samme transaksjon som lagringen og idempotens-raden. Når `fattVedtak` gir null,
-  publiseres ingenting, som i dag.
+  samme transaksjon som lagringen og idempotens-raden. Når vedtaket er hindret
+  eller `fattVedtak` gir null, publiseres ingenting, som i dag.
 
 ### 3. Handlerne flytter til `VedtakLagret`
 
@@ -235,7 +240,7 @@ Backend følger eksisterende oppsett.
 - `BeslutterApiTest` og `LokaleSaker.kt`: endres bare hvis de forventer
   handlerne direkte på `VedtakFattet`.
 
-Kjør `./gradlew test` i `backend`.
+Kjør `mvn test` i `backend`.
 
 ## Berørte filer
 

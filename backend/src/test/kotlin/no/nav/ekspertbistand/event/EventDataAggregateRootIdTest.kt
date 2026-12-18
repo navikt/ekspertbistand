@@ -62,6 +62,7 @@ class EventDataAggregateRootIdTest {
             TestEventData.vilkarsvurderingOppdatert to soknadRoot,
             TestEventData.forelopigVedtakSendtTilBeslutter to soknadRoot,
             TestEventData.vedtakFattet to soknadRoot,
+            TestEventData.vedtakLagret to soknadRoot,
             TestEventData.forelopigVedtakReturnert to soknadRoot,
             TestEventData.soknadAvsluttetUtenVedtak to soknadRoot,
             TestEventData.soknadAvsluttetUtenVedtakLagret to soknadRoot,

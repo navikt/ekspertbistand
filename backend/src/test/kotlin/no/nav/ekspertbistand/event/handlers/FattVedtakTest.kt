@@ -4,6 +4,8 @@ import kotlinx.datetime.LocalDate
 import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventHandledResult
+import no.nav.ekspertbistand.event.QueuedEvent.Companion.tilQueuedEvent
+import no.nav.ekspertbistand.event.QueuedEvents
 import no.nav.ekspertbistand.event.TestEventData
 import no.nav.ekspertbistand.event.domain.VedtakDomain
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
@@ -67,6 +69,13 @@ internal fun hentVedtakRader(database: Database, sak: LagretSak): List<ResultRow
     VedtakTable.selectAll().where { VedtakTable.sakId eq sak.sakId }.toList()
 }
 
+internal fun hentVedtakLagret(database: Database): List<EventData.VedtakLagret> = transaction(database) {
+    QueuedEvents.selectAll()
+        .orderBy(QueuedEvents.id)
+        .map { it.tilQueuedEvent().eventData }
+        .filterIsInstance<EventData.VedtakLagret>()
+}
+
 @OptIn(ExperimentalTime::class)
 internal fun vedtakFattet(
     sak: LagretSak,
@@ -86,12 +95,13 @@ internal fun vedtakFattet(
 class FattVedtakTest {
 
     @Test
-    fun `lagrer vedtaket, setter INNVILGET og publiserer SakOppdatert`() = testApplicationWithDatabase {
+    fun `lagrer vedtaket, setter INNVILGET og publiserer VedtakLagret og SakOppdatert`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = tilBeslutning(database)
         val sakslogg = hentSakOppdatert(database).size
+        val vedtakFattet = vedtakFattet(sak)
 
-        val resultat = FattVedtak(database).handle(Event(1L, vedtakFattet(sak)))
+        val resultat = FattVedtak(database).handle(Event(1L, vedtakFattet))
 
         assertIs<EventHandledResult.Success>(resultat)
         assertEquals(Saksstatus.INNVILGET.name, hentSak(database, sak)[SakTable.status])
@@ -106,6 +116,8 @@ class FattVedtakTest {
         assertEquals(AktorRolle.BESLUTTER, logg.utfortAvRolle)
         assertEquals(BESLUTTER_IDENT, logg.utfortAvIdent)
         assertEquals("Vedtak fattet: innvilget", logg.notat)
+
+        assertEquals(vedtakFattet.tilVedtakLagret(vedtak[VedtakTable.id]), hentVedtakLagret(database).single())
     }
 
     @Test
@@ -117,10 +129,11 @@ class FattVedtakTest {
 
         assertEquals(Saksstatus.AVSLATT.name, hentSak(database, sak)[SakTable.status])
         assertEquals("Vedtak fattet: avslått", hentSakOppdatert(database).last().notat)
+        assertEquals(Saksstatus.AVSLATT, hentVedtakLagret(database).single().utfall)
     }
 
     @Test
-    fun `samme event to ganger gir én rad og én SakOppdatert`() = testApplicationWithDatabase {
+    fun `samme event to ganger gir én rad, én VedtakLagret og én SakOppdatert`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = tilBeslutning(database)
         val sakslogg = hentSakOppdatert(database).size
@@ -131,6 +144,7 @@ class FattVedtakTest {
         assertIs<EventHandledResult.Success>(handler.handle(event))
 
         assertEquals(1, hentVedtakRader(database, sak).size)
+        assertEquals(1, hentVedtakLagret(database).size)
         assertEquals(sakslogg + 1, hentSakOppdatert(database).size)
     }
 
@@ -145,6 +159,7 @@ class FattVedtakTest {
         assertIs<EventHandledResult.Success>(resultat)
         assertEquals(Saksstatus.TIL_BESLUTNING.name, hentSak(database, sak)[SakTable.status])
         assertTrue(hentVedtakRader(database, sak).isEmpty())
+        assertTrue(hentVedtakLagret(database).isEmpty())
         assertEquals(sakslogg, hentSakOppdatert(database).size)
     }
 
@@ -158,6 +173,7 @@ class FattVedtakTest {
 
         assertEquals(Saksstatus.UNDER_BEHANDLING.name, hentSak(database, sak)[SakTable.status])
         assertTrue(hentVedtakRader(database, sak).isEmpty())
+        assertTrue(hentVedtakLagret(database).isEmpty())
     }
 
     @Test
@@ -171,6 +187,7 @@ class FattVedtakTest {
         assertIs<EventHandledResult.Success>(resultat)
         assertEquals(Saksstatus.TIL_BESLUTNING.name, hentSak(database, sak)[SakTable.status])
         assertTrue(hentVedtakRader(database, sak).isEmpty())
+        assertTrue(hentVedtakLagret(database).isEmpty())
         assertEquals(sakslogg, hentSakOppdatert(database).size)
     }
 
@@ -184,5 +201,6 @@ class FattVedtakTest {
         assertIs<EventHandledResult.Success>(handler.handle(Event(2L, vedtakFattet(sak))))
 
         assertEquals(1L, hentVedtakRader(database, sak).single()[VedtakTable.eventId])
+        assertEquals(1, hentVedtakLagret(database).size)
     }
 }

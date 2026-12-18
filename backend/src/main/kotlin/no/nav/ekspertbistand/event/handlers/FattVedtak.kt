@@ -1,19 +1,12 @@
 package no.nav.ekspertbistand.event.handlers
 
-import no.nav.ekspertbistand.event.Event
-import no.nav.ekspertbistand.event.EventData
-import no.nav.ekspertbistand.event.EventHandledResult
+import no.nav.ekspertbistand.event.*
 import no.nav.ekspertbistand.event.EventHandledResult.Companion.success
 import no.nav.ekspertbistand.event.EventHandledResult.Companion.transientError
 import no.nav.ekspertbistand.event.EventHandledResult.Companion.unrecoverableError
-import no.nav.ekspertbistand.event.EventHandler
 import no.nav.ekspertbistand.event.IdempotencyGuard.Companion.idempotencyGuard
-import no.nav.ekspertbistand.event.publishEventQueue
 import no.nav.ekspertbistand.infrastruktur.logger
-import no.nav.ekspertbistand.saksbehandling.AktorRolle
-import no.nav.ekspertbistand.saksbehandling.Saksstatus
-import no.nav.ekspertbistand.saksbehandling.fattVedtak
-import no.nav.ekspertbistand.saksbehandling.hentSakIdForSoknad
+import no.nav.ekspertbistand.saksbehandling.*
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.util.*
@@ -23,12 +16,14 @@ import kotlin.time.ExperimentalTime
 private const val fattVedtakSubtask = "vedtak_fattet"
 
 /**
- * Lagrer vedtaket, setter saken til `INNVILGET` eller `AVSLATT` og publiserer
- * [EventData.SakOppdatert] til saksloggen. Se `specifications/beslutter_vedtak.md`.
+ * Lagrer vedtaket, setter saken til `INNVILGET` eller `AVSLATT` og publiserer [EventData.VedtakLagret] og
+ * [EventData.SakOppdatert] til saksloggen. Se `specifications/beslutter_vedtak.md` og
+ * `specifications/vedtak_lagret_event.md`.
  *
  * Status, versjon og habilitet sjekkes på nytt på den låste saken, se
- * [no.nav.ekspertbistand.saksbehandling.beslutningHindring]. Avvises eventen, lagres ingenting og
- * saksloggen får ingen post. Lagringen, eventen og idempotens-raden skrives i samme transaksjon.
+ * [no.nav.ekspertbistand.saksbehandling.beslutningHindring]. Avvises eventen, lagres ingenting, og verken
+ * [EventData.VedtakLagret] eller saksloggen får noe. Lagringen, eventene og idempotens-raden skrives i samme
+ * transaksjon.
  */
 class FattVedtak(
     private val database: Database,
@@ -54,13 +49,31 @@ class FattVedtak(
 
         return transaction(database) {
             try {
-                val sakId = hentSakIdForSoknad(soknadId)
+                val sak = lastSakForSoknad(soknadId)
                     ?: return@transaction unrecoverableError("Fant ikke sak for søknad $soknadId ved vedtak")
 
-                if (fattVedtak(data, event.id)) {
+                val forelopig = hentSisteForelopigVedtakRef(sak.sakId)
+                val hindring = beslutningHindring(sak.status, forelopig, data.forelopigVedtakVersjon, data.fattetAvIdent)
+                if (hindring != null || forelopig == null) {
+                    when (hindring) {
+                        BeslutningHindring.INHABIL ->
+                            log.error("Vedtak for sak {} ble ikke lagret: beslutter er inhabil", sak.sakId)
+
+                        BeslutningHindring.UGYLDIG_STATUS,
+                        BeslutningHindring.FORELOPIG_VEDTAK_ENDRET,
+                        null ->
+                            log.error("Vedtak for sak {} ble ikke lagret: saken kan ikke lenger besluttes", sak.sakId)
+                    }
+                    idempotencyGuard.guard(event, fattVedtakSubtask)
+                    return@transaction success()
+                }
+
+                val vedtakId = fattVedtak(data, event.id, forelopig.id)
+                if (vedtakId != null) {
+                    publishEventQueue(data.tilVedtakLagret(vedtakId))
                     publishEventQueue(
                         EventData.SakOppdatert(
-                            sakId = sakId.toString(),
+                            sakId = sak.sakId.toString(),
                             soknadId = data.soknadId,
                             utfortAvRolle = AktorRolle.BESLUTTER,
                             utfortAvIdent = data.fattetAvIdent,
@@ -69,7 +82,10 @@ class FattVedtak(
                         )
                     )
                 } else {
-                    log.warn("Vedtak for sak {} ble ikke lagret: saken kan ikke lenger besluttes", sakId)
+                    log.error(
+                        "Vedtak for sak {} ble ikke lagret: vedtak finnes allerede for saken, det foreløpige vedtaket eller eventen",
+                        sak.sakId,
+                    )
                 }
                 idempotencyGuard.guard(event, fattVedtakSubtask)
                 success()

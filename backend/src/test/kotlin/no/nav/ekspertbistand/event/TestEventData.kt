@@ -376,6 +376,9 @@ object TestEventData {
     )
 
     @OptIn(ExperimentalTime::class)
+    val vedtakLagret by lazy { vedtakFattet.tilVedtakLagret(vedtakId = 1L) }
+
+    @OptIn(ExperimentalTime::class)
     val soknadAvsluttetUtenVedtak by lazy {
         soknadAvsluttetUtenVedtak(sakId = UUID.randomUUID().toString(), soknadId = sampleSoknad.id!!)
     }
@@ -940,6 +943,7 @@ object TestEventData {
         vilkarsvurderingOppdatert,
         forelopigVedtakSendtTilBeslutter,
         vedtakFattet,
+        vedtakLagret,
         forelopigVedtakReturnert,
         soknadAvsluttetUtenVedtak,
         soknadAvsluttetUtenVedtakLagret,
