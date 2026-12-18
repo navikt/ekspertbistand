@@ -80,7 +80,9 @@ og et forslag.
 | Kortbeskrivelsen, forslag | `BestillTilsagnIOebs` avslutter med en gang ved avslag. |
 | Kortbeskrivelsen, forslag | `VedtakLagret` har de samme feltene som `VedtakFattet`, pluss `vedtakId`. |
 | Kortbeskrivelsen, forslag | Statistikkprojeksjonen kan fortsatt lese `VedtakFattet`. |
-| Kortbeskrivelsen, forslag | `VedtakFattet` i køen med uferdige handlere må håndteres ved deploy. Se *Åpne spørsmål*. |
+| Kortbeskrivelsen, forslag | ~~`VedtakFattet` i køen med uferdige handlere må håndteres ved deploy.~~ Erstattet 2026-12-18. |
+| Anders, 2026-12-18 (review) | Deploy-scenarioet trenger vi ikke håndtere. Dataene finnes bare i dev, og databasen der skal slettes. |
+| Anders, 2026-12-18 (review) | Én event, `VedtakLagret`, ikke `InnvilgetVedtakLagret` og `AvslattVedtakLagret`. Tre av fem konsumenter behandler begge utfall likt, og to eventer ville gitt dobbel registrering av dem. |
 | README: `event_log` endres aldri | Vi lager ikke `VedtakLagret` for gamle vedtak ved å skrive i `event_log`. |
 | README: navngiving | Eventen heter `VedtakLagret` i fortid, med `@SerialName("vedtakLagret")`. |
 
@@ -122,7 +124,7 @@ Disse står ikke i kortet:
 
 🔴 Rød sone: bestillingen til OeBS (økonomi), søknadsstatusen som åpner for
 refusjon, og hvilke vedtak som sendes til tiltakshistorikken. Gå gjennom steg 3
-og deploy nøye.
+nøye.
 
 ### 1. Ny event `VedtakLagret`
 
@@ -269,22 +271,8 @@ Kjør `./gradlew test` i `backend`.
   `UnrecoverableError`, så vi ser det.
 - **En handler på `VedtakLagret` feiler midlertidig:** bare den prøves igjen, som
   i dag. De andre er uavhengige av den.
-- **`VedtakFattet` i køen ved deploy:** se *Åpne spørsmål*.
-
-## Åpne spørsmål
-
-1. **Hva gjør vi med `VedtakFattet` som står i køen ved deploy?** Etter deploy er
-   `FattVedtak` eneste handler. For en event der `FattVedtak` allerede har
-   lyktes, men en av de andre handlerne fortsatt har `TransientError`, hopper
-   `EventManager` over `FattVedtak` og finaliserer eventen. Da kommer ingen
-   `VedtakLagret`, og bestilling, journalføring, søknadsstatus eller
-   tiltakshistorikk mangler for vedtaket. Kortet foreslår to løsninger:
-   - **Sjekke at køen ikke har `VedtakFattet` før deploy.** Ny saksbehandling er
-     bare i dev, så dette er én spørring i dev-databasen. Anbefalt.
-   - **La `FattVedtak` publisere `VedtakLagret` i ettertid for vedtak som
-     allerede er lagret.** Det virker ikke uten mer arbeid: `EventManager` kaller
-     ikke en handler som har lyktes, så `FattVedtak` måtte få ny id eller en egen
-     jobb måtte publisere eventene.
+- **`VedtakFattet` i køen ved deploy:** håndteres ikke. Dataene finnes bare i
+  dev, og databasen der slettes.
 
 ## Ferdig når
 
@@ -299,4 +287,3 @@ Kjør `./gradlew test` i `backend`.
   `hentBestillingGrunnlagForEvent` er borte.
 - `event-flow.md` og README-ene er oppdatert.
 - Testene i steg 7 er grønne.
-- Det åpne spørsmålet om køen ved deploy er avklart.
