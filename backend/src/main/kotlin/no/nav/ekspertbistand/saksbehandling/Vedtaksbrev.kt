@@ -132,10 +132,10 @@ private val OSLO = TimeZone.of("Europe/Oslo")
 
 /**
  * Brevet til [mottaker], bygd bare fra eventen, slik vedtaket var da det ble fattet. Brevdato er
- * [EventData.VedtakFattet.tidspunkt] i Oslo-tid. Brevet er usladdet.
+ * [EventData.VedtakLagret.tidspunkt] i Oslo-tid. Brevet er usladdet.
  */
 @OptIn(ExperimentalTime::class)
-fun EventData.VedtakFattet.vedtaksbrev(mottaker: Mottaker): VedtaksbrevData = vedtaksbrevData(
+fun EventData.VedtakLagret.vedtaksbrev(mottaker: Mottaker): VedtaksbrevData = vedtaksbrevData(
     saksnummer = sak.saksnummer,
     deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
     arbeidsgiver = VedtaksbrevData.Arbeidsgiver(

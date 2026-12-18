@@ -22,9 +22,7 @@ import no.nav.ekspertbistand.event.publishEventQueue
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.saksbehandling.AktorRolle
 import no.nav.ekspertbistand.saksbehandling.Mottaker
-import no.nav.ekspertbistand.saksbehandling.hentVedtakUtfallForEvent
 import no.nav.ekspertbistand.saksbehandling.sladdVedAdressebeskyttelse
-import no.nav.ekspertbistand.saksbehandling.vedtakKanFattes
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrev
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -38,11 +36,9 @@ private const val journalfoertSubtask = "vedtaksbrev_arbeidsgiver_journalfoert"
  * Journalfører vedtaksbrevet til arbeidsgiver i arbeidsgivermappa (orgnr), for alle utfall. Se
  * `specifications/journalfor_vedtaksbrev_arbeidsgiver.md`.
  *
- * Brevet bygges bare fra [EventData.VedtakFattet], ikke fra projeksjonene, og legges usladdet på
- * [EventData.VedtaksbrevArbeidsgiverJournalfoert]. Vedtaket [FattVedtak]
- * lagret for samme event avgjør om det skal journalføres:
- * - ikke lagret, men eventen kan fortsatt lagres: [FattVedtak] har ikke kjørt ennå, prøv igjen
- * - ikke lagret, og eventen kan ikke lagres: [FattVedtak] avviste den, eventen feiler uten journalføring
+ * Brevet bygges bare fra [EventData.VedtakLagret], ikke fra projeksjonene, og legges usladdet på
+ * [EventData.VedtaksbrevArbeidsgiverJournalfoert]. [FattVedtak] publiserer [EventData.VedtakLagret] bare når
+ * vedtaket er lagret, så vedtak som ble avvist, journalføres aldri.
  *
  * Deltakers navn sladdes ved kode 6 og 7, fordi tilgangskontrollen på person ikke gjelder i
  * arbeidsgivermappa. Innholdet i brevet logges ikke.
@@ -53,31 +49,20 @@ class JournalfoerVedtaksbrevArbeidsgiver @OptIn(ExperimentalTime::class) constru
     private val fagsakIdService: FagsakIdService,
     private val database: Database,
     private val clock: Clock = Clock.System,
-) : EventHandler<EventData.VedtakFattet> {
+) : EventHandler<EventData.VedtakLagret> {
     override val id: String = "Journalfoer vedtaksbrev arbeidsgiver"
-    override val eventType: KClass<EventData.VedtakFattet> = EventData.VedtakFattet::class
+    override val eventType: KClass<EventData.VedtakLagret> = EventData.VedtakLagret::class
 
     private val idempotencyGuard = idempotencyGuard(database)
     private val log = logger()
 
     @OptIn(ExperimentalTime::class)
-    override suspend fun handle(event: Event<EventData.VedtakFattet>): EventHandledResult {
+    override suspend fun handle(event: Event<EventData.VedtakLagret>): EventHandledResult {
         if (idempotencyGuard.isGuarded(event.id, journalfoertSubtask)) {
             return success()
         }
 
         val data = event.data
-        val (lagretUtfall, kanFattes) = transaction(database) {
-            hentVedtakUtfallForEvent(event.id) to vedtakKanFattes(data)
-        }
-        if (lagretUtfall == null) {
-            return if (kanFattes) {
-                transientError("Vedtaket for sak ${data.sakId} er ikke lagret ennå")
-            } else {
-                unrecoverableError("Vedtaket for sak ${data.sakId} ble avvist, ingen journalføring av vedtaksbrev")
-            }
-        }
-
         val utfall = data.vedtak.utfall.tilForelopigUtfall()
         val brevdata = data.vedtaksbrev(Mottaker.ARBEIDSGIVER)
 

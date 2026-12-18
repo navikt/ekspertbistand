@@ -87,40 +87,33 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
     }
 
     /** Eventens data skiller seg fra projeksjonene, så testene ser at brevet bygges fra eventen. */
-    private fun event(
+    private fun fattet(
         sak: LagretSak,
         utfall: VedtakDomain.Utfall = VedtakDomain.Utfall.INNVILGE,
         adressebeskyttelse: SakDomain.Adressebeskyttelse? = null,
         skjermet: Boolean = false,
-    ) = Event(
-        1L,
-        TestEventData.vedtakFattet(
-            sakId = sak.sakId.toString(),
-            soknadId = sak.soknadId.toString(),
-            utfall = utfall,
-            fattetAvIdent = BESLUTTER_IDENT,
-            tidspunkt = Instant.parse("2026-11-24T23:30:00Z"),
-            soknad = TestEventData.sampleSoknadDomain.copy(
-                id = sak.soknadId.toString(),
-                ansatt = TestEventData.sampleSoknadDomain.ansatt.copy(navn = "Deltaker Fra Eventen"),
-                virksomhet = TestEventData.sampleSoknadDomain.virksomhet.copy(
-                    virksomhetsnummer = "912345670",
-                    virksomhetsnavn = "Fra Eventen AS",
-                ),
-            ),
-            sak = TestEventData.sampleSakDomain.copy(
-                sakId = sak.sakId.toString(),
-                behandlendeEnhet = "0315",
-                behandlendeEnhetNavn = "Nav arbeidslivssenter Eventen",
-                adressebeskyttelse = adressebeskyttelse,
-                skjermet = skjermet,
+    ) = TestEventData.vedtakFattet(
+        sakId = sak.sakId.toString(),
+        soknadId = sak.soknadId.toString(),
+        utfall = utfall,
+        fattetAvIdent = BESLUTTER_IDENT,
+        tidspunkt = Instant.parse("2026-11-24T23:30:00Z"),
+        soknad = TestEventData.sampleSoknadDomain.copy(
+            id = sak.soknadId.toString(),
+            ansatt = TestEventData.sampleSoknadDomain.ansatt.copy(navn = "Deltaker Fra Eventen"),
+            virksomhet = TestEventData.sampleSoknadDomain.virksomhet.copy(
+                virksomhetsnummer = "912345670",
+                virksomhetsnavn = "Fra Eventen AS",
             ),
         ),
+        sak = TestEventData.sampleSakDomain.copy(
+            sakId = sak.sakId.toString(),
+            behandlendeEnhet = "0315",
+            behandlendeEnhetNavn = "Nav arbeidslivssenter Eventen",
+            adressebeskyttelse = adressebeskyttelse,
+            skjermet = skjermet,
+        ),
     )
-
-    private suspend fun fattet(database: Database, event: Event<EventData.VedtakFattet>) {
-        assertIs<EventHandledResult.Success>(FattVedtak(database).handle(event))
-    }
 
     private fun koen(database: Database): List<EventData> = transaction(database) {
         QueuedEvents.selectAll().orderBy(QueuedEvents.id).map { it.tilQueuedEvent().eventData }
@@ -145,8 +138,7 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
         testApplicationWithDatabase {
             val database = it.config.jdbcDatabase
             val sak = tilBeslutning(database, forelopig)
-            val event = event(sak, utfall)
-            fattet(database, event)
+            val event = lagreVedtak(database, fattet(sak, utfall))
             val dokarkiv = Dokarkiv()
             val gotenberg = Gotenberg()
 
@@ -165,7 +157,7 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
             assertContains(html, "Fra Eventen AS")
             assertContains(html, "Deltaker Fra Eventen")
             assertContains(html, "Nav arbeidslivssenter Eventen")
-            assertContains(html, "25. november 2026", message = "brevdato er VedtakFattet.tidspunkt i Oslo-tid")
+            assertContains(html, "25. november 2026", message = "brevdato er VedtakLagret.tidspunkt i Oslo-tid")
 
             val kvittering = journalfoert(database).single()
             assertEquals(
@@ -217,8 +209,7 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
         testApplicationWithDatabase {
             val database = it.config.jdbcDatabase
             val sak = tilBeslutning(database)
-            val event = event(sak, adressebeskyttelse = adressebeskyttelse, skjermet = skjermet)
-            fattet(database, event)
+            val event = lagreVedtak(database, fattet(sak, adressebeskyttelse = adressebeskyttelse, skjermet = skjermet))
             val gotenberg = Gotenberg()
 
             assertIs<EventHandledResult.Success>(handler(database, gotenberg = gotenberg).handle(event))
@@ -249,51 +240,10 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
         sladding(null, skjermet = true, sladdet = false)
 
     @Test
-    fun `vedtak som ikke er lagret ennå gir transientError, så journalføring etter FattVedtak`() =
-        testApplicationWithDatabase {
-            val database = it.config.jdbcDatabase
-            val sak = tilBeslutning(database)
-            val event = event(sak)
-            val dokarkiv = Dokarkiv()
-            val handler = handler(database, dokarkiv)
-
-            assertIs<EventHandledResult.TransientError>(handler.handle(event))
-            assertTrue(dokarkiv.requests.isEmpty())
-
-            fattet(database, event)
-            assertIs<EventHandledResult.Success>(handler.handle(event))
-            assertEquals(1, dokarkiv.requests.size)
-        }
-
-    @Test
-    fun `avvist vedtak feiler uten journalføring`() = testApplicationWithDatabase {
-        val database = it.config.jdbcDatabase
-        val sak = tilBeslutning(database)
-        val utdatert = event(sak).let { e ->
-            Event(e.id, TestEventData.vedtakFattet(
-                sakId = e.data.sakId,
-                soknadId = e.data.soknadId,
-                versjon = 2,
-                fattetAvIdent = BESLUTTER_IDENT,
-                soknad = e.data.soknad,
-                sak = e.data.sak,
-            ))
-        }
-        FattVedtak(database).handle(utdatert)
-        val dokarkiv = Dokarkiv()
-
-        assertIs<EventHandledResult.UnrecoverableError>(handler(database, dokarkiv).handle(utdatert))
-
-        assertTrue(dokarkiv.requests.isEmpty())
-        assertTrue(journalfoert(database).isEmpty())
-    }
-
-    @Test
     fun `feil fra Gotenberg gir transientError og ingen eventer`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = tilBeslutning(database)
-        val event = event(sak)
-        fattet(database, event)
+        val event = lagreVedtak(database, fattet(sak))
         val dokarkiv = Dokarkiv()
         val gotenberg = Gotenberg().apply { feil = IllegalStateException("Gotenberg nede") }
 
@@ -308,8 +258,7 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
     fun `feil fra Dokarkiv gir transientError og ingen eventer`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = tilBeslutning(database)
-        val event = event(sak)
-        fattet(database, event)
+        val event = lagreVedtak(database, fattet(sak))
 
         val result = handler(database, dokarkivStatus = HttpStatusCode.InternalServerError).handle(event)
 
@@ -322,8 +271,7 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
     fun `journalpost som ikke er ferdigstilt gir transientError og ingen eventer`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = tilBeslutning(database)
-        val event = event(sak)
-        fattet(database, event)
+        val event = lagreVedtak(database, fattet(sak))
 
         assertIs<EventHandledResult.TransientError>(handler(database, ferdigstilt = false).handle(event))
         assertTrue(journalfoert(database).isEmpty())
@@ -334,8 +282,7 @@ class JournalfoerVedtaksbrevArbeidsgiverTest {
         testApplicationWithDatabase {
             val database = it.config.jdbcDatabase
             val sak = tilBeslutning(database)
-            val event = event(sak)
-            fattet(database, event)
+            val event = lagreVedtak(database, fattet(sak))
             val dokarkiv = Dokarkiv()
             val gotenberg = Gotenberg()
             val handler = handler(database, dokarkiv, gotenberg)

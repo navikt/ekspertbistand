@@ -5,6 +5,7 @@ package no.nav.ekspertbistand.event.handlers
 import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventHandledResult
 import no.nav.ekspertbistand.event.TestEventData
+import no.nav.ekspertbistand.event.tilVedtakLagret
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
 import no.nav.ekspertbistand.sak.LagretSak
@@ -26,10 +27,12 @@ import kotlin.time.Instant
 /** Tiltaksperioden i [TestEventData.sampleVedtakDomain] er 2026-04-01 til 2026-06-30. */
 class PubliserDeltakelseTilTiltakshistorikkTest {
 
+    private val vedtakId = 1L
+
     private fun handler(database: Database) = PubliserDeltakelseTilTiltakshistorikk(database)
 
-    private fun vedtakFattet(sak: LagretSak, tidspunkt: String) =
-        vedtakFattet(sak).copy(tidspunkt = Instant.parse(tidspunkt))
+    private fun vedtakLagret(sak: LagretSak, tidspunkt: String = "2026-03-15T12:00:00Z") =
+        vedtakFattet(sak).copy(tidspunkt = Instant.parse(tidspunkt)).tilVedtakLagret(vedtakId)
 
     private fun outbox(database: Database, sak: LagretSak) = transaction(database) {
         TiltakshistorikkOutbox.selectAll().where { TiltakshistorikkOutbox.sakId eq sak.sakId }.toList()
@@ -43,7 +46,7 @@ class PubliserDeltakelseTilTiltakshistorikkTest {
     fun `innvilget vedtak gir deltakelse og outbox-rad med feltene fra eventen`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = lagreSoknadOgSak(database)
-        val event = vedtakFattet(sak, "2026-03-15T12:00:00Z")
+        val event = vedtakLagret(sak, "2026-03-15T12:00:00Z")
 
         assertIs<EventHandledResult.Success>(handler(database).handle(Event(1L, event)))
 
@@ -68,7 +71,7 @@ class PubliserDeltakelseTilTiltakshistorikkTest {
             "2026-07-01T12:00:00Z" to Status.GJENNOMFORES,
         ).forEachIndexed { i, (vedtakstidspunkt, forventet) ->
             val sak = lagreSoknadOgSak(database)
-            handler(database).handle(Event(i + 1L, vedtakFattet(sak, vedtakstidspunkt)))
+            handler(database).handle(Event(i + 1L, vedtakLagret(sak, vedtakstidspunkt)))
             assertEquals(forventet, deltakelser(database, sak).single()[TiltakshistorikkDeltakelse.status], vedtakstidspunkt)
         }
     }
@@ -78,7 +81,7 @@ class PubliserDeltakelseTilTiltakshistorikkTest {
         val database = it.config.jdbcDatabase
         val sak = lagreSoknadOgSak(database)
 
-        assertIs<EventHandledResult.Success>(handler(database).handle(Event(1L, vedtakFattet(sak, Saksstatus.AVSLATT))))
+        assertIs<EventHandledResult.Success>(handler(database).handle(Event(1L, vedtakFattet(sak, Saksstatus.AVSLATT).tilVedtakLagret(vedtakId))))
 
         assertEquals(0, deltakelser(database, sak).size)
         assertEquals(0, outbox(database, sak).size)
@@ -95,7 +98,7 @@ class PubliserDeltakelseTilTiltakshistorikkTest {
                 sakId = sak.sakId.toString(),
                 kildeTilBehandling = SakDomain.KildeTilBehandling.ARENA,
             ),
-        )
+        ).tilVedtakLagret(vedtakId)
 
         assertIs<EventHandledResult.Success>(handler(database).handle(Event(1L, event)))
 
@@ -111,7 +114,7 @@ class PubliserDeltakelseTilTiltakshistorikkTest {
             sakId = sak.sakId.toString(),
             soknadId = sak.soknadId.toString(),
             vedtak = TestEventData.sampleVedtakDomain().copy(tiltaksperiodeTil = null),
-        )
+        ).tilVedtakLagret(vedtakId)
 
         assertIs<EventHandledResult.UnrecoverableError>(handler(database).handle(Event(1L, event)))
         assertEquals(0, outbox(database, sak).size)
@@ -121,7 +124,7 @@ class PubliserDeltakelseTilTiltakshistorikkTest {
     fun `samme vedtak to ganger gir en melding`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = lagreSoknadOgSak(database)
-        val event = vedtakFattet(sak)
+        val event = vedtakLagret(sak)
 
         handler(database).handle(Event(1L, event))
         assertIs<EventHandledResult.Success>(handler(database).handle(Event(1L, event)))

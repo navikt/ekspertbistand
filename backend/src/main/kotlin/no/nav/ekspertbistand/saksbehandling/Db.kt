@@ -38,12 +38,9 @@ import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
-import org.slf4j.LoggerFactory
 import java.util.UUID
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
-
-private val dbLog = LoggerFactory.getLogger("SaksbehandlingDb")
 
 /**
  * Navs behandling av en søknad. Se `specifications/sak-datamodell.md`.
@@ -500,8 +497,8 @@ enum class BeslutningHindring {
 }
 
 /**
- * Den ene regelen for om en beslutning kan tas på saken. Brukes av API-et, handlerne og
- * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet], så alle svarer likt.
+ * Den ene regelen for om en beslutning kan tas på saken. Brukes av API-et og handlerne, så alle
+ * svarer likt.
  * [fattetAvIdent] er null ved retur, som ikke sjekker habilitet. Mangler foreløpig vedtak, avvises
  * beslutningen (fail-closed). Returnerer null når beslutningen kan tas.
  */
@@ -517,9 +514,10 @@ fun beslutningHindring(
     else -> null
 }
 
-private data class LastSak(val sakId: UUID, val status: Saksstatus, val saksbehandlerIdent: String?)
+data class LastSak(val sakId: UUID, val status: Saksstatus, val saksbehandlerIdent: String?)
 
-private fun lastSakForSoknad(soknadId: UUID): LastSak? =
+/** Saken for søknaden, låst med `SELECT … FOR UPDATE` til transaksjonen er ferdig. Må kalles i en pågående transaksjon. */
+fun lastSakForSoknad(soknadId: UUID): LastSak? =
     SakTable
         .select(SakTable.sakId, SakTable.status, SakTable.saksbehandlerIdent)
         .where { SakTable.soknadId eq soknadId }
@@ -534,41 +532,32 @@ private fun lastSakForSoknad(soknadId: UUID): LastSak? =
         }
 
 /**
- * Lagrer vedtaket og setter saken til [EventData.VedtakFattet.utfall]. Låser saken og sjekker
- * [beslutningHindring] på nytt, med habilitet, fordi en ny innstilling kan ha kommet etter at
- * API-et sjekket. Brukes bare av [no.nav.ekspertbistand.event.handlers.FattVedtak].
- * Må kalles i en pågående transaksjon. Returnerer true når vedtaket ble lagret.
+ * Lagrer vedtaket for [forelopigVedtakId] og setter saken til [EventData.VedtakFattet.utfall]. Sjekker ikke om
+ * vedtaket kan fattes. Det gjør [no.nav.ekspertbistand.event.handlers.FattVedtak] med [beslutningHindring] på saken
+ * låst av [lastSakForSoknad], fordi en ny innstilling kan ha kommet etter at API-et sjekket.
+ * Må kalles i samme transaksjon som låsen. Returnerer id-en til vedtaket når det ble lagret, eller null når
+ * `vedtak` allerede har en rad for saken, det foreløpige vedtaket eller eventen (alle tre er `UNIQUE`).
  */
 @OptIn(ExperimentalTime::class)
-fun fattVedtak(data: EventData.VedtakFattet, eventId: Long): Boolean {
-    val sak = lastSakForSoknad(UUID.fromString(data.soknadId)) ?: return false
-    val siste = hentSisteForelopigVedtakRef(sak.sakId)
-    when (beslutningHindring(sak.status, siste, data.forelopigVedtakVersjon, data.fattetAvIdent)) {
-        null -> Unit
-        BeslutningHindring.INHABIL -> {
-            dbLog.error("Vedtak for sak {} ble ikke lagret: beslutter er inhabil", sak.sakId)
-            return false
-        }
-        else -> return false
-    }
-    val forelopig = siste ?: return false
-
-    val lagret = VedtakTable.insertIgnore {
-        it[sakId] = sak.sakId
-        it[forelopigVedtakId] = forelopig.id
+fun fattVedtak(data: EventData.VedtakFattet, eventId: Long, forelopigVedtakId: Long): Long? {
+    val sakId = UUID.fromString(data.sakId)
+    val insert = VedtakTable.insertIgnore {
+        it[VedtakTable.sakId] = sakId
+        it[VedtakTable.forelopigVedtakId] = forelopigVedtakId
         it[utfall] = data.utfall.name
         it[fattetAvIdent] = data.fattetAvIdent
         it[fattetAvNavn] = data.fattetAvNavn
         it[fattetTidspunkt] = data.tidspunkt
         it[VedtakTable.eventId] = eventId
-    }.insertedCount > 0
-    if (!lagret) return false
+    }
+    if (insert.insertedCount == 0) return null
+    val vedtakId = insert[VedtakTable.id]
 
-    SakTable.update(where = { SakTable.sakId eq sak.sakId }) {
+    SakTable.update(where = { SakTable.sakId eq sakId }) {
         it[status] = data.utfall.name
         it[sistEndret] = data.tidspunkt
     }
-    return true
+    return vedtakId
 }
 
 /**
@@ -607,29 +596,6 @@ fun returnerForelopigVedtak(data: EventData.ForelopigVedtakReturnert, eventId: L
     return true
 }
 
-/** Utfallet i vedtaket som ble lagret for eventen, eller null. Må kalles i en pågående transaksjon. */
-fun hentVedtakUtfallForEvent(eventId: Long): Saksstatus? =
-    VedtakTable.select(VedtakTable.utfall)
-        .where { VedtakTable.eventId eq eventId }
-        .singleOrNull()
-        ?.let { Saksstatus.valueOf(it[VedtakTable.utfall]) }
-
-/**
- * Om [EventData.VedtakFattet] fortsatt kan lagres av [fattVedtak], slik saken står nå.
- * Må kalles i en pågående transaksjon.
- */
-fun vedtakKanFattes(data: EventData.VedtakFattet): Boolean {
-    val soknadId = UUID.fromString(data.soknadId)
-    val sak = SakTable.select(SakTable.sakId, SakTable.status)
-        .where { SakTable.soknadId eq soknadId }
-        .singleOrNull()
-        ?: return false
-    val siste = hentSisteForelopigVedtakRef(sak[SakTable.sakId])
-    return beslutningHindring(
-        Saksstatus.valueOf(sak[SakTable.status]), siste, data.forelopigVedtakVersjon, data.fattetAvIdent,
-    ) == null
-}
-
 /** Sakene blant [sakIder] som har minst én retur. Må kalles i en pågående transaksjon. */
 fun hentSakerMedRetur(sakIder: Collection<UUID>): Set<UUID> {
     if (sakIder.isEmpty()) return emptySet()
@@ -662,7 +628,10 @@ fun hentMottatteInnsendinger(sakIder: Collection<UUID>): Map<UUID, MottatteInnse
         .groupBy { it[RefusjonskravTable.sakId] }
         .mapValues { (_, rader) -> rader.first() }
     val kravTilSaksbehandler = nyesteKrav.filterValues {
-        it[RefusjonskravTable.status] in setOf(RefusjonskravStatuskode.MOTTATT.name, RefusjonskravStatuskode.KONTROLLERT.name)
+        it[RefusjonskravTable.status] in setOf(
+            RefusjonskravStatuskode.MOTTATT.name,
+            RefusjonskravStatuskode.KONTROLLERT.name
+        )
     }
     val kravMedRetur = hentRefusjonskravMedRetur(kravTilSaksbehandler.values.map { it[RefusjonskravTable.id].value })
     val refusjonskrav = kravTilSaksbehandler.mapValues { (_, rad) ->
@@ -674,7 +643,8 @@ fun hentMottatteInnsendinger(sakIder: Collection<UUID>): Map<UUID, MottatteInnse
     }
     val kravTilBeslutning = nyesteKrav
         .filterValues { it[RefusjonskravTable.status] == RefusjonskravStatuskode.TIL_BESLUTNING.name }
-    val vurderinger = hentSisteForelopigRefusjonsvurderinger(kravTilBeslutning.values.map { it[RefusjonskravTable.id].value })
+    val vurderinger =
+        hentSisteForelopigRefusjonsvurderinger(kravTilBeslutning.values.map { it[RefusjonskravTable.id].value })
     val refusjonTilBeslutning = kravTilBeslutning.mapValues { (_, rad) ->
         RefusjonTilBeslutning(
             mottatt = rad[RefusjonskravTable.opprettet],
@@ -883,8 +853,10 @@ enum class Saksstatus {
     INNVILGET,
     AVSLATT,
     AVSLUTTET, //Refundert?
+
     /** Søknaden er trukket tilbake før vedtak. Se `specifications/soknad_trukket_og_avvist.md`. */
     SOKNAD_TRUKKET,
+
     /** Søknaden er avvist før vedtak. Se `specifications/soknad_trukket_og_avvist.md`. */
     SOKNAD_AVVIST,
 }
