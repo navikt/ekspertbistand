@@ -469,6 +469,7 @@ export default function SakPage() {
   } = useVilkårsvurdering(sakId ?? "", kanRedigereVilkår);
   const [tildelingError, setTildelingError] = useState<Error | null>(null);
   const [sidepanel, setSidepanel] = useState<Sidepanel | null>(null);
+  const visSidepanel = sidepanel === "logg" || (sidepanel === "notat" && !erArenaSak);
   const sidepanelId = useId();
   const saksnotater = useSaksnotater(sakId && !erArenaSak ? sakId : null);
   const forelopigVedtak = useForelopigVedtak(sakId ?? "");
@@ -779,8 +780,8 @@ export default function SakPage() {
           )}
         </div>
       ) : (
-        <div className={styles.medSidepanel}>
-          <div className={styles.faner}>
+        <Group className={styles.medSidepanel} orientation="horizontal" style={{ height: "auto" }}>
+          <Panel id="saksfaner" minSize="320px">
             <Tabs value={saksFane} onChange={(value) => setSaksFane(value as SaksFane)}>
               <Tabs.List aria-label="Saksinnhold">
                 <Tabs.Tab value="soknad" label="Søknad" />
@@ -1020,23 +1021,43 @@ export default function SakPage() {
                 </Tabs.Panel>
               )}
             </Tabs>
-          </div>
-          {sidepanel === "logg" && (
-            <SakSidepanel id={sidepanelId} tittel="Logg" ikon={<ClockDashedIcon aria-hidden />}>
-              <SaksloggInnhold sakId={sak.sakId} />
-            </SakSidepanel>
+          </Panel>
+          {visSidepanel && (
+            <>
+              <KolonneSeparator />
+              <Panel
+                id="sakssidepanel"
+                defaultSize="20rem"
+                minSize="260px"
+                maxSize="50%"
+                groupResizeBehavior="preserve-pixel-size"
+              >
+                {sidepanel === "logg" ? (
+                  <SakSidepanel
+                    id={sidepanelId}
+                    tittel="Logg"
+                    ikon={<ClockDashedIcon aria-hidden />}
+                  >
+                    <SaksloggInnhold sakId={sak.sakId} />
+                  </SakSidepanel>
+                ) : (
+                  <SakSidepanel
+                    id={sidepanelId}
+                    tittel="Notater"
+                    ikon={<NotePencilIcon aria-hidden />}
+                  >
+                    <Saksnotater
+                      sakId={sak.sakId}
+                      notater={saksnotater.notater}
+                      error={saksnotater.error}
+                      isLoading={saksnotater.isLoading}
+                    />
+                  </SakSidepanel>
+                )}
+              </Panel>
+            </>
           )}
-          {sidepanel === "notat" && !erArenaSak && (
-            <SakSidepanel id={sidepanelId} tittel="Notater" ikon={<NotePencilIcon aria-hidden />}>
-              <Saksnotater
-                sakId={sak.sakId}
-                notater={saksnotater.notater}
-                error={saksnotater.error}
-                isLoading={saksnotater.isLoading}
-              />
-            </SakSidepanel>
-          )}
-        </div>
+        </Group>
       )}
     </main>
   );

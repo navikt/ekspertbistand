@@ -268,6 +268,9 @@ test.describe("nye vilkår", () => {
 
     await page.getByRole("tab", { name: "Foreløpig vedtak" }).click();
     await expect(sperre).toHaveCount(0);
+    const vurdering = page.getByRole("radiogroup", { name: "Vurdering (8 av 8 vilkår oppfylt)" });
+    await expect(vurdering).toBeVisible();
+    await expect(vurdering.getByRole("radio", { name: "Innvilge", exact: true })).toBeVisible();
   });
 
   test("beslutter ser de nye vilkårene låst", async ({ page }) => {
