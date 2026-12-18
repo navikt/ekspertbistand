@@ -997,7 +997,6 @@ sealed interface EventData {
      *
      * Konsumenter: [no.nav.ekspertbistand.event.handlers.FattVedtak],
      * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet],
-     * [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
      * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver],
      * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker] og
      * [no.nav.ekspertbistand.event.handlers.PubliserDeltakelseTilTiltakshistorikk].
@@ -1058,6 +1057,8 @@ sealed interface EventData {
      * utenfor teamLog.
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -1611,10 +1612,6 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(OppdaterVilkarsvurdering::class))
         register(dependencies.create(LagreForelopigVedtak::class))
         register(dependencies.create(FattVedtak::class))
-        register<EventData.VedtakLagret>("VedtakLagretNoop") { _ ->
-            // Midlertidig til handlerne på VedtakFattet er flyttet hit. Se specifications/vedtak_lagret_event.md.
-            EventHandledResult.Success()
-        }
         register(dependencies.create(BestillTilsagnIOebs::class))
         register(dependencies.create(PubliserDeltakelseTilTiltakshistorikk::class))
         register(dependencies.create(SettSoknadStatusVedtakFattet::class))

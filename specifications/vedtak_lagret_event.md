@@ -177,8 +177,8 @@ Alle fem får `EventHandler<EventData.VedtakLagret>` og
 `eventType = EventData.VedtakLagret::class`.
 
 - **`BestillTilsagnIOebs`**:
-  1. Avslutter med `Success` og idempotens-rad når `event.data.utfall` er
-     `AVSLATT`, før noe databaseoppslag.
+  1. Avslutter med `Success` når `event.data.utfall` er `AVSLATT`, før
+     idempotens-sjekken og noe annet databaseoppslag. Det er ingenting å vokte.
   2. Henter grunnlaget med `hentBestillingGrunnlag(event.data.vedtakId)`.
      Mangler det, gir den `UnrecoverableError`: vedtaket skal finnes når eventen
      er publisert.

@@ -51,9 +51,9 @@ data class BestillingGrunnlag(
     val fattetTidspunkt: Instant,
 )
 
-/** Grunnlaget for vedtaket som ble lagret for eventen, eller null. Må kalles i en pågående transaksjon. */
+/** Grunnlaget for vedtaket med [vedtakId], eller null. Må kalles i en pågående transaksjon. */
 @OptIn(ExperimentalTime::class)
-fun hentBestillingGrunnlagForEvent(eventId: Long): BestillingGrunnlag? =
+fun hentBestillingGrunnlag(vedtakId: Long): BestillingGrunnlag? =
     VedtakTable
         .join(ForelopigVedtakTable, JoinType.INNER, VedtakTable.forelopigVedtakId, ForelopigVedtakTable.id)
         .join(SakTable, JoinType.INNER, VedtakTable.sakId, SakTable.sakId)
@@ -74,7 +74,7 @@ fun hentBestillingGrunnlagForEvent(eventId: Long): BestillingGrunnlag? =
             ForelopigVedtakTable.sendtTidspunkt,
             SoknadTable.virksomhetsnummer,
         )
-        .where { VedtakTable.eventId eq eventId }
+        .where { VedtakTable.id eq vedtakId }
         .singleOrNull()
         ?.let {
             BestillingGrunnlag(
