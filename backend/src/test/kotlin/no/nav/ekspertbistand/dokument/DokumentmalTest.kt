@@ -10,6 +10,7 @@ import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.dokument.pdf.HandlebarsConfig
 import no.nav.ekspertbistand.mocks.StubPdfKonverterer
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
+import no.nav.ekspertbistand.saksbehandling.InnvilgetTilsagn
 import no.nav.ekspertbistand.saksbehandling.Mottaker
 import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
 import no.nav.ekspertbistand.saksbehandling.avsluttUtenVedtakBrevData
@@ -18,6 +19,7 @@ import no.nav.ekspertbistand.saksbehandling.tolkSoknadssum
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrevData
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.Test
@@ -29,6 +31,7 @@ import org.xml.sax.SAXParseException
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.fail
+import kotlin.time.Instant
 
 /**
  * Enhetstest av alle maler (§7.1). Kaller ikke Gotenberg; validerer HTML-en fra
@@ -111,7 +114,8 @@ class DokumentmalTest {
                         val avslag = utfall == ForelopigUtfall.AVSLAA
                         val soknad = sampleSoknad()
                         val data = vedtaksbrevData(
-                            deltakerNavn = soknad.ansatt.navn,
+                            saksnummer = "2026/1000001",
+                            deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
                             arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
                                 navn = soknad.virksomhet.virksomhetsnavn,
                                 orgnr = soknad.virksomhet.virksomhetsnummer,
@@ -124,6 +128,7 @@ class DokumentmalTest {
                             tiltaksperiodeFra = if (avslag) null else LocalDate(2024, 12, 1),
                             tiltaksperiodeTil = if (avslag) null else LocalDate(2025, 3, 31),
                             mottaker = mottaker,
+                            ekspert = VedtaksbrevData.Ekspert(navn = soknad.ekspert.navn, virksomhet = soknad.ekspert.virksomhet),
                             navEnhet = enhet,
                             saksbehandler = saksbehandler,
                             dato = LocalDate(2024, 11, 20),
@@ -133,10 +138,18 @@ class DokumentmalTest {
 
                         val rendret = requireNotNull(html)
                         validerHtml(rendret, medHeaderFooter = true)
-                        assertTrue("01010112345" !in rendret, "brevet skal ikke ha fødselsnummer")
+                        assertTrue(soknad.ansatt.fnr in rendret, "brevet mangler fødselsnummeret")
+                        assertTrue("Saksnummer: 2026/1000001" in Jsoup.parse(rendret).text(), "brevet mangler saksnummeret")
+                        if (mottaker == Mottaker.ARBEIDSGIVER) {
+                            assertTrue("Ekspert Navn, Ekspertselskap" in rendret, "arbeidsgiverbrevet mangler eksperten")
+                        }
                         assertTrue(data.begrunnelse == null || data.begrunnelse!! in rendret, "brevet mangler begrunnelsen")
-                        if (!avslag && (mottaker == Mottaker.ARBEIDSGIVER || utfall == ForelopigUtfall.INNVILGE_REDUSERT)) {
+                        if (!avslag && mottaker == Mottaker.ARBEIDSGIVER) {
                             assertTrue(requireNotNull(data.innvilgetBelop) in rendret, "brevet mangler beløpet")
+                        }
+                        if (mottaker == Mottaker.DELTAKER && utfall == ForelopigUtfall.INNVILGE_REDUSERT) {
+                            assertFalse(requireNotNull(data.soknadssum) in rendret, "deltakerbrevet skal ikke vise søknadsbeløpet")
+                            assertFalse(requireNotNull(data.innvilgetBelop) in rendret, "deltakerbrevet skal ikke vise innvilget beløp")
                         }
                         if (!avslag && mottaker == Mottaker.ARBEIDSGIVER) {
                             assertTrue("30. september 2025" in rendret, "arbeidsgiverbrevet mangler refusjonsfristen")
@@ -155,7 +168,8 @@ class DokumentmalTest {
                     val service = DokumentService(StubPdfKonverterer(onConvert = { h -> html = h }), strictRenderer)
                     val soknad = sampleSoknad()
                     val data = avsluttUtenVedtakBrevData(
-                        deltakerNavn = soknad.ansatt.navn,
+                        saksnummer = null,
+                        deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
                         arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
                             navn = soknad.virksomhet.virksomhetsnavn,
                             orgnr = soknad.virksomhet.virksomhetsnummer,
@@ -178,12 +192,19 @@ class DokumentmalTest {
                     assertEquals(forventetTittel, doc.select("h1").text())
                     assertTrue(doc.select("b").isEmpty(), "fritekst skal escapes")
                     assertTrue(doc.text().contains(data.tekst), "brevet mangler teksten")
-                    assertTrue("01010112345" !in rendret, "brevet skal ikke ha fødselsnummer")
                     assertTrue("11. desember 2026" in rendret)
+                    assertTrue("Saksnummer" !in rendret, "brevet uten saksnummer skal ikke ha raden")
                     val telefon = if (mottaker == Mottaker.DELTAKER) "55 55 33 33" else "55 55 33 36"
                     assertTrue(telefon in rendret, "brevet mangler riktig telefonnummer")
-                    val tilNavn = if (mottaker == Mottaker.DELTAKER) soknad.ansatt.navn else soknad.virksomhet.virksomhetsnavn
-                    assertTrue("Til $tilNavn" in doc.text(), "brevet mangler mottakeren")
+                    val mottakerlinje = if (mottaker == Mottaker.DELTAKER) {
+                        "Navn: ${soknad.ansatt.navn} "
+                    } else {
+                        "Mottaker: ${soknad.virksomhet.virksomhetsnavn} "
+                    }
+                    assertTrue(mottakerlinje in doc.text(), "brevet mangler mottakeren")
+                    if (mottaker == Mottaker.DELTAKER) {
+                        assertTrue("Fødselsnummer: ${soknad.ansatt.fnr}" in doc.text(), "deltakerbrevet mangler fødselsnummeret")
+                    }
                     assertEquals(
                         arsak == EventData.SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_AVVIST,
                         "ikke rett til å klage" in rendret,
@@ -198,8 +219,16 @@ class DokumentmalTest {
             var html: String? = null
             val service = DokumentService(StubPdfKonverterer(onConvert = { h -> html = h }), strictRenderer)
             val data = refusjonsvurderingsbrevData(
-                deltakerNavn = "Ola Testdeltaker",
+                saksnummer = "2026/1000001",
+                deltaker = VedtaksbrevData.Deltaker(navn = "Ola Testdeltaker", fnr = "12345678910"),
                 arbeidsgiver = VedtaksbrevData.Arbeidsgiver(navn = "Eksempel Bedrift AS", orgnr = "123456780"),
+                ekspert = VedtaksbrevData.Ekspert(navn = "Eva Ekspert", virksomhet = "Ekspertene AS"),
+                tilsagn = InnvilgetTilsagn(
+                    tiltaksperiodeFra = LocalDate(2026, 4, 1),
+                    tiltaksperiodeTil = LocalDate(2026, 9, 30),
+                    innvilgetBelopKroner = 20_000,
+                    fattetTidspunkt = Instant.parse("2026-03-02T10:00:00Z"),
+                ),
                 kravBelopKroner = 18_400,
                 godkjentBelopKroner = 18_400,
                 utfall = no.nav.ekspertbistand.refusjon.Refusjonsutfall.GODKJENN,
@@ -214,10 +243,13 @@ class DokumentmalTest {
                 kotlinx.coroutines.runBlocking { service.genererRefusjonsvurderingsbrevPdf(data.copy(fattet = fattet)) }
                 val rendret = requireNotNull(html)
                 validerHtml(rendret, medHeaderFooter = true)
-                val tittel = if (fattet) "Vedtak - refusjon" else "Foreløpig vurdering - refusjon"
-                assertEquals(tittel, Jsoup.parse(rendret).select("h1").text())
+                assertEquals("Dere har fått godkjent refusjonskravet for tilskudd til ekspertbistand", Jsoup.parse(rendret).select("h1").text())
+                assertEquals(!fattet, "Foreløpig vurdering" in rendret)
                 assertTrue(data.godkjentBelop in rendret, "brevet mangler beløpet")
-                assertTrue("Utkast. Teksten i brevet er ikke ferdig." in rendret)
+                assertTrue("vedtaket av 2. mars 2026" in rendret, "brevet mangler tilsagnsdatoen")
+                assertTrue("1. april 2026 til 30. september 2026" in rendret, "brevet mangler tiltaksperioden")
+                assertTrue("Opptil ${data.innvilgetBelop} kroner" in rendret, "brevet mangler tilskuddet")
+                assertTrue("30. mars 2027" in rendret, "brevet mangler refusjonsfristen")
             }
         }
     }
@@ -227,8 +259,16 @@ class DokumentmalTest {
         var html: String? = null
         val service = DokumentService(StubPdfKonverterer(onConvert = { html = it }), strictRenderer)
         val data = refusjonsvurderingsbrevData(
-            deltakerNavn = "Testdeltaker",
+            saksnummer = "2026/1000001",
+            deltaker = VedtaksbrevData.Deltaker(navn = "Testdeltaker", fnr = "12345678910"),
             arbeidsgiver = VedtaksbrevData.Arbeidsgiver("Eksempel AS", "123456780"),
+            ekspert = VedtaksbrevData.Ekspert(navn = "Eva Ekspert", virksomhet = "Ekspertene AS"),
+            tilsagn = InnvilgetTilsagn(
+                tiltaksperiodeFra = LocalDate(2026, 4, 1),
+                tiltaksperiodeTil = LocalDate(2026, 9, 30),
+                innvilgetBelopKroner = 20_000,
+                fattetTidspunkt = Instant.parse("2026-03-02T10:00:00Z"),
+            ),
             kravBelopKroner = 18_400,
             godkjentBelopKroner = 15_000,
             utfall = no.nav.ekspertbistand.refusjon.Refusjonsutfall.GODKJENN_REDUSERT,
@@ -243,7 +283,7 @@ class DokumentmalTest {
         validerHtml(rendret, medHeaderFooter = true)
         assertTrue(data.kravBelop in rendret)
         assertTrue(data.godkjentBelop in rendret)
-        assertTrue("Godkjent med redusert beløp" in rendret)
+        assertTrue("Dere har fått godkjent deler av refusjonskravet" in rendret)
         assertTrue(Jsoup.parse(rendret).select("script").isEmpty())
         assertTrue(Jsoup.parse(rendret).text().contains("Faktura <script>alert('x')</script> & utgifter."))
     }

@@ -1,8 +1,10 @@
 {
   "fattet": false,
   "dato": "30. november 2026",
+  "saksnummer": "2026/1000001",
   "deltaker": {
-    "navn": "Ola Testdeltaker"
+    "navn": "Ola Testdeltaker",
+    "fnr": "12345678910"
   },
   "arbeidsgiver": {
     "navn": "Eksempel Bedrift AS",
@@ -13,5 +15,16 @@
   "redusert": false,
   "begrunnelseArbeidsgiver": null,
   "navEnhet": "Nav Testenhet",
-  "saksbehandler": "Siri Saksbehandler"
+  "saksbehandler": "Siri Saksbehandler",
+  "ekspert": {
+    "navn": "Eva Ekspert",
+    "virksomhet": "Ekspertene AS"
+  },
+  "tilsagnsdato": "2. mars 2026",
+  "tiltaksperiode": {
+    "fra": "1. april 2026",
+    "til": "30. september 2026"
+  },
+  "innvilgetBelop": "20 000",
+  "refusjonsfrist": "30. november 2026"
 }

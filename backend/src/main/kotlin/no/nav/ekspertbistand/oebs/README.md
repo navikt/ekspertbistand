@@ -87,7 +87,7 @@ sequenceDiagram
 
 ### Hvem bestiller
 
-`BestillTilsagnIOebs` lytter på `VedtakFattet` og bestiller tilsagnet når vedtaket er innvilget. Den
+`BestillTilsagnIOebs` lytter på `VedtakLagret` og bestiller tilsagnet når vedtaket er innvilget. Den
 kaller `opprettBestilling(sakId, soknadId, sak.saksnummer)` og lagrer bestillingen i `sak_bestilling` i
 samme transaksjon som outbox-raden. `opprettBestilling` lagrer koblingen fra bestillingsnummer til sak
 og søknad i `oebs_bestilling_referanse`, så status fra VALP kan publiseres på søknaden. Se

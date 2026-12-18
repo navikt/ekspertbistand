@@ -14,6 +14,8 @@ import kotlin.time.Instant
 @Serializable
 data class SakDomain(
     val sakId: String,
+    /** Null for saker fra Arena. Nye saker får saksnummer når de opprettes. */
+    val saksnummer: String?,
     val status: Status,
     val kildeTilBehandling: KildeTilBehandling,
     val behandlendeEnhet: String,

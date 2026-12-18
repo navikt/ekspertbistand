@@ -1,0 +1,30 @@
+{
+  "fattet": true,
+  "dato": "30. november 2026",
+  "saksnummer": "2026/1000001",
+  "deltaker": {
+    "navn": "Ola Testdeltaker",
+    "fnr": "12345678910"
+  },
+  "arbeidsgiver": {
+    "navn": "Eksempel Bedrift AS",
+    "orgnr": "123456780"
+  },
+  "kravBelop": "18 400",
+  "godkjentBelop": "15 000",
+  "redusert": true,
+  "begrunnelseArbeidsgiver": "Fakturaen dokumenterer utgifter på 15 000 kroner.\nResten av beløpet er ikke dokumentert.",
+  "navEnhet": "Nav Testenhet",
+  "saksbehandler": "Siri Saksbehandler",
+  "ekspert": {
+    "navn": "Eva Ekspert",
+    "virksomhet": "Ekspertene AS"
+  },
+  "tilsagnsdato": "2. mars 2026",
+  "tiltaksperiode": {
+    "fra": "1. april 2026",
+    "til": "30. september 2026"
+  },
+  "innvilgetBelop": "20 000",
+  "refusjonsfrist": "30. november 2026"
+}

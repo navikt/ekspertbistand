@@ -12,12 +12,13 @@ import kotlin.time.ExperimentalTime
 
 /**
  * Payload til brevene om søknad trukket tilbake eller avvist. Brevene har ingen hilsen, så enhet og
- * saksbehandler er ikke med. Fødselsnummer er bevisst ikke med. [tekst] er fritekst fra saksbehandleren til
+ * saksbehandler er ikke med. Har deltakers fødselsnummer, og [tekst] er fritekst fra saksbehandleren til
  * mottakeren og kan ha helseopplysninger. Se `specifications/soknad_trukket_og_avvist.md`.
  */
 @Serializable
 data class AvsluttUtenVedtakBrevData(
     val dato: String,
+    val saksnummer: String?,
     val deltaker: VedtaksbrevData.Deltaker,
     val arbeidsgiver: VedtaksbrevData.Arbeidsgiver,
     val tekst: String,
@@ -45,7 +46,8 @@ fun avsluttUtenVedtakBrevFilnavn(arsak: Arsak, mottaker: Mottaker): String {
 
 /** Bygger payloaden til brevet for [mottaker]. Bare teksten til [mottaker] kommer med. */
 fun avsluttUtenVedtakBrevData(
-    deltakerNavn: String,
+    saksnummer: String?,
+    deltaker: VedtaksbrevData.Deltaker,
     arbeidsgiver: VedtaksbrevData.Arbeidsgiver,
     tekstDeltaker: String,
     tekstArbeidsgiver: String,
@@ -53,7 +55,8 @@ fun avsluttUtenVedtakBrevData(
     dato: LocalDate,
 ) = AvsluttUtenVedtakBrevData(
     dato = dato.somBrevdato(),
-    deltaker = VedtaksbrevData.Deltaker(navn = deltakerNavn),
+    saksnummer = saksnummer,
+    deltaker = deltaker,
     arbeidsgiver = arbeidsgiver,
     tekst = when (mottaker) {
         Mottaker.DELTAKER -> tekstDeltaker
@@ -70,7 +73,8 @@ private val OSLO = TimeZone.of("Europe/Oslo")
 @OptIn(ExperimentalTime::class)
 fun EventData.SoknadAvsluttetUtenVedtakLagret.avsluttUtenVedtakBrev(mottaker: Mottaker): AvsluttUtenVedtakBrevData =
     avsluttUtenVedtakBrevData(
-        deltakerNavn = soknad.ansatt.navn,
+        saksnummer = sak.saksnummer,
+        deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
         arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
             navn = soknad.virksomhet.virksomhetsnavn,
             orgnr = soknad.virksomhet.virksomhetsnummer,
@@ -81,12 +85,12 @@ fun EventData.SoknadAvsluttetUtenVedtakLagret.avsluttUtenVedtakBrev(mottaker: Mo
         dato = tidspunkt.toLocalDateTime(OSLO).date,
     )
 
-/** Samme regel som [VedtaksbrevData.sladdVedAdressebeskyttelse]: deltakers navn sladdes ved kode 6 og 7. */
+/** Samme regel som [VedtaksbrevData.sladdVedAdressebeskyttelse]: navn og fødselsnummer sladdes ved kode 6 og 7. */
 fun AvsluttUtenVedtakBrevData.sladdVedAdressebeskyttelse(
     adressebeskyttelse: SakDomain.Adressebeskyttelse?,
 ): AvsluttUtenVedtakBrevData = when (adressebeskyttelse) {
     SakDomain.Adressebeskyttelse.FORTROLIG,
-    SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG -> copy(deltaker = VedtaksbrevData.Deltaker(SLADDET_NAVN))
+    SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG -> copy(deltaker = SLADDET_DELTAKER)
     null -> this
 }
 
@@ -98,9 +102,10 @@ fun AvsluttUtenVedtakDTO.brevdato(): LocalDate = tidspunkt.toLocalDateTime(OSLO)
  * Brevet til [mottaker], bygd fra den lagrede avslutningen og søknaden. Gir samme brev som
  * [EventData.SoknadAvsluttetUtenVedtakLagret.avsluttUtenVedtakBrev]. Brevet er usladdet.
  */
-fun AvsluttUtenVedtakDTO.brev(soknad: DTO.Soknad, mottaker: Mottaker): AvsluttUtenVedtakBrevData =
+fun AvsluttUtenVedtakDTO.brev(soknad: DTO.Soknad, saksnummer: String?, mottaker: Mottaker): AvsluttUtenVedtakBrevData =
     avsluttUtenVedtakBrevData(
-        deltakerNavn = soknad.ansatt.navn,
+        saksnummer = saksnummer,
+        deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
         arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
             navn = soknad.virksomhet.virksomhetsnavn,
             orgnr = soknad.virksomhet.virksomhetsnummer,

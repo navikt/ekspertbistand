@@ -1,6 +1,5 @@
 package no.nav.ekspertbistand.event.handlers
 
-import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventHandledResult
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
@@ -41,8 +40,7 @@ class SettSoknadStatusVedtakFattetTest {
     fun `innvilget vedtak setter søknaden til godkjent`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = tilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak))
-        FattVedtak(database).handle(event)
+        val event = lagreVedtak(database, vedtakFattet(sak))
 
         assertIs<EventHandledResult.Success>(SettSoknadStatusVedtakFattet(database, clock).handle(event))
 
@@ -55,8 +53,7 @@ class SettSoknadStatusVedtakFattetTest {
     fun `avslått vedtak setter søknaden til avslatt`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = tilBeslutning(database, ForelopigUtfall.AVSLAA)
-        val event = Event(1L, vedtakFattet(sak, Saksstatus.AVSLATT))
-        FattVedtak(database).handle(event)
+        val event = lagreVedtak(database, vedtakFattet(sak, Saksstatus.AVSLATT))
 
         assertIs<EventHandledResult.Success>(SettSoknadStatusVedtakFattet(database, clock).handle(event))
 
@@ -64,63 +61,10 @@ class SettSoknadStatusVedtakFattetTest {
     }
 
     @Test
-    fun `vedtaket er ikke lagret ennå gir transientError, så godkjent etter FattVedtak`() = testApplicationWithDatabase {
-        val database = it.config.jdbcDatabase
-        val sak = tilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak))
-        val handler = SettSoknadStatusVedtakFattet(database, clock)
-
-        assertIs<EventHandledResult.TransientError>(handler.handle(event))
-        assertEquals(SoknadStatus.innsendt, soknadStatus(database, sak))
-
-        FattVedtak(database).handle(event)
-        assertIs<EventHandledResult.Success>(handler.handle(event))
-        assertEquals(SoknadStatus.godkjent, soknadStatus(database, sak))
-    }
-
-    @Test
-    fun `inhabil beslutter gir success uten endring`() = testApplicationWithDatabase {
-        val database = it.config.jdbcDatabase
-        val sak = tilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak, fattetAv = SAKSBEHANDLER_IDENT))
-        FattVedtak(database).handle(event)
-
-        assertIs<EventHandledResult.Success>(SettSoknadStatusVedtakFattet(database, clock).handle(event))
-
-        assertEquals(SoknadStatus.innsendt, soknadStatus(database, sak))
-    }
-
-    @Test
-    fun `vedtak etter retur gir success uten endring`() = testApplicationWithDatabase {
-        val database = it.config.jdbcDatabase
-        val sak = tilBeslutning(database)
-        settStatus(database, sak, Saksstatus.UNDER_BEHANDLING)
-        val event = Event(1L, vedtakFattet(sak))
-        FattVedtak(database).handle(event)
-
-        assertIs<EventHandledResult.Success>(SettSoknadStatusVedtakFattet(database, clock).handle(event))
-
-        assertEquals(SoknadStatus.innsendt, soknadStatus(database, sak))
-    }
-
-    @Test
-    fun `utdatert versjon gir success uten endring`() = testApplicationWithDatabase {
-        val database = it.config.jdbcDatabase
-        val sak = tilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak, versjon = 2))
-        FattVedtak(database).handle(event)
-
-        assertIs<EventHandledResult.Success>(SettSoknadStatusVedtakFattet(database, clock).handle(event))
-
-        assertEquals(SoknadStatus.innsendt, soknadStatus(database, sak))
-    }
-
-    @Test
     fun `søknad som ikke er innsendt endres ikke`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = tilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak))
-        FattVedtak(database).handle(event)
+        val event = lagreVedtak(database, vedtakFattet(sak))
         transaction(database) {
             SoknadTable.update({ SoknadTable.id eq sak.soknadId }) { it[status] = SoknadStatus.avlyst.name }
         }

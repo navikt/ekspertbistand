@@ -2,7 +2,11 @@ package no.nav.ekspertbistand.event.handlers
 
 import kotlinx.datetime.LocalDate
 import no.nav.ekspertbistand.event.Event
+import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventHandledResult
+import no.nav.ekspertbistand.event.TestEventData
+import no.nav.ekspertbistand.event.tilVedtakLagret
+import no.nav.ekspertbistand.event.domain.VedtakDomain
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
 import no.nav.ekspertbistand.oebs.integration.NavEnhetNummer
 import no.nav.ekspertbistand.oebs.integration.OebsBestillingMelding
@@ -18,10 +22,8 @@ import no.nav.ekspertbistand.oebs.model.OebsLopenummer
 import no.nav.ekspertbistand.oebs.model.OebsOutbox
 import no.nav.ekspertbistand.sak.LagretSak
 import no.nav.ekspertbistand.sak.lagreSoknadOgSak
-import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.SakBestillingTable
 import no.nav.ekspertbistand.saksbehandling.SakTable
-import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -29,6 +31,7 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.Test
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -63,8 +66,7 @@ class BestillTilsagnIOebsTest {
     fun `innvilget vedtak bestiller tilsagnet i OeBS`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = innvilgetTilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak))
-        FattVedtak(database).handle(event)
+        val event = lagreVedtak(database, vedtakFattet(sak))
 
         assertIs<EventHandledResult.Success>(handler(database).handle(event))
 
@@ -119,8 +121,7 @@ class BestillTilsagnIOebsTest {
         val database = it.config.jdbcDatabase
         val sak = innvilgetTilBeslutning(database)
         val fattet = vedtakFattet(sak)
-        val event = Event(1L, fattet.copy(vedtak = fattet.vedtak.copy(kostnadssted = null)))
-        FattVedtak(database).handle(event)
+        val event = lagreVedtak(database, fattet.copy(vedtak = fattet.vedtak.copy(kostnadssted = null)))
 
         assertIs<EventHandledResult.Success>(handler(database).handle(event))
 
@@ -129,11 +130,17 @@ class BestillTilsagnIOebsTest {
     }
 
     @Test
-    fun `avslått vedtak gir ingen bestilling`() = testApplicationWithDatabase {
+    fun `avslått vedtak gir ingen bestilling og slår ikke opp vedtaket`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
-        val sak = tilBeslutning(database, ForelopigUtfall.AVSLAA, lagreSoknadOgSak(database, behandlendeEnhet = "4242"))
-        val event = Event(1L, vedtakFattet(sak, Saksstatus.AVSLATT))
-        FattVedtak(database).handle(event)
+        val ukjentVedtakId = 999L
+        val event = Event(
+            1L,
+            TestEventData.vedtakFattet(
+                sakId = UUID.randomUUID().toString(),
+                soknadId = UUID.randomUUID().toString(),
+                utfall = VedtakDomain.Utfall.AVSLAA,
+            ).tilVedtakLagret(ukjentVedtakId),
+        )
 
         assertIs<EventHandledResult.Success>(handler(database).handle(event))
 
@@ -143,54 +150,22 @@ class BestillTilsagnIOebsTest {
     }
 
     @Test
-    fun `vedtak avvist av FattVedtak etter retur gir ingen bestilling`() = testApplicationWithDatabase {
+    fun `innvilget vedtak som ikke finnes gir unrecoverableError`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = innvilgetTilBeslutning(database)
-        settStatus(database, sak, Saksstatus.UNDER_BEHANDLING)
-        val event = Event(1L, vedtakFattet(sak))
-        FattVedtak(database).handle(event)
+        val event = Event(1L, vedtakFattet(sak).tilVedtakLagret(vedtakId = 999L))
 
-        assertIs<EventHandledResult.Success>(handler(database).handle(event))
+        assertIs<EventHandledResult.UnrecoverableError>(handler(database).handle(event))
 
         assertTrue(outbox(database).isEmpty())
         assertTrue(bestillinger(database).isEmpty())
-    }
-
-    @Test
-    fun `vedtak fra inhabil beslutter gir ingen bestilling`() = testApplicationWithDatabase {
-        val database = it.config.jdbcDatabase
-        val sak = innvilgetTilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak, fattetAv = SAKSBEHANDLER_IDENT))
-        FattVedtak(database).handle(event)
-
-        assertIs<EventHandledResult.Success>(handler(database).handle(event))
-
-        assertTrue(outbox(database).isEmpty())
-        assertTrue(bestillinger(database).isEmpty())
-    }
-
-    @Test
-    fun `vedtaket er ikke lagret ennå gir transientError, så bestilling etter FattVedtak`() = testApplicationWithDatabase {
-        val database = it.config.jdbcDatabase
-        val sak = innvilgetTilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak))
-        val handler = handler(database)
-
-        assertIs<EventHandledResult.TransientError>(handler.handle(event))
-        assertTrue(outbox(database).isEmpty())
-
-        FattVedtak(database).handle(event)
-        assertIs<EventHandledResult.Success>(handler.handle(event))
-        assertEquals(1, outbox(database).size)
-        assertEquals(1, bestillinger(database).size)
     }
 
     @Test
     fun `samme event to ganger gir én bestilling`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = innvilgetTilBeslutning(database)
-        val event = Event(1L, vedtakFattet(sak))
-        FattVedtak(database).handle(event)
+        val event = lagreVedtak(database, vedtakFattet(sak))
 
         assertIs<EventHandledResult.Success>(handler(database).handle(event))
         assertIs<EventHandledResult.Success>(handler(database).handle(event))

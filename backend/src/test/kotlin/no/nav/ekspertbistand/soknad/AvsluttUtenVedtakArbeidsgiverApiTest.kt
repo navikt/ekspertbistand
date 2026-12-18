@@ -195,7 +195,7 @@ class AvsluttUtenVedtakArbeidsgiverApiTest {
                 assertEquals("%PDF-mock", bodyAsText())
             }
 
-            assertContains(html, "Til Testbedrift AS")
+            assertContains(html, "Mottaker: Testbedrift AS")
             assertContains(html, "Lagret til arbeidsgiver")
             assertFalse(html.contains("Lagret til deltaker"), "brevet har bare teksten til arbeidsgiver")
             assertContains(html, "11. desember 2026")

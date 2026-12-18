@@ -1,0 +1,16 @@
+<table class="brevhode">
+    <tr>
+        <td>Mottaker: {{arbeidsgiver.navn}}</td>
+        <td class="hoyre">Unntatt offentlighet, jf. offentleglova § 13</td>
+    </tr>
+    <tr>
+        <td>Organisasjonsnummer: {{arbeidsgiver.orgnr}}</td>
+        <td class="hoyre">{{#unless saksnummer}}{{dato}}{{/unless}}</td>
+    </tr>
+    {{#if saksnummer}}
+    <tr>
+        <td>Saksnummer: {{saksnummer}}</td>
+        <td class="hoyre">{{dato}}</td>
+    </tr>
+    {{/if}}
+</table>

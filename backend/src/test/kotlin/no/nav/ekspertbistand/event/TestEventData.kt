@@ -376,6 +376,9 @@ object TestEventData {
     )
 
     @OptIn(ExperimentalTime::class)
+    val vedtakLagret by lazy { vedtakFattet.tilVedtakLagret(vedtakId = 1L) }
+
+    @OptIn(ExperimentalTime::class)
     val soknadAvsluttetUtenVedtak by lazy {
         soknadAvsluttetUtenVedtak(sakId = UUID.randomUUID().toString(), soknadId = sampleSoknad.id!!)
     }
@@ -480,8 +483,10 @@ object TestEventData {
             virksomhetsnavn = "Testbedrift AS",
             vedtaksbrev = VedtaksbrevDomain(
                 dato = "4. april 2026",
-                deltaker = VedtaksbrevDomain.Deltaker(navn = "Ansatt Navn"),
+                saksnummer = "2026/1000001",
+                deltaker = VedtaksbrevDomain.Deltaker(navn = "Ansatt Navn", fnr = "12345678910"),
                 arbeidsgiver = VedtaksbrevDomain.Arbeidsgiver(navn = "Testbedrift AS", orgnr = "987654321"),
+                ekspert = VedtaksbrevDomain.Ekspert(navn = "Ekspert Navn", virksomhet = "Ekspertfirma AS"),
                 soknadssum = "9\u00A0000",
                 innvilgetBelop = "9\u00A0000",
                 tiltaksperiode = VedtaksbrevDomain.Periode(fra = "1. april 2026", til = "30. juni 2026"),
@@ -667,6 +672,7 @@ object TestEventData {
     @OptIn(ExperimentalTime::class)
     val sampleSakDomain = SakDomain(
         sakId = "00000000-0000-4000-8000-0000000000aa",
+        saksnummer = "2026/1000001",
         status = SakDomain.Status.TIL_BESLUTNING,
         kildeTilBehandling = SakDomain.KildeTilBehandling.EKSPERTBISTAND,
         behandlendeEnhet = "0315",
@@ -940,6 +946,7 @@ object TestEventData {
         vilkarsvurderingOppdatert,
         forelopigVedtakSendtTilBeslutter,
         vedtakFattet,
+        vedtakLagret,
         forelopigVedtakReturnert,
         soknadAvsluttetUtenVedtak,
         soknadAvsluttetUtenVedtakLagret,
@@ -959,3 +966,18 @@ object TestEventData {
         oebsFakturaStatusMottatt,
     )
 }
+
+/** [EventData.VedtakLagret] med de samme feltene som [this] og [vedtakId], slik `FattVedtak` publiserer den. */
+fun EventData.VedtakFattet.tilVedtakLagret(vedtakId: Long) = EventData.VedtakLagret(
+    vedtakId = vedtakId,
+    sakId = sakId,
+    soknadId = soknadId,
+    forelopigVedtakVersjon = forelopigVedtakVersjon,
+    utfall = utfall,
+    fattetAvIdent = fattetAvIdent,
+    fattetAvNavn = fattetAvNavn,
+    tidspunkt = tidspunkt,
+    soknad = soknad,
+    sak = sak,
+    vedtak = vedtak,
+)

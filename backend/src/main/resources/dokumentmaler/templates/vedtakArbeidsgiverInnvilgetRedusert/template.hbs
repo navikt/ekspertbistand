@@ -1,40 +1,69 @@
-{{> felles/vedtakHodeArbeidsgiver}}
+{{> felles/brevHodeArbeidsgiver}}
 
-<h1>Dere har fått innvilget lavere tilskudd til ekspertbistand enn dere søkte om</h1>
+<div class="brev">
 
-<p>Nav har vurdert søknaden deres og innvilger dette:</p>
+<h1>Dere har fått innvilget et redusert tilskudd til ekspertbistand</h1>
 
-<table>
+<p>Nav har innvilget søknaden deres om tilskudd til ekspertbistand, men med et lavere beløp enn dere søkte om.</p>
+
+<table class="fakta">
     <tr>
-        <td class="td02">Tiltaket:</td>
-        <td>Ekspertbistand</td>
+        <th scope="row">Ansatt</th>
+        <td>{{deltaker.navn}}, {{deltaker.fnr}}</td>
     </tr>
     <tr>
-        <td class="td02">Deltakeren:</td>
-        <td>{{deltaker.navn}}</td>
+        <th scope="row">Ansvarlig ekspert</th>
+        <td>{{ekspert.navn}}, {{ekspert.virksomhet}}</td>
     </tr>
     <tr>
-        <td class="td02">Tiltaksperioden:</td>
-        <td>{{tiltaksperiode.fra}} - {{tiltaksperiode.til}}</td>
+        <th scope="row">Tiltaksperiode</th>
+        <td>{{tiltaksperiode.fra}} til {{tiltaksperiode.til}}</td>
     </tr>
     <tr>
-        <td class="td02">Dere søkte om:</td>
+        <th scope="row">Beløp dere har søkt om</th>
         <td>{{soknadssum}} kroner</td>
     </tr>
     <tr>
-        <td class="td02">Støtten fra Nav:</td>
+        <th scope="row">Innvilget beløp</th>
         <td>Opptil {{innvilgetBelop}} kroner</td>
+    </tr>
+    <tr>
+        <th scope="row">Frist for refusjonskrav og rapport</th>
+        <td>{{refusjonsfrist}}</td>
     </tr>
 </table>
 
-<br/>
-
+<h2>Begrunnelse for at dere har fått innvilget et lavere beløp</h2>
+<p>Nav har innvilget et lavere beløp enn dere søkte om.</p>
+<p>Begrunnelsen er:</p>
 <p>{{begrunnelse}}</p>
 
-{{> felles/vedtakHjemmel}}
+<p>Dere inngår selv avtale med eksperten og betaler kostnadene. Nav refunderer godkjente utgifter etter at ekspertbistanden er gjennomført og dere har sendt inn nødvendig dokumentasjon. Utgifter utover tilskuddsbeløpet må dere dekke selv.</p>
 
-{{> felles/vedtakArbeidsgiverUtbetaling}}
+<p>Dere må følge betingelsene som gjelder for tilskudd til ekspertbistand i <a href="https://lovdata.no/dokument/SF/forskrift/2019-08-29-1105">forskrift om tilskudd til ekspertbistand</a>.</p>
 
-{{> felles/vedtakArbeidsgiverKlage}}
+<h2>Gi beskjed hvis noe endrer seg</h2>
+<p>Ta kontakt med Nav så snart som mulig for å avklare endringer som kan ha betydning for ekspertbistanden eller tilskuddet. Dette gjelder for eksempel hvis:</p>
+<ul>
+    <li>innholdet i ekspertbistanden endres</li>
+    <li>det er behov for å bytte ansvarlig ekspert</li>
+    <li>den ansatte sier opp, slutter, eller ikke lenger ønsker ekspertbistand</li>
+    <li>ekspertbistanden ikke kan gjennomføres som planlagt</li>
+</ul>
+<p>Endringer må godkjennes av Nav.</p>
 
-{{> felles/vedtakHilsen}}
+<h2>Hvis dere trenger mer tid</h2>
+<p>Ta kontakt med Nav før tiltaksperioden går ut hvis dere har behov for å forlenge perioden. Nav må vurdere og godkjenne en eventuell forlengelse.</p>
+
+<h2>Slik får dere utbetalt tilskuddet</h2>
+<p>Dere må rapportere de faktiske utgiftene innen {{refusjonsfrist}}. Dette gjør dere ved å fylle ut skjema for refusjonskrav, og sende til Nav. For å utbetale refusjonskravet må Nav ha mottatt kopi av rapporten fra eksperten, i tillegg til faktura og annen dokumentasjon på utgiftene dere krever refusjon for. Vi vil regne ut støtten dere har krav på ut fra dokumentasjon som dere sender inn til oss med refusjonskravet. Hvis dere har mindre utgifter enn avtalt, blir også støtten redusert. Tilskuddet utbetales etterskuddsvis, så fort vi har behandlet kravet.</p>
+
+<p>Refusjonen utbetales til kontonummeret som er registrert på deres virksomhet. Kontroller at det er registrert riktig på <a href="https://www.nav.no/arbeidsgiver/endre-kontonummer">nav.no/arbeidsgiver/endre-kontonummer</a>.</p>
+
+<h2>Frist for å sende dokumentasjonen</h2>
+<p>Dere må sende refusjonskravet, dokumentasjonen på utgiftene og kopi av ekspertens rapport senest <b>{{refusjonsfrist}}</b>. Fristen for refusjonskravet er seks måneder fra sluttdatoen for tiltaksperioden. Hvis dere ikke sender inn refusjonskrav innen fristen faller retten til refusjon bort. Vi anbefaler at dere sender dokumentasjonen så snart som mulig etter at ekspertbistanden er avsluttet.</p>
+<p>Hvis de dokumenterte utgiftene er lavere enn tilskuddsbeløpet, blir refusjonen tilsvarende lavere. Nav refunderer ikke utgifter utover tilskuddsbeløpet. Hvis dere ikke kan dokumentere at tilskuddet er brukt som forutsatt må Nav avslå hele eller deler av refusjonskravet.</p>
+
+{{> felles/vedtakArbeidsgiverAvslutning}}
+
+</div>

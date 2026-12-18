@@ -12,7 +12,8 @@ import kotlin.time.Instant
 class AvsluttUtenVedtakBrevTest {
 
     private fun data(mottaker: Mottaker) = avsluttUtenVedtakBrevData(
-        deltakerNavn = "Ansatt NN",
+        saksnummer = "2026/1000001",
+        deltaker = VedtaksbrevData.Deltaker(navn = "Ansatt NN", fnr = "12345678910"),
         arbeidsgiver = VedtaksbrevData.Arbeidsgiver(navn = "Eksempel Bedrift AS", orgnr = "123456780"),
         tekstDeltaker = "Til deltaker",
         tekstArbeidsgiver = "Til arbeidsgiver",
@@ -58,20 +59,19 @@ class AvsluttUtenVedtakBrevTest {
         assertEquals("11. desember 2026", brev.dato)
         assertEquals(event.tekstArbeidsgiver, brev.tekst)
         assertEquals(event.soknad.ansatt.navn, brev.deltaker.navn)
+        assertEquals(event.soknad.ansatt.fnr, brev.deltaker.fnr)
         assertEquals(event.soknad.virksomhet.virksomhetsnavn, brev.arbeidsgiver.navn)
         assertEquals(event.soknad.virksomhet.virksomhetsnummer, brev.arbeidsgiver.orgnr)
         assertEquals(event.tekstDeltaker, event.avsluttUtenVedtakBrev(Mottaker.DELTAKER).tekst)
     }
 
     @Test
-    fun `deltakers navn sladdes ved kode 6 og 7, ellers ikke`() {
+    fun `deltakers navn og fødselsnummer sladdes ved kode 6 og 7, ellers ikke`() {
         val brev = data(Mottaker.ARBEIDSGIVER)
 
-        assertEquals("Ansatt NN", brev.sladdVedAdressebeskyttelse(null).deltaker.navn)
-        assertEquals(SLADDET_NAVN, brev.sladdVedAdressebeskyttelse(SakDomain.Adressebeskyttelse.FORTROLIG).deltaker.navn)
-        assertEquals(
-            SLADDET_NAVN,
-            brev.sladdVedAdressebeskyttelse(SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG).deltaker.navn,
-        )
+        assertEquals(brev, brev.sladdVedAdressebeskyttelse(null))
+        SakDomain.Adressebeskyttelse.entries.forEach {
+            assertEquals(brev.copy(deltaker = SLADDET_DELTAKER), brev.sladdVedAdressebeskyttelse(it), "$it")
+        }
     }
 }

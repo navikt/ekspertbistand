@@ -21,6 +21,7 @@ import no.nav.ekspertbistand.saksbehandling.brev
 import no.nav.ekspertbistand.saksbehandling.brevdato
 import no.nav.ekspertbistand.saksbehandling.hentAvsluttUtenVedtak
 import no.nav.ekspertbistand.saksbehandling.hentSakIdForSoknad
+import no.nav.ekspertbistand.saksbehandling.hentSaksnummer
 import no.nav.ekspertbistand.saksbehandling.somBelop
 import no.nav.ekspertbistand.saksbehandling.somBrevdato
 import no.nav.ekspertbistand.saksbehandling.tolkSoknadssum
@@ -33,7 +34,7 @@ import java.util.UUID
  * søknaden. Slår aldri opp i `event_log` eller Joark. Tilgang som [no.nav.ekspertbistand.vedtaksbrev.VedtaksbrevApi]:
  * søknaden (404), så Altinn (403), så avslutningen uten vedtak (404). Se `specifications/soknad_trukket_og_avvist.md`.
  *
- * Brevet har deltakers navn og teksten til arbeidsgiver, så bare soknadId logges.
+ * Brevet har deltakers navn og fødselsnummer og teksten til arbeidsgiver, så bare soknadId logges.
  */
 class AvsluttUtenVedtakArbeidsgiverApi(
     private val database: Database,
@@ -58,11 +59,12 @@ class AvsluttUtenVedtakArbeidsgiverApi(
 
     suspend fun RoutingContext.hentBrevPdf(soknadId: UUID) {
         val (soknad, avsluttet) = hentMedTilgang(soknadId) ?: return
+        val saksnummer = transaction(database) { hentSakIdForSoknad(soknadId)?.let(::hentSaksnummer) }
 
         val pdf = dokumentService.genererAvsluttUtenVedtakBrevPdf(
             avsluttet.arsak,
             Mottaker.ARBEIDSGIVER,
-            avsluttet.brev(soknad, Mottaker.ARBEIDSGIVER),
+            avsluttet.brev(soknad, saksnummer, Mottaker.ARBEIDSGIVER),
         )
         log.info("Brev om avslutning uten vedtak vist til arbeidsgiver: soknadId={}", soknadId)
 

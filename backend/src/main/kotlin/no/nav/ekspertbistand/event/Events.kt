@@ -995,17 +995,60 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsumenter: [no.nav.ekspertbistand.event.handlers.FattVedtak],
+     * Konsument: [no.nav.ekspertbistand.event.handlers.FattVedtak]. Den publiserer [VedtakLagret] når vedtaket er lagret.
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("vedtakFattet")
+    data class VedtakFattet(
+        val sakId: String,
+        val soknadId: String,
+        val forelopigVedtakVersjon: Int,
+        val utfall: Saksstatus,
+        val fattetAvIdent: String,
+        val fattetAvNavn: String,
+        val tidspunkt: Instant,
+        val soknad: SoknadDomainV2,
+        val sak: SakDomain,
+        val vedtak: VedtakDomain,
+    ) : EventData {
+        init {
+            require(utfall == Saksstatus.INNVILGET || utfall == Saksstatus.AVSLATT) {
+                "utfall må være INNVILGET eller AVSLATT, var $utfall"
+            }
+            require(vedtak.versjon == forelopigVedtakVersjon) { "vedtak.versjon må være forelopigVedtakVersjon" }
+            require(vedtak.utfall.tilSaksstatus() == utfall) { "vedtak.utfall må gi utfall $utfall" }
+            require(soknad.id == soknadId) { "soknad.id må være soknadId" }
+            require(sak.sakId == sakId) { "sak.sakId må være sakId" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Vedtaket i [VedtakFattet] er lagret, og saken har fått [utfall] som status.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.FattVedtak] i samme transaksjon som vedtaket, og bare
+     * når vedtaket faktisk ble lagret. Avviser `FattVedtak` vedtaket, kommer ingen [VedtakLagret]. Handlerne på
+     * denne eventen trenger derfor ikke sjekke om vedtaket er lagret. Se `specifications/vedtak_lagret_event.md`.
+     *
+     * Feltene er de samme som i [VedtakFattet], pluss [vedtakId] (`vedtak.id`). [sak] har fortsatt statusen før
+     * vedtaket. Eventen har de samme personopplysningene som [VedtakFattet], og ingenting av dem skal logges
+     * utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
      * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet],
-     * [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
      * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver],
      * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker] og
      * [no.nav.ekspertbistand.event.handlers.PubliserDeltakelseTilTiltakshistorikk].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
-    @SerialName("vedtakFattet")
-    data class VedtakFattet(
+    @SerialName("vedtakLagret")
+    data class VedtakLagret(
+        val vedtakId: Long,
         val sakId: String,
         val soknadId: String,
         val forelopigVedtakVersjon: Int,
