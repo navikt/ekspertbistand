@@ -20,8 +20,6 @@ import no.nav.ekspertbistand.event.domain.tilForelopigUtfall
 import no.nav.ekspertbistand.event.publishEventQueue
 import no.nav.ekspertbistand.saksbehandling.AktorRolle
 import no.nav.ekspertbistand.saksbehandling.Mottaker
-import no.nav.ekspertbistand.saksbehandling.hentVedtakUtfallForEvent
-import no.nav.ekspertbistand.saksbehandling.vedtakKanFattes
 import no.nav.ekspertbistand.saksbehandling.vedtaksbrev
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -41,8 +39,8 @@ const val VEDTAKSBREV_DELTAKER_TITTEL = "Vedtak om tilskudd til ekspertbistand"
  * Journalfører vedtaksbrevet til deltakeren på personmappen (fødselsnummer), som en utgående og ferdigstilt
  * journalpost, for alle utfall. Se `specifications/vedtaksbrev_deltaker.md`.
  *
- * Brevet bygges bare fra [EventData.VedtakFattet], som i [JournalfoerVedtaksbrevArbeidsgiver], og journalføres
- * bare når [FattVedtak] har lagret vedtaket for samme event. Brevet sladdes ikke, fordi det ligger på
+ * Brevet bygges bare fra [EventData.VedtakLagret], som i [JournalfoerVedtaksbrevArbeidsgiver], så det journalføres
+ * bare når [FattVedtak] har lagret vedtaket. Brevet sladdes ikke, fordi det ligger på
  * personmappen og bare går til deltakeren. Journalposten distribueres ikke her. Innholdet i brevet logges ikke.
  */
 class JournalfoerVedtaksbrevDeltaker @OptIn(ExperimentalTime::class) constructor(
@@ -51,30 +49,19 @@ class JournalfoerVedtaksbrevDeltaker @OptIn(ExperimentalTime::class) constructor
     private val fagsakIdService: FagsakIdService,
     private val database: Database,
     private val clock: Clock = Clock.System,
-) : EventHandler<EventData.VedtakFattet> {
+) : EventHandler<EventData.VedtakLagret> {
     override val id: String = "Journalfoer vedtaksbrev deltaker"
-    override val eventType: KClass<EventData.VedtakFattet> = EventData.VedtakFattet::class
+    override val eventType: KClass<EventData.VedtakLagret> = EventData.VedtakLagret::class
 
     private val idempotencyGuard = idempotencyGuard(database)
 
     @OptIn(ExperimentalTime::class)
-    override suspend fun handle(event: Event<EventData.VedtakFattet>): EventHandledResult {
+    override suspend fun handle(event: Event<EventData.VedtakLagret>): EventHandledResult {
         if (idempotencyGuard.isGuarded(event.id, journalfoertSubtask)) {
             return success()
         }
 
         val data = event.data
-        val (lagretUtfall, kanFattes) = transaction(database) {
-            hentVedtakUtfallForEvent(event.id) to vedtakKanFattes(data)
-        }
-        if (lagretUtfall == null) {
-            return if (kanFattes) {
-                transientError("Vedtaket for sak ${data.sakId} er ikke lagret ennå")
-            } else {
-                unrecoverableError("Vedtaket for sak ${data.sakId} ble avvist, ingen journalføring av vedtaksbrev til deltaker")
-            }
-        }
-
         val brevdata = data.vedtaksbrev(Mottaker.DELTAKER)
         val pdf = try {
             dokumentService.genererVedtaksbrevPdf(data.vedtak.utfall.tilForelopigUtfall(), Mottaker.DELTAKER, brevdata)
