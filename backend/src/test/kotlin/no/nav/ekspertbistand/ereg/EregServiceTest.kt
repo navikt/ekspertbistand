@@ -63,6 +63,40 @@ class EregServiceTest {
         }
     }
 
+    @Test
+    fun `finnOrganisasjonForOrgnr gir treff for aktiv organisasjon`() = runTest {
+        val service = eregService(
+            handler = json("""{ "organisasjonsnummer": "$orgnr", "navn": { "sammensattnavn": "Test Org" }, "organisasjonDetaljer": {} }""")
+        )
+
+        assertEquals(listOf(OrganisasjonSok(orgnr, "Test Org")), service.finnOrganisasjonForOrgnr(orgnr))
+    }
+
+    @Test
+    fun `finnOrganisasjonForOrgnr gir ingen treff når organisasjonen har opphørsdato`() = runTest {
+        for (opphoersdato in listOf("2010-06-30", "2999-01-01")) {
+            val service = eregService(
+                handler = json(
+                    """{ "organisasjonsnummer": "$orgnr", "navn": { "sammensattnavn": "Test Org" }, "organisasjonDetaljer": { "opphoersdato": "$opphoersdato" } }"""
+                )
+            )
+
+            assertEquals(emptyList(), service.finnOrganisasjonForOrgnr(orgnr), "opphoersdato=$opphoersdato")
+        }
+    }
+
+    @Test
+    fun `erOpphoert følger opphørsdatoen`() {
+        assertEquals(false, OrganisasjonResponse().erOpphoert)
+        assertEquals(false, OrganisasjonResponse(organisasjonDetaljer = OrganisasjonDetaljer()).erOpphoert)
+        assertEquals(true, OrganisasjonResponse(organisasjonDetaljer = OrganisasjonDetaljer(opphoersdato = "2010-06-30")).erOpphoert)
+        assertEquals(
+            false,
+            OrganisasjonResponse(virksomhetDetaljer = VirksomhetDetaljer(nedleggelsesdato = "2010-06-30")).erOpphoert,
+            "nedleggelsesdato brukes ikke, som i Ereg"
+        )
+    }
+
     /**
      * Ereg som svarer [hierarki] på oppslag med `inkluderHierarki=true`, og ellers svaret i [enheter] for orgnr.
      * Null eller manglende orgnr gir 404.

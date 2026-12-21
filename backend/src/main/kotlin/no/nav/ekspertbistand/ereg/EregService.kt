@@ -58,12 +58,14 @@ class EregService(private val eregClient: EregClient) {
         }.getOrDefault(emptyList())
     }
 
+    /** Organisasjonen med [orgnr] som eneste treff, eller ingen treff når den har opphørt ([erOpphoert]). */
     suspend fun finnOrganisasjonForOrgnr(orgnr: String): List<OrganisasjonSok> {
         return runCatching {
             eregClient.hentOrganisasjon(orgnr).let { organisasjon ->
                 val navn = organisasjon.navn?.sammensattnavn ?: organisasjon.navn?.navnelinje1
                 val organisasjonsnummer = organisasjon.organisasjonsnummer ?: orgnr
-                if (navn == null) emptyList() else listOf(OrganisasjonSok(organisasjonsnummer, navn))
+                if (navn == null || organisasjon.erOpphoert) emptyList()
+                else listOf(OrganisasjonSok(organisasjonsnummer, navn))
             }
         }.onFailure { feil ->
             log.warn("Klarte ikke hente organisasjon fra EREG for {}", orgnr, feil)
@@ -185,6 +187,12 @@ class EregService(private val eregClient: EregClient) {
     }
 }
 
+/**
+ * Samme regel som `opphoert`-filteret i Ereg sitt søk (`GET /v2/organisasjon/finn`): organisasjonen har opphørt
+ * når den har en opphørsdato, også når datoen er fram i tid. Se `specifications/filtrer_opphorte_ekspertvirksomheter.md`.
+ */
+val OrganisasjonResponse.erOpphoert: Boolean
+    get() = !organisasjonDetaljer?.opphoersdato.isNullOrBlank()
 
 @Serializable
 data class OrganisasjonSok(

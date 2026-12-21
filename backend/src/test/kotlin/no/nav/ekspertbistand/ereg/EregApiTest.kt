@@ -210,6 +210,63 @@ class EregApiTest {
     }
 
     @Test
+    fun `oppslag paa orgnr gir ingen treff for opphoert organisasjon`() = testApplication {
+        mockAltinnTilganger(
+            AltinnTilgangerClientResponse(
+                isError = false,
+                hierarki = emptyList(),
+                orgNrTilTilganger = emptyMap(),
+                tilgangTilOrgNr = emptyMap(),
+            )
+        )
+        mockEreg { oppslag ->
+            """
+            {
+              "organisasjonsnummer": "$oppslag",
+              "navn": { "sammensattnavn": "Nedlagt Org" },
+              "organisasjonDetaljer": { "opphoersdato": "2010-06-30" }
+            }
+            """.trimIndent()
+        }
+
+        val client = createClient {
+            install(ContentNegotiation) {
+                json()
+            }
+        }
+
+        val altinnTilgangerClient = AltinnTilgangerClient(
+            defaultHttpClient = client,
+            tokenExchanger = successTokenXTokenExchanger
+        )
+
+        application {
+            dependencies {
+                provide { altinnTilgangerClient }
+                provide { EregClient(defaultHttpClient = client) }
+                provide<TokenXTokenIntrospector> {
+                    MockTokenIntrospector {
+                        if (it == "faketoken") mockIntrospectionResponse.withPid("42") else null
+                    }
+                }
+                provide<EregService> { EregService(resolve()) }
+            }
+
+            configureAuthentication()
+            configureEregApiV1()
+            configureServer()
+        }
+
+        val response = client.get("/api/ereg/organisasjoner/$orgnr") {
+            bearerAuth("faketoken")
+            header(HttpHeaders.ContentType, ContentType.Application.Json)
+        }
+
+        assertEquals(HttpStatusCode.OK, response.status)
+        assertEquals(emptyList(), response.body<List<OrganisasjonSok>>())
+    }
+
+    @Test
     fun `soek med for kort soekeord gir bad request`() = testApplication {
         mockAltinnTilganger(
             AltinnTilgangerClientResponse(
