@@ -128,11 +128,6 @@ class VarsleArbeidsgiverVedtakFattet @OptIn(ExperimentalTime::class) constructor
     }
 }
 
-private const val epostTittel = "Nav – angående søknad om ekspertbistand"
-
-private fun eksterntVarselTekst(virksomhetsnavn: String) =
-    "$virksomhetsnavn har fått svar på en søknad om ekspertbistand. Logg inn på Min side – arbeidsgiver på Nav sine sider for å se det."
-
 private fun beskjedTekst(utfall: VedtakDomain.Utfall) = when (utfall) {
     VedtakDomain.Utfall.INNVILGE,
     VedtakDomain.Utfall.INNVILGE_REDUSERT -> "Søknaden er godkjent og ekspertbistand kan nå tas i bruk."

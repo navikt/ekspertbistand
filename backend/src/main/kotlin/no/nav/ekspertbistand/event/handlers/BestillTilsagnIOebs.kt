@@ -22,9 +22,8 @@ import no.nav.ekspertbistand.oebs.integration.Artskonto
 import no.nav.ekspertbistand.oebs.integration.Valuta
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
 import no.nav.ekspertbistand.saksbehandling.bestillingFinnesForVedtak
-import no.nav.ekspertbistand.saksbehandling.hentBestillingGrunnlagForEvent
+import no.nav.ekspertbistand.saksbehandling.hentBestillingGrunnlag
 import no.nav.ekspertbistand.saksbehandling.lagreBestilling
-import no.nav.ekspertbistand.saksbehandling.vedtakKanFattes
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import kotlin.reflect.KClass
@@ -34,13 +33,10 @@ private const val bestillingSubtask = "oebs_bestilling_vedtak"
 
 /**
  * Bestiller tilsagnet i OeBS når et vedtak er innvilget, så pengene settes av. Se
- * `specifications/sette_av_penger_oebs_vedtak.md`, 3.
+ * `specifications/sette_av_penger_oebs_vedtak.md`, 3, og `specifications/vedtak_lagret_event.md`.
  *
- * Handlerne på [EventData.VedtakFattet] kjører hver for seg, så denne slår opp vedtaket [FattVedtak]
- * lagret for samme event:
- * - ikke lagret, men eventen kan fortsatt lagres: [FattVedtak] har ikke kjørt ennå, prøv igjen
- * - ikke lagret, og eventen kan ikke lagres: [FattVedtak] avviste den, ingen bestilling
- * - avslått, eller vedtaket har allerede en bestilling: ingen bestilling
+ * Lytter på [EventData.VedtakLagret], så vedtaket er alltid lagret når handleren kjører. Avslag gir ingen bestilling
+ * og avsluttes før noe databaseoppslag. Har vedtaket allerede en bestilling, bestilles det ikke på nytt.
  *
  * Løpenummeret, outbox-raden, `sak_bestilling`, referansen i `oebs_bestilling_referanse` og
  * idempotens-raden skrives i samme transaksjon. En ny kjøring etter feil bruker derfor samme
@@ -49,43 +45,35 @@ private const val bestillingSubtask = "oebs_bestilling_vedtak"
  * Saksloggen skrives av [SkrivSaksloggForOebsBestillingStatus] når VALP melder status. Se
  * `specifications/oebs_status_til_saksgang.md`.
  *
- * Kostnadsstedet er det saksbehandler valgte, fra [EventData.VedtakFattet.vedtak]. Vedtak fra før
+ * Kostnadsstedet er det som ble satt ved foreløpig vedtak, fra [EventData.VedtakLagret.vedtak]. Vedtak fra før
  * feltet fantes (bare i dev) bruker sakens behandlende enhet. Se
- * `specifications/kostnadssted_forelopig_vedtak.md`.
+ * `specifications/kostnadssted_forelopig_vedtak.md` og `specifications/kostnadssted_behandlende_enhet.md`.
  */
 class BestillTilsagnIOebs(
     private val database: Database,
     private val oebsKlient: OebsKlient = OebsKlient(),
-) : EventHandler<EventData.VedtakFattet> {
+) : EventHandler<EventData.VedtakLagret> {
     override val id: String = "Bestill tilsagn i OeBS"
-    override val eventType: KClass<EventData.VedtakFattet> = EventData.VedtakFattet::class
+    override val eventType: KClass<EventData.VedtakLagret> = EventData.VedtakLagret::class
 
     private val idempotencyGuard = idempotencyGuard(database)
     private val log = logger()
 
     @OptIn(ExperimentalTime::class)
-    override suspend fun handle(event: Event<EventData.VedtakFattet>): EventHandledResult {
+    override suspend fun handle(event: Event<EventData.VedtakLagret>): EventHandledResult {
+        if (event.data.utfall == Saksstatus.AVSLATT) {
+            return success()
+        }
         if (idempotencyGuard.isGuarded(event.id, bestillingSubtask)) {
             return success()
         }
 
         return transaction(database) {
             try {
-                val grunnlag = hentBestillingGrunnlagForEvent(event.id)
-                if (grunnlag == null) {
-                    return@transaction if (vedtakKanFattes(event.data)) {
-                        transientError("Vedtaket for sak ${event.data.sakId} er ikke lagret ennå")
-                    } else {
-                        log.info("Vedtaket for sak {} ble avvist, ingen bestilling", event.data.sakId)
-                        idempotencyGuard.guard(event, bestillingSubtask)
-                        success()
-                    }
-                }
-
-                if (grunnlag.utfall == Saksstatus.AVSLATT) {
-                    idempotencyGuard.guard(event, bestillingSubtask)
-                    return@transaction success()
-                }
+                val grunnlag = hentBestillingGrunnlag(event.data.vedtakId)
+                    ?: return@transaction unrecoverableError(
+                        "Fant ikke vedtak ${event.data.vedtakId} for sak ${event.data.sakId} ved bestilling"
+                    )
 
                 if (bestillingFinnesForVedtak(grunnlag.vedtakId)) {
                     log.info("Vedtaket for sak {} har allerede en bestilling", grunnlag.sakId)

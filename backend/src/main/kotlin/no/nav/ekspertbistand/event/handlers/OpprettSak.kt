@@ -30,7 +30,8 @@ private const val opprettSakSubtask = "sak_opprettet"
  * Behandlende enhet hentes fra [EventData.InnsendtSoknadJournalfoert] og mappes fra Arena- til
  * Norg-enhetsnummer før saken opprettes med alle vilkår. Før transaksjonen slås deltakerens adressebeskyttelse
  * opp i PDL, skjerming i `skjermede-personer-pip` og arbeidsgivers sektorkode i Ereg. Feiler et oppslag, gir
- * handleren transient error, slik at ingen sak opprettes uten flaggene. I samme transaksjon publiseres [EventData.SakOppdatert] for saksloggen og
+ * handleren transient error, slik at ingen sak opprettes uten flaggene. Feil i transaksjonen gir også transient error.
+ * I samme transaksjon publiseres [EventData.SakOppdatert] for saksloggen og
  * [EventData.SakOpprettet]. Idempotent: saken opprettes én gang per søknad, og eventene publiseres én gang per
  * [EventData.InnsendtSoknadJournalfoert].
  */
@@ -75,37 +76,42 @@ class OpprettSak(
         }
 
         val tidspunkt = clock.now()
-        val sakId = transaction(database) {
-            val sakId = opprettSakForSoknad(
-                soknadId = soknadId,
-                behandlendeEnhet = behandlendeEnhet,
-                kommunenummer = event.data.virksomhetKommunenummer,
-                adressebeskyttelse = adressebeskyttelse,
-                skjermet = skjermet,
-                sektorkode = sektorkode,
-                tidspunkt = tidspunkt,
-            ) ?: return@transaction null
-            publishEventQueue(
-                EventData.SakOppdatert(
-                    sakId = sakId.toString(),
-                    soknadId = soknadId.toString(),
-                    utfortAvRolle = AktorRolle.SYSTEM,
-                    utfortAvIdent = null,
-                    notat = "Sak opprettet",
-                    tidspunkt = tidspunkt,
-                )
-            )
-            publishEventQueue(
-                EventData.SakOpprettet(
-                    sakId = sakId.toString(),
-                    soknad = event.data.soknad,
+        val sakId = try {
+            transaction(database) {
+                val (sakId, saksnummer) = opprettSakForSoknad(
+                    soknadId = soknadId,
+                    behandlendeEnhet = behandlendeEnhet,
+                    kommunenummer = event.data.virksomhetKommunenummer,
                     adressebeskyttelse = adressebeskyttelse,
                     skjermet = skjermet,
                     sektorkode = sektorkode,
+                    tidspunkt = tidspunkt,
+                ) ?: return@transaction null
+                publishEventQueue(
+                    EventData.SakOppdatert(
+                        sakId = sakId.toString(),
+                        soknadId = soknadId.toString(),
+                        utfortAvRolle = AktorRolle.SYSTEM,
+                        utfortAvIdent = null,
+                        notat = "Sak opprettet",
+                        tidspunkt = tidspunkt,
+                    )
                 )
-            )
-            idempotencyGuard.guard(event, opprettSakSubtask)
-            sakId
+                publishEventQueue(
+                    EventData.SakOpprettet(
+                        sakId = sakId.toString(),
+                        saksnummer = saksnummer,
+                        soknad = event.data.soknad,
+                        adressebeskyttelse = adressebeskyttelse,
+                        skjermet = skjermet,
+                        sektorkode = sektorkode,
+                    )
+                )
+                idempotencyGuard.guard(event, opprettSakSubtask)
+                sakId
+            }
+        } catch (e: Exception) {
+            return transientError("Feil ved opprettelse av sak for søknad $soknadId", e)
         } ?: return unrecoverableError("Søknad $soknadId finnes ikke, kan ikke opprette sak")
 
         logger.info("Opprettet sak {} for søknad {}", sakId, soknadId)
@@ -130,7 +136,7 @@ class OpprettSak(
         /**
          * Oppretter sak for søknaden (`OPPRETTET`, kilde `EKSPERTBISTAND`) med [behandlendeEnhet], [kommunenummer],
          * [adressebeskyttelse], [skjermet], [sektorkode], et nytt saksnummer ([nesteSaksnummer]) og alle vilkår, og
-         * returnerer `sakId`. Idempotent på `soknad_id`: finnes saken allerede (for eksempel opprettet av
+         * returnerer `sakId` og saksnummeret. Idempotent på `soknad_id`: finnes saken allerede (for eksempel opprettet av
          * [no.nav.ekspertbistand.event.projections.SakProjection]), settes enhet, kommune, flagg og sektorkode bare hvis
          * enheten mangler, og saksnummeret endres ikke. Et nummer fra sekvensen går da tapt, og det gir bare et hull i serien.
          * Returnerer null hvis søknaden ikke finnes. Må kalles i en pågående transaksjon.
@@ -143,7 +149,7 @@ class OpprettSak(
             skjermet: Boolean,
             sektorkode: String?,
             tidspunkt: Instant,
-        ): UUID? {
+        ): Pair<UUID, String>? {
             val soknadFinnes = !SoknadTable.select(SoknadTable.id).where { SoknadTable.id eq soknadId }.empty()
             if (!soknadFinnes) return null
 
@@ -169,9 +175,10 @@ class OpprettSak(
                 it[sistEndret] = tidspunkt
             }
 
-            val sakId = SakTable.select(SakTable.sakId).where { SakTable.soknadId eq soknadId }.single()[SakTable.sakId]
+            val sak = SakTable.select(SakTable.sakId, SakTable.saksnummer).where { SakTable.soknadId eq soknadId }.single()
+            val sakId = sak[SakTable.sakId]
             opprettVilkarForSak(sakId)
-            return sakId
+            return sakId to checkNotNull(sak[SakTable.saksnummer]) { "Sak $sakId mangler saksnummer" }
         }
     }
 }

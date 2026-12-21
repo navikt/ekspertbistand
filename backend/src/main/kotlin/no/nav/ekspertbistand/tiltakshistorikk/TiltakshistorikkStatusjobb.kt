@@ -10,6 +10,7 @@ import no.nav.ekspertbistand.infrastruktur.idag
 import no.nav.ekspertbistand.infrastruktur.isActiveAndNotTerminating
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.infrastruktur.rethrowIfCancellation
+import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding.Status
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import kotlin.coroutines.CoroutineContext
@@ -18,11 +19,13 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.ExperimentalTime
 
 /**
- * Flytter deltakelser videre når tiltaksperioden starter eller er over. Ingenting annet utleder
- * status hos Valp, så uten denne jobben blir deltakelsen stående som `KLAR_FOR_OPPSTART`.
+ * Flytter deltakelser fra `KLAR_FOR_OPPSTART` til `GJENNOMFORES` når tiltaksperioden starter.
+ * Startdatoen er ingen hendelse i saken, og Valp utleder ingenting selv, så uten denne jobben blir
+ * deltakelsen stående som `KLAR_FOR_OPPSTART`.
  *
- * Henter igjen etter nedetid: en deltakelse som har passert både start og slutt går rett til
- * `AVSLUTTET`.
+ * `AVSLUTTET` settes ikke her, men av
+ * [no.nav.ekspertbistand.event.handlers.AvsluttDeltakelseITiltakshistorikk] på
+ * `TiltaksgjennomforingAvsluttet`.
  */
 @OptIn(ExperimentalTime::class)
 class TiltakshistorikkStatusjobb(
@@ -37,11 +40,8 @@ class TiltakshistorikkStatusjobb(
         val tidspunkt = clock.now()
         var endret = 0
         for (gjeldende in finnDeltakelserMedUtdatertStatus(idag)) {
-            val ny = statusForPeriode(gjeldende.startDato, gjeldende.sluttDato, idag)
-            if (ny != gjeldende.status) {
-                oppdaterStatus(gjeldende, ny, tidspunkt)
-                endret++
-            }
+            oppdaterStatus(gjeldende, Status.GJENNOMFORES, tidspunkt)
+            endret++
         }
         log.info("Tiltakshistorikk-statusjobben oppdaterte {} deltakelser", endret)
         endret

@@ -302,6 +302,8 @@ avsnittet om klage fra avslutningen til deltaker, med «dere» i stedet for
 Brevene til arbeidsgiver har deltakers navn, men ikke fødselsnummer.
 Arbeidsgiver vet hvem den ansatte er, og vi tar ikke med mer enn vi trenger.
 
+> **Endret i PR #327:** Brevene har nå saksnummer, deltakers fødselsnummer og ansvarlig ekspert, slik fag sine brevtekster og Aksels retningslinjer for brev krever. Fødselsnummeret sladdes sammen med navnet ved kode 6 og 7.
+
 ### 2. Backend: payload og `DokumentService`
 
 🔴 Rød sone: payloaden bestemmer hvilke personopplysninger som havner i

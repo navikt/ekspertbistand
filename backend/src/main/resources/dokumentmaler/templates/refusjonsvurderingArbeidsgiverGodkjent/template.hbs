@@ -1,31 +1,62 @@
-{{> felles/vedtakHodeArbeidsgiver}}
+{{> felles/brevHodeArbeidsgiver}}
 
-<h1>{{#if fattet}}Vedtak - refusjon{{else}}Foreløpig vurdering - refusjon{{/if}}</h1>
+<div class="brev">
 
-<p>Utkast. Teksten i brevet er ikke ferdig.</p>
+{{#unless fattet}}
+<p><b>Foreløpig vurdering</b></p>
+{{/unless}}
 
-<table>
+{{#if redusert}}
+<h1>Dere har fått godkjent deler av refusjonskravet for tilskudd til ekspertbistand</h1>
+
+<p>Dere har søkt om refusjon på {{kravBelop}} kroner. Refusjonen gjelder tilskuddet dere fikk innvilget i vedtaket av {{tilsagnsdato}}. Nav har godkjent {{godkjentBelop}} kroner. Det betyr at dere ikke får refundert hele beløpet dere har søkt om.</p>
+{{else}}
+<h1>Dere har fått godkjent refusjonskravet for tilskudd til ekspertbistand</h1>
+
+<p>Nav har godkjent refusjonskravet deres for tilskudd til ekspertbistand. Refusjonen gjelder tilskuddet dere fikk innvilget i vedtaket av {{tilsagnsdato}}.</p>
+<p>Nav har behandlet refusjonskravet deres på bakgrunn av opplysningene og dokumentasjonen dere har sendt inn.</p>
+{{/if}}
+
+<table class="fakta">
     <tr>
-        <td class="td02">Tiltaket:</td>
-        <td>Ekspertbistand</td>
+        <th scope="row">Ansatt</th>
+        <td>{{deltaker.navn}}, {{deltaker.fnr}}</td>
     </tr>
     <tr>
-        <td class="td02">Deltakeren:</td>
-        <td>{{deltaker.navn}}</td>
+        <th scope="row">Ansvarlig ekspert</th>
+        <td>{{ekspert.navn}}, {{ekspert.virksomhet}}</td>
     </tr>
     <tr>
-        <td class="td02">Refusjonskravet:</td>
+        <th scope="row">Tiltaksperiode</th>
+        <td>{{tiltaksperiode.fra}} til {{tiltaksperiode.til}}</td>
+    </tr>
+    <tr>
+        <th scope="row">Tilskudd</th>
+        <td>Opptil {{innvilgetBelop}} kroner</td>
+    </tr>
+    <tr>
+        <th scope="row">Frist for refusjonskrav og rapport</th>
+        <td>{{refusjonsfrist}}</td>
+    </tr>
+    <tr>
+        <th scope="row">Beløp dere har søkt om å få refundert</th>
         <td>{{kravBelop}} kroner</td>
     </tr>
     <tr>
-        <td class="td02">Godkjent beløp:</td>
+        <th scope="row">Godkjent refusjonsbeløp</th>
         <td>{{godkjentBelop}} kroner</td>
     </tr>
 </table>
 
 {{#if redusert}}
-<h2>Godkjent med redusert beløp</h2>
-<p style="white-space: pre-wrap">{{begrunnelseArbeidsgiver}}</p>
+<h2>Begrunnelse for vedtaket</h2>
+<p>Nav har vurdert refusjonskravet deres på bakgrunn av opplysningene og dokumentasjonen dere har sendt inn.</p>
+<p>Vi har ikke godkjent hele refusjonskravet fordi:</p>
+<p>{{begrunnelseArbeidsgiver}}</p>
 {{/if}}
 
-{{> felles/vedtakHilsen}}
+<p>Refusjonen utbetales til kontonummeret som er registrert på deres virksomhet. Se registrert kontonummer på <a href="https://www.nav.no/arbeidsgiver/endre-kontonummer">nav.no/arbeidsgiver/endre-kontonummer</a>.</p>
+
+{{> felles/vedtakArbeidsgiverAvslutning}}
+
+</div>

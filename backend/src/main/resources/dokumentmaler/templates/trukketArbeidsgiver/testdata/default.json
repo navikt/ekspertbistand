@@ -1,0 +1,13 @@
+{
+  "dato": "11. desember 2026",
+  "saksnummer": "2026/1000001",
+  "deltaker": {
+    "navn": "Ola Testdeltaker",
+    "fnr": "12345678910"
+  },
+  "arbeidsgiver": {
+    "navn": "Eksempel Bedrift AS",
+    "orgnr": "123456780"
+  },
+  "tekst": "Arbeidsgiveren ringte og ba oss stoppe saken.\nDe har funnet en annen løsning."
+}

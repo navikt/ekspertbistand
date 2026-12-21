@@ -19,6 +19,8 @@ export type ForelopigVedtakOppsett = {
   standardtekster: Partial<Record<ForelopigUtfall, Standardtekst>>;
   maksSatser: MaksSats[];
   kostnadssteder: Kostnadssted[];
+  /** `false`: kostnadsstedet er låst til `SakDetaljer.foreslattKostnadssted`, og API-et avviser andre verdier. */
+  kostnadsstedKanVelges: boolean;
 };
 
 /** `aktiv: false` henter ikke. Endepunktet krever saksbehandlerrollen og gir 403 til andre. */

@@ -162,6 +162,9 @@ sealed interface EventData {
      * [sektorkode] er sektorkoden til juridisk enhet på toppen av kjeden over virksomheten, fra Ereg da saken ble
      * opprettet. Null når Ereg ikke har den, og for eldre events.
      *
+     * [saksnummer] er det korte saksnummeret fra `sak.saksnummer`. Eldre events i dev ble beriket med verdien
+     * etter deploy, se `specifications/tiltaksgjennomforing_avsluttet_konsumenter.md`.
+     *
      * Konsumenter: [no.nav.ekspertbistand.event.handlers.VarsleArbeidsgiverSakOpprettet] og
      * [no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkProjection].
      */
@@ -169,6 +172,7 @@ sealed interface EventData {
     @SerialName("sakOpprettet")
     data class SakOpprettet(
         val sakId: String,
+        val saksnummer: String,
         val soknad: SoknadDomainV1,
         val adressebeskyttelse: Adressebeskyttelse? = null,
         val skjermet: Boolean = false,
@@ -820,7 +824,9 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     * Konsumenter: [no.nav.ekspertbistand.event.handlers.AvsluttDeltakelseITiltakshistorikk] og
+     * [no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkProjection]. Se
+     * `specifications/tiltaksgjennomforing_avsluttet_konsumenter.md`.
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -1095,17 +1101,60 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsumenter: [no.nav.ekspertbistand.event.handlers.FattVedtak],
+     * Konsument: [no.nav.ekspertbistand.event.handlers.FattVedtak]. Den publiserer [VedtakLagret] når vedtaket er lagret.
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("vedtakFattet")
+    data class VedtakFattet(
+        val sakId: String,
+        val soknadId: String,
+        val forelopigVedtakVersjon: Int,
+        val utfall: Saksstatus,
+        val fattetAvIdent: String,
+        val fattetAvNavn: String,
+        val tidspunkt: Instant,
+        val soknad: SoknadDomainV2,
+        val sak: SakDomain,
+        val vedtak: VedtakDomain,
+    ) : EventData {
+        init {
+            require(utfall == Saksstatus.INNVILGET || utfall == Saksstatus.AVSLATT) {
+                "utfall må være INNVILGET eller AVSLATT, var $utfall"
+            }
+            require(vedtak.versjon == forelopigVedtakVersjon) { "vedtak.versjon må være forelopigVedtakVersjon" }
+            require(vedtak.utfall.tilSaksstatus() == utfall) { "vedtak.utfall må gi utfall $utfall" }
+            require(soknad.id == soknadId) { "soknad.id må være soknadId" }
+            require(sak.sakId == sakId) { "sak.sakId må være sakId" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Vedtaket i [VedtakFattet] er lagret, og saken har fått [utfall] som status.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.FattVedtak] i samme transaksjon som vedtaket, og bare
+     * når vedtaket faktisk ble lagret. Avviser `FattVedtak` vedtaket, kommer ingen [VedtakLagret]. Handlerne på
+     * denne eventen trenger derfor ikke sjekke om vedtaket er lagret. Se `specifications/vedtak_lagret_event.md`.
+     *
+     * Feltene er de samme som i [VedtakFattet], pluss [vedtakId] (`vedtak.id`). [sak] har fortsatt statusen før
+     * vedtaket. Eventen har de samme personopplysningene som [VedtakFattet], og ingenting av dem skal logges
+     * utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
      * [no.nav.ekspertbistand.event.handlers.SettSoknadStatusVedtakFattet],
-     * [no.nav.ekspertbistand.event.handlers.BestillTilsagnIOebs],
      * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevArbeidsgiver],
      * [no.nav.ekspertbistand.event.handlers.JournalfoerVedtaksbrevDeltaker] og
      * [no.nav.ekspertbistand.event.handlers.PubliserDeltakelseTilTiltakshistorikk].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
-    @SerialName("vedtakFattet")
-    data class VedtakFattet(
+    @SerialName("vedtakLagret")
+    data class VedtakLagret(
+        val vedtakId: Long,
         val sakId: String,
         val soknadId: String,
         val forelopigVedtakVersjon: Int,
@@ -1160,6 +1209,196 @@ sealed interface EventData {
             require(forklaring.length in 1..MAKS_FORKLARING_LENGDE) { "forklaring må være 1–$MAKS_FORKLARING_LENGDE tegn" }
         }
 
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Saksbehandler har registrert at søknaden er trukket tilbake eller avvist, før vedtak.
+     *
+     * Publiseres av `POST /api/saksbehandling/v1/saker/{sakId}/avslutt-uten-vedtak` etter at tilgang, kilde
+     * og status er sjekket på den låste sakraden. Saken må være `UNDER_BEHANDLING` eller
+     * `TIL_BESLUTNING`. Det er ikke et vedtak, og ingen beslutter er involvert. Se
+     * `specifications/soknad_trukket_og_avvist.md`.
+     *
+     * [soknad] og [sak] er dataene slik de var da søknaden ble avsluttet, lest under samme lås som
+     * sjekken av status. [sak] har statusen før avslutningen uten vedtak. Handlere skal bruke dem i stedet for å
+     * lete i projeksjonene.
+     *
+     * [tekstDeltaker] og [tekstArbeidsgiver] er trimmet og kan ha helseopplysninger. De lagres i
+     * `soknad_avsluttet_uten_vedtak`. Eventen har også
+     * fødselsnummer og navn på deltaker, identer og navn. Ingenting av dette skal logges utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.LagreSoknadAvsluttetUtenVedtak], som publiserer
+     * [SoknadAvsluttetUtenVedtakLagret] når avslutningen uten vedtak er lagret. Andre handlere skal lytte på den.
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("soknadAvsluttetUtenVedtak")
+    data class SoknadAvsluttetUtenVedtak(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: Arsak,
+        val tekstDeltaker: String,
+        val tekstArbeidsgiver: String,
+        val avsluttetAvIdent: String,
+        val avsluttetAvNavn: String,
+        val tidspunkt: Instant,
+        val soknad: SoknadDomainV2,
+        val sak: SakDomain,
+    ) : EventData {
+        init {
+            require(tekstDeltaker.isNotBlank()) { "tekstDeltaker kan ikke være tom" }
+            require(tekstArbeidsgiver.isNotBlank()) { "tekstArbeidsgiver kan ikke være tom" }
+            require(soknad.id == soknadId) { "soknad.id må være soknadId" }
+            require(sak.sakId == sakId) { "sak.sakId må være sakId" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+
+        /** Hvorfor søknaden ble avsluttet uten vedtak. */
+        @Serializable
+        enum class Arsak { SOKNAD_TRUKKET, SOKNAD_AVVIST }
+    }
+
+    /**
+     * Avslutningen uten vedtak i [SoknadAvsluttetUtenVedtak] er lagret: saken har fått status `SOKNAD_TRUKKET`
+     * eller `SOKNAD_AVVIST`, og tekstene ligger i `soknad_avsluttet_uten_vedtak`. Publiseres bare når lagringen
+     * godtok eventen, så konsumentene trenger ikke sjekke saken selv.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.LagreSoknadAvsluttetUtenVedtak] i samme transaksjon
+     * som lagringen. Feltene er de samme som i [SoknadAvsluttetUtenVedtak], men [sak] og [soknad] har
+     * statusene etter lagringen.
+     *
+     * Har helseopplysninger, fødselsnummer, identer og navn. Ingenting av dette skal logges utenfor
+     * teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevDeltaker] og
+     * [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevArbeidsgiver].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("soknadAvsluttetUtenVedtakLagret")
+    data class SoknadAvsluttetUtenVedtakLagret(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: SoknadAvsluttetUtenVedtak.Arsak,
+        val tekstDeltaker: String,
+        val tekstArbeidsgiver: String,
+        val avsluttetAvIdent: String,
+        val avsluttetAvNavn: String,
+        val tidspunkt: Instant,
+        val soknad: SoknadDomainV2,
+        val sak: SakDomain,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Brevet om søknad trukket tilbake eller avvist er journalført til deltakeren som utgående og ferdigstilt på
+     * personmappen. Kvitterer hvilket brev ([arsak]) som ble journalført.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevDeltaker]. Brevet er
+     * bygd fra [SoknadAvsluttetUtenVedtakLagret] uten sladding, og rendres med malen for [arsak] og
+     * [no.nav.ekspertbistand.saksbehandling.Mottaker.DELTAKER]. Se `specifications/soknad_trukket_og_avvist.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.DistribuerAvsluttUtenVedtakBrevDeltaker].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("avsluttUtenVedtakBrevDeltakerJournalfoert")
+    data class AvsluttUtenVedtakBrevDeltakerJournalfoert(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: SoknadAvsluttetUtenVedtak.Arsak,
+        val journalpostId: String,
+        val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Brevet om søknad trukket tilbake eller avvist er sendt til deltakeren med dokdist, med distribusjonstype
+     * `ANNET`. Kvitterer at dokdist tok imot bestillingen, ikke at deltakeren har fått eller lest brevet.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.DistribuerAvsluttUtenVedtakBrevDeltaker].
+     * [bestillingsId] er fra dokdist, også når dokdist svarer 409 fordi journalposten allerede er distribuert.
+     * Se `specifications/soknad_trukket_og_avvist.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("avsluttUtenVedtakBrevDeltakerDistribuert")
+    data class AvsluttUtenVedtakBrevDeltakerDistribuert(
+        val sakId: String,
+        val soknadId: String,
+        val journalpostId: String,
+        val bestillingsId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Brevet om søknad trukket tilbake eller avvist er journalført til arbeidsgiveren som utgående og ferdigstilt i
+     * arbeidsgivermappa. Kvitterer hvilket brev ([arsak]) som ble journalført, og til hvem.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.JournalfoerAvsluttUtenVedtakBrevArbeidsgiver]. Brevet er
+     * bygd fra [SoknadAvsluttetUtenVedtakLagret] og sladdet ved kode 6 og 7. Arbeidsgiveren får brevet rendret fra
+     * `soknad_avsluttet_uten_vedtak`, aldri fra Joark. Se `specifications/soknad_trukket_og_avvist.md`.
+     *
+     * Har ingen personopplysninger. Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [no.nav.ekspertbistand.event.handlers.VarsleArbeidsgiverSoknadAvsluttet].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("avsluttUtenVedtakBrevArbeidsgiverJournalfoert")
+    data class AvsluttUtenVedtakBrevArbeidsgiverJournalfoert(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: SoknadAvsluttetUtenVedtak.Arsak,
+        val virksomhetsnummer: String,
+        val virksomhetsnavn: String,
+        val journalpostId: String,
+        val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Arbeidsgiver er varslet i notifikasjonsplattformen om at søknaden er trukket tilbake eller avvist: beskjed med
+     * eksternt varsel, og saken satt til ferdig. Kvitterer hva vi bestilte, ikke at e-post og SMS er levert.
+     *
+     * Publiseres av [no.nav.ekspertbistand.event.handlers.VarsleArbeidsgiverSoknadAvsluttet] når plattformen har
+     * tatt imot både beskjeden og statusen. [varsel] er det som ble sendt. [journalpostId] er brevet arbeidsgiver
+     * ble varslet om, fra [AvsluttUtenVedtakBrevArbeidsgiverJournalfoert].
+     *
+     * Har ingen personopplysninger. Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("arbeidsgiverVarsletSoknadAvsluttet")
+    data class ArbeidsgiverVarsletSoknadAvsluttet(
+        val sakId: String,
+        val soknadId: String,
+        val arsak: SoknadAvsluttetUtenVedtak.Arsak,
+        val journalpostId: String,
+        val varsel: ArbeidsgiverVarselDomain,
+        val tidspunkt: Instant,
+    ) : EventData {
         override val aggregateRootId: String get() = soknadId
     }
 
@@ -1474,6 +1713,19 @@ suspend fun Application.configureEventHandlers() {
             EventHandledResult.Success()
         }
         register(dependencies.create(ReturnerForelopigVedtak::class))
+        register(dependencies.create(LagreSoknadAvsluttetUtenVedtak::class))
+        register(dependencies.create(JournalfoerAvsluttUtenVedtakBrevDeltaker::class))
+        register(dependencies.create(DistribuerAvsluttUtenVedtakBrevDeltaker::class))
+        register<EventData.AvsluttUtenVedtakBrevDeltakerDistribuert>("AvsluttUtenVedtakBrevDeltakerDistribuertNoop") { _ ->
+            // AvsluttUtenVedtakBrevDeltakerDistribuert lagrer bestillingsId fra dokdist i eventloggen. Ingen konsumenter per nå.
+            EventHandledResult.Success()
+        }
+        register(dependencies.create(JournalfoerAvsluttUtenVedtakBrevArbeidsgiver::class))
+        register(dependencies.create(VarsleArbeidsgiverSoknadAvsluttet::class))
+        register<EventData.ArbeidsgiverVarsletSoknadAvsluttet>("ArbeidsgiverVarsletSoknadAvsluttetNoop") { _ ->
+            // Kvitterer hva arbeidsgiver ble varslet om, i eventloggen. Ingen konsumenter per nå.
+            EventHandledResult.Success()
+        }
         register<EventData.TilskuddsbrevVist>("TilskuddsbrevVistNoop") { event ->
             // TilskuddsbrevVist brukes kun i projection builder for bruksmetrikk per nå
             EventHandledResult.Success()
@@ -1505,10 +1757,7 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(SkrivSaksloggForSluttrapport::class))
         register(dependencies.create(LagreSluttrapportBekreftet::class))
         register(dependencies.create(LagreSluttrapportNyInnsendingKrevd::class))
-        register<EventData.TiltaksgjennomforingAvsluttet>("TiltaksgjennomforingAvsluttetNoop") { _ ->
-            // Konsumentene kommer i kort 760 (oppgave til arbeidsgiver) og 761 (tiltakshistorikk og statistikk).
-            EventHandledResult.Success()
-        }
+        register(dependencies.create(AvsluttDeltakelseITiltakshistorikk::class))
         register(dependencies.create(LagreRefusjonskravNyInnsendingKrevd::class))
         register(dependencies.create(LagreRefusjonskravKontrollert::class))
         register(dependencies.create(LagreForelopigRefusjonsvurdering::class))

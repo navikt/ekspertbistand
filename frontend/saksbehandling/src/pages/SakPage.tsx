@@ -55,6 +55,13 @@ import VedtakKvittering from "../components/beslutning/VedtakKvittering";
 import ForelopigVedtakKvittering, {
   Kvitteringsvisning,
 } from "../components/forelopigVedtak/ForelopigVedtakKvittering";
+import AvsluttUtenVedtakKvittering from "../components/avslutt-uten-vedtak/AvsluttUtenVedtakKvittering";
+import AvsluttUtenVedtakSkjema, {
+  type AvsluttUtenVedtakSkjemaTilstand,
+  nyttAvsluttUtenVedtakSkjema,
+} from "../components/avslutt-uten-vedtak/AvsluttUtenVedtakSkjema";
+import AvsluttUtenVedtakVisning from "../components/avslutt-uten-vedtak/AvsluttUtenVedtakVisning";
+import { type AvsluttUtenVedtakInput, useAvsluttUtenVedtak } from "../hooks/useAvsluttUtenVedtak";
 import ForelopigVedtakOppsummering from "../components/forelopigVedtak/ForelopigVedtakOppsummering";
 import ForelopigVedtakSkjema, {
   type OppdaterSkjema,
@@ -78,7 +85,12 @@ import {
   useRefusjonsforhandsvarselBrev,
   refusjonsforhandsvarselSvarvedleggFilUrl,
 } from "../hooks/useRefusjon";
-import { type ForelopigVedtak, type SakDetaljer, useSak } from "../hooks/useSak";
+import {
+  type AvsluttUtenVedtakArsak,
+  type ForelopigVedtak,
+  type SakDetaljer,
+  useSak,
+} from "../hooks/useSak";
 import { useSluttrapport } from "../hooks/useSluttrapport";
 import { type Vilkår, useVilkår } from "../hooks/useVilkår";
 import { useVilkårsvurdering } from "../hooks/useVilkårsvurdering";
@@ -128,17 +140,26 @@ type SaksFane = "soknad" | "sluttrapport" | "refusjon" | "forhandsvarsel";
 const tilSaksFane = (verdi: string | null): SaksFane =>
   verdi === "sluttrapport" || verdi === "refusjon" || verdi === "forhandsvarsel" ? verdi : "soknad";
 type Kvitteringstilstand = { sakId: string } & (
-  { type: "forelopig-vedtak" | "vedtak" } | { type: "refusjon"; utfall: Refusjonsutfall }
+  | { type: "forelopig-vedtak" | "vedtak" }
+  | { type: "refusjon"; utfall: Refusjonsutfall }
+  | { type: "avslutt-uten-vedtak"; arsak: AvsluttUtenVedtakArsak }
 );
 
 const nyttSkjema = (
   sakId: string,
   startdato: string,
   foreslattKostnadssted: string | null,
-  returnertVedtak: ForelopigVedtak | null
+  returnertVedtak: ForelopigVedtak | null,
+  kostnadsstedKanVelges: boolean
 ) =>
   returnertVedtak
-    ? tilstandFraForelopigVedtak(sakId, startdato, returnertVedtak)
+    ? tilstandFraForelopigVedtak(
+        sakId,
+        startdato,
+        returnertVedtak,
+        foreslattKostnadssted,
+        kostnadsstedKanVelges
+      )
     : startTilstand(sakId, startdato, foreslattKostnadssted);
 
 type ForelopigVedtakFaneProps = {
@@ -637,12 +658,14 @@ export default function SakPage() {
   } = useVilkårsvurdering(sakId ?? "", kanRedigereVilkår);
   const [tildelingError, setTildelingError] = useState<Error | null>(null);
   const [sidepanel, setSidepanel] = useState<Sidepanel | null>(null);
+  const visSidepanel = sidepanel === "logg" || (sidepanel === "notat" && !erArenaSak);
   const sidepanelId = useId();
   const saksnotater = useSaksnotater(sakId && !erArenaSak ? sakId : null);
   const forelopigVedtak = useForelopigVedtak(sakId ?? "");
   const beslutning = useBeslutning(sakId ?? "");
   const { oppsett: forelopigVedtakOppsett } = useForelopigVedtakOppsett(kanRedigereVilkår);
   const kostnadssteder = forelopigVedtakOppsett?.kostnadssteder;
+  const kostnadsstedKanVelges = forelopigVedtakOppsett?.kostnadsstedKanVelges ?? false;
   const [valgtFane, setValgtFane] = useState<{ sakId: string; fane: Fane } | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const visSluttrapportFane = !erArenaSak && !!sak?.harSluttrapport;
@@ -702,6 +725,8 @@ export default function SakPage() {
   // Holdes her, fordi fanepanelene avmonteres når de ikke vises.
   const [skjema, setSkjema] = useState<ForelopigVedtakSkjemaTilstand | null>(null);
   const [kvittering, setKvittering] = useState<Kvitteringstilstand | null>(null);
+  const [avsluttSkjema, setAvsluttSkjema] = useState<AvsluttUtenVedtakSkjemaTilstand | null>(null);
+  const avsluttUtenVedtak = useAvsluttUtenVedtak(sakId ?? "");
 
   const startdato = sak?.soknad.behovForBistand.startdato ?? "";
   const returnertVedtak = sak?.oppgavetype === "SOKNAD_RETUR" ? sak.forelopigVedtak : null;
@@ -713,12 +738,18 @@ export default function SakPage() {
         const gjeldende =
           forrige?.sakId === sakId
             ? forrige
-            : nyttSkjema(sakId, startdato, foreslattKostnadssted, returnertVedtak);
+            : nyttSkjema(
+                sakId,
+                startdato,
+                foreslattKostnadssted,
+                returnertVedtak,
+                kostnadsstedKanVelges
+              );
         const delvis = typeof endring === "function" ? endring(gjeldende) : endring;
         return { ...gjeldende, ...delvis };
       });
     },
-    [sakId, startdato, foreslattKostnadssted, returnertVedtak]
+    [sakId, startdato, foreslattKostnadssted, returnertVedtak, kostnadsstedKanVelges]
   );
 
   if (isLoading) return <Loader size="large" title="Laster sak" />;
@@ -750,11 +781,25 @@ export default function SakPage() {
           sak.sakId,
           behovForBistand.startdato,
           sak.foreslattKostnadssted,
-          returnertVedtak
+          returnertVedtak,
+          kostnadsstedKanVelges
         );
   const visRefusjonKvittering = kvittering?.sakId === sak.sakId && kvittering.type === "refusjon";
+  const avsluttKvittering =
+    kvittering?.sakId === sak.sakId && kvittering.type === "avslutt-uten-vedtak"
+      ? kvittering
+      : null;
   const visKvittering =
-    kvittering?.sakId === sak.sakId && (visRefusjonKvittering || sak.forelopigVedtak !== null);
+    kvittering?.sakId === sak.sakId &&
+    (visRefusjonKvittering || !!avsluttKvittering || sak.forelopigVedtak !== null);
+  // Skjemaet vises bare så lenge saken kan avsluttes, altså ikke etter at en kollega har overtatt.
+  const avsluttSkjemaTilstand =
+    avsluttSkjema?.sakId === sak.sakId &&
+    !sak.avsluttUtenVedtak &&
+    (sak.status === "UNDER_BEHANDLING" || sak.status === "TIL_BESLUTNING") &&
+    sak.saksbehandlerIdent === innloggetAnsatt?.id
+      ? avsluttSkjema
+      : null;
   const fane: Fane =
     valgtFane?.sakId === sak.sakId
       ? valgtFane.fane
@@ -775,6 +820,13 @@ export default function SakPage() {
     ) {
       setKvittering({ sakId: sak.sakId, type: "forelopig-vedtak" });
       setSkjema(null);
+    }
+  };
+
+  const avsluttSakUtenVedtak = async (input: AvsluttUtenVedtakInput) => {
+    if (await avsluttUtenVedtak.avslutt(input)) {
+      setKvittering({ sakId: sak.sakId, type: "avslutt-uten-vedtak", arsak: input.arsak });
+      setAvsluttSkjema(null);
     }
   };
 
@@ -891,7 +943,14 @@ export default function SakPage() {
           </HStack>
           {!visKvittering && (
             <HStack align="stretch" wrap>
-              <Tildeling sak={sak} onFeil={setTildelingError} />
+              <Tildeling
+                sak={sak}
+                onFeil={setTildelingError}
+                onAvsluttUtenVedtak={(arsak) => {
+                  setAvsluttSkjema(nyttAvsluttUtenVedtakSkjema(sak.sakId, arsak));
+                  setSaksFane("soknad");
+                }}
+              />
               <PanelKnapp
                 tekst="Logg"
                 ikon={<ClockDashedIcon aria-hidden fontSize="1.5rem" />}
@@ -922,7 +981,9 @@ export default function SakPage() {
         )}
       </Box>
 
-      {visRefusjonKvittering ? (
+      {avsluttKvittering ? (
+        <AvsluttUtenVedtakKvittering sak={sak} arsak={avsluttKvittering.arsak} />
+      ) : visRefusjonKvittering ? (
         kvittering.utfall === "AVSLAA" ? (
           <Kvitteringsvisning
             tittel="Avslagsvurdering sendt til beslutter"
@@ -945,8 +1006,8 @@ export default function SakPage() {
           )}
         </div>
       ) : (
-        <div className={styles.medSidepanel}>
-          <div className={styles.faner}>
+        <Group className={styles.medSidepanel} orientation="horizontal" style={{ height: "auto" }}>
+          <Panel id="saksfaner" minSize="320px">
             <Tabs value={saksFane} onChange={(value) => setSaksFane(value as SaksFane)}>
               <Tabs.List aria-label="Saksinnhold">
                 <Tabs.Tab value="soknad" label="Søknad" />
@@ -961,7 +1022,27 @@ export default function SakPage() {
                   soknad={soknad}
                   midtreStandardstorrelse="45%"
                   kontroll={
-                    erArenaSak ? (
+                    avsluttSkjemaTilstand ? (
+                      <Box padding="space-16" paddingBlock="space-24 space-32">
+                        <AvsluttUtenVedtakSkjema
+                          tilstand={avsluttSkjemaTilstand}
+                          oppdater={(endring) =>
+                            setAvsluttSkjema((forrige) => forrige && { ...forrige, ...endring })
+                          }
+                          onAvbryt={() => setAvsluttSkjema(null)}
+                          onSend={(input) => void avsluttSakUtenVedtak(input)}
+                          isSaving={avsluttUtenVedtak.isSaving}
+                          error={avsluttUtenVedtak.error}
+                        />
+                      </Box>
+                    ) : sak.avsluttUtenVedtak ? (
+                      <Box padding="space-16" paddingBlock="space-24 space-32">
+                        <AvsluttUtenVedtakVisning
+                          sakId={sak.sakId}
+                          avsluttUtenVedtak={sak.avsluttUtenVedtak}
+                        />
+                      </Box>
+                    ) : erArenaSak ? (
                       <Box padding="space-16">
                         <Alert variant="info" size="small">
                           Saken behandles i Arena. Vilkårsvurdering, vedtak og utbetaling gjøres
@@ -1184,23 +1265,43 @@ export default function SakPage() {
                 </Tabs.Panel>
               )}
             </Tabs>
-          </div>
-          {sidepanel === "logg" && (
-            <SakSidepanel id={sidepanelId} tittel="Logg" ikon={<ClockDashedIcon aria-hidden />}>
-              <SaksloggInnhold sakId={sak.sakId} />
-            </SakSidepanel>
+          </Panel>
+          {visSidepanel && (
+            <>
+              <KolonneSeparator />
+              <Panel
+                id="sakssidepanel"
+                defaultSize="20rem"
+                minSize="260px"
+                maxSize="50%"
+                groupResizeBehavior="preserve-pixel-size"
+              >
+                {sidepanel === "logg" ? (
+                  <SakSidepanel
+                    id={sidepanelId}
+                    tittel="Logg"
+                    ikon={<ClockDashedIcon aria-hidden />}
+                  >
+                    <SaksloggInnhold sakId={sak.sakId} />
+                  </SakSidepanel>
+                ) : (
+                  <SakSidepanel
+                    id={sidepanelId}
+                    tittel="Notater"
+                    ikon={<NotePencilIcon aria-hidden />}
+                  >
+                    <Saksnotater
+                      sakId={sak.sakId}
+                      notater={saksnotater.notater}
+                      error={saksnotater.error}
+                      isLoading={saksnotater.isLoading}
+                    />
+                  </SakSidepanel>
+                )}
+              </Panel>
+            </>
           )}
-          {sidepanel === "notat" && !erArenaSak && (
-            <SakSidepanel id={sidepanelId} tittel="Notater" ikon={<NotePencilIcon aria-hidden />}>
-              <Saksnotater
-                sakId={sak.sakId}
-                notater={saksnotater.notater}
-                error={saksnotater.error}
-                isLoading={saksnotater.isLoading}
-              />
-            </SakSidepanel>
-          )}
-        </div>
+        </Group>
       )}
     </main>
   );

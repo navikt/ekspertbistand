@@ -117,11 +117,19 @@ suspend fun Application.configureRefusjonsforhandsvarselApiV1() {
         val soknad = findSoknadById(sak.soknadId, filterForArbeidsgiver = false) ?: return@transaction null
         val dato = Clock.System.now().toLocalDateTime(TimeZone.of("Europe/Oslo")).date
         RefusjonsforhandsvarselDomain(
-            brev = VedtaksbrevDomain(
-                dato.somBrevdato(), VedtaksbrevDomain.Deltaker(soknad.ansatt.navn),
-                VedtaksbrevDomain.Arbeidsgiver(soknad.virksomhet.virksomhetsnavn, soknad.virksomhet.virksomhetsnummer),
-                (krav.belopOre / 100).toInt().somBelop(), null, null, null, tekst,
-                principal.enhetsnavn(sak.behandlendeEnhet), principal.navn,
+            brev = RefusjonsforhandsvarselDomain.Brev(
+                dato = dato.somBrevdato(),
+                deltaker = RefusjonsforhandsvarselDomain.Deltaker(soknad.ansatt.navn),
+                arbeidsgiver = RefusjonsforhandsvarselDomain.Arbeidsgiver(
+                    soknad.virksomhet.virksomhetsnavn, soknad.virksomhet.virksomhetsnummer,
+                ),
+                soknadssum = (krav.belopOre / 100).toInt().somBelop(),
+                innvilgetBelop = null,
+                tiltaksperiode = null,
+                refusjonsfrist = null,
+                begrunnelse = tekst,
+                navEnhet = principal.enhetsnavn(sak.behandlendeEnhet),
+                saksbehandler = principal.navn,
             ),
             kravDato = RefusjonskravTable.select(RefusjonskravTable.opprettet)
                 .where { RefusjonskravTable.id eq kravId }.single()[RefusjonskravTable.opprettet]

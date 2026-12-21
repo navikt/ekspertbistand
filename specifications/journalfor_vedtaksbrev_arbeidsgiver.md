@@ -66,6 +66,8 @@ Fra før:
 - Malene til arbeidsgiver har ikke fødselsnummer. Den eneste
   personopplysningen om deltaker er `deltaker.navn`, og i tillegg
   begrunnelsen saksbehandler har skrevet.
+  Endret i PR #327: malene har nå også fødselsnummer, og `SLADDET_DELTAKER`
+  sladder navn og fødselsnummer ved kode 6 og 7.
 - `EventManager` gir `TransientError` for eventer uten handler. Eventer som
   bare skal lagres, får en no-op-handler (`TilskuddsbrevVistNoop`).
 

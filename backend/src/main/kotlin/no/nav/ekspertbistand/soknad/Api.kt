@@ -616,6 +616,10 @@ enum class SoknadStatus {
     avlyst,
     /** Nav har avslått søknaden. `avlyst` fra Arena kan bety både avslått og trukket. */
     avslatt,
+    /** Saksbehandler har registrert at søknaden er trukket tilbake, før vedtak. */
+    trukket,
+    /** Nav har avvist søknaden uten å behandle den ordinært. Ikke et vedtak. */
+    avvist,
 }
 
 @Suppress("EnumEntryName")
@@ -632,6 +636,9 @@ fun kvitteringsLenkeV2(soknadId: String): String =
 
 fun vedtakLenke(soknadId: String): String =
     "$arbeidsgiverDomene/ekspertbistand/v2/skjema/$soknadId/vedtak"
+
+fun avsluttetLenke(soknadId: String): String =
+    "$arbeidsgiverDomene/ekspertbistand/v2/skjema/$soknadId/avsluttet"
 
 private val arbeidsgiverDomene: String
     get() = basedOnEnv(

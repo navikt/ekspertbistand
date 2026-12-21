@@ -14,6 +14,8 @@ import kotlin.time.Instant
 @Serializable
 data class SakDomain(
     val sakId: String,
+    /** Null for saker fra Arena. Nye saker får saksnummer når de opprettes. */
+    val saksnummer: String?,
     val status: Status,
     val kildeTilBehandling: KildeTilBehandling,
     val behandlendeEnhet: String,
@@ -27,7 +29,7 @@ data class SakDomain(
     val vilkarsvurderinger: List<Vilkarsvurdering>,
 ) {
     @Serializable
-    enum class Status { OPPRETTET, UNDER_BEHANDLING, TIL_BESLUTNING, INNVILGET, AVSLATT, AVSLUTTET }
+    enum class Status { OPPRETTET, UNDER_BEHANDLING, TIL_BESLUTNING, INNVILGET, AVSLATT, AVSLUTTET, SOKNAD_TRUKKET, SOKNAD_AVVIST }
 
     @Serializable
     enum class KildeTilBehandling { EKSPERTBISTAND, ARENA }

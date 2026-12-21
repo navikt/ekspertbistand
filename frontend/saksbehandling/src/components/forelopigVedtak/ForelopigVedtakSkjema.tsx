@@ -33,6 +33,7 @@ import {
   begrunnelse,
   begrunnelseLabel,
   formatKostnadssted,
+  kostnadsstedNavn,
   fraIsoDato,
   harBegrunnelseTilArbeidsgiver,
   harTiltaksperiode,
@@ -90,7 +91,7 @@ function Skjema({
   oppdater,
   oppsett,
 }: Props & { oppsett: ForelopigVedtakOppsett }) {
-  const { standardtekster, maksSatser, kostnadssteder } = oppsett;
+  const { standardtekster, maksSatser, kostnadssteder, kostnadsstedKanVelges } = oppsett;
   const kostnadsstedValg = kostnadssteder.map((k) => ({
     label: formatKostnadssted(k.enhetsnummer, k.navn),
     value: k.enhetsnummer,
@@ -154,6 +155,7 @@ function Skjema({
     begrunnelseDeltaker,
     begrunnelseArbeidsgiver,
     sluttdatoEtterÅrsskiftet,
+    kostnadsstedKanVelges,
   });
 
   // Sperren mot innvilgelse og manglende sats vises med en gang, ikke først ved forhåndsvisning.
@@ -209,7 +211,7 @@ function Skjema({
   return (
     <VStack gap="space-24">
       <RadioGroup
-        legend="Vurdering"
+        legend={`Vurdering (${antallOppfylt} av ${vilkår.length} vilkår oppfylt)`}
         value={utfall ?? ""}
         onChange={(verdi: ForelopigUtfall) => oppdater({ utfall: verdi })}
         error={feilFor("utfall")}
@@ -224,9 +226,7 @@ function Skjema({
               u === "INNVILGE" && innvilgeSperret && sats ? innvilgeSperretTekst(sats) : undefined
             }
           >
-            {u === "INNVILGE"
-              ? `${UTFALL_TEKST[u]} (${antallOppfylt} av ${vilkår.length} vilkår oppfylt)`
-              : UTFALL_TEKST[u]}
+            {UTFALL_TEKST[u]}
           </Radio>
         ))}
       </RadioGroup>
@@ -279,7 +279,25 @@ function Skjema({
             </Fieldset>
           )}
 
-          {harTiltaksperiode(utfall) && (
+          {harTiltaksperiode(utfall) && !kostnadsstedKanVelges && (
+            <TextField
+              id={FELT_ID.kostnadssted}
+              label="Kostnadssted"
+              description="Enheten som skal belastes for tilskuddet."
+              value={
+                tilstand.kostnadssted
+                  ? formatKostnadssted(
+                      tilstand.kostnadssted,
+                      kostnadsstedNavn(kostnadssteder, tilstand.kostnadssted)
+                    )
+                  : ""
+              }
+              readOnly
+              error={feilFor("kostnadssted")}
+            />
+          )}
+
+          {harTiltaksperiode(utfall) && kostnadsstedKanVelges && (
             <UNSAFE_Combobox
               id={FELT_ID.kostnadssted}
               label="Kostnadssted"

@@ -18,7 +18,8 @@ class VedtaksbrevTest {
         fra: LocalDate? = LocalDate(2026, 11, 22),
         til: LocalDate? = LocalDate(2026, 12, 31),
     ) = vedtaksbrevData(
-        deltakerNavn = "Ansatt NN",
+        saksnummer = "2026/1000001",
+        deltaker = VedtaksbrevData.Deltaker(navn = "Ansatt NN", fnr = "12345678910"),
         arbeidsgiver = VedtaksbrevData.Arbeidsgiver(navn = "Eksempel Bedrift AS", orgnr = "123456780"),
         soknadssum = tolkSoknadssum(" 22000 "),
         utfall = utfall,
@@ -28,6 +29,7 @@ class VedtaksbrevTest {
         tiltaksperiodeFra = fra,
         tiltaksperiodeTil = til,
         mottaker = mottaker,
+        ekspert = VedtaksbrevData.Ekspert(navn = "Ekspert NN", virksomhet = "Ekspertselskap AS"),
         navEnhet = "Nav Test",
         saksbehandler = "Saksbehandler NN",
         dato = LocalDate(2026, 10, 13),
@@ -114,13 +116,14 @@ class VedtaksbrevTest {
     }
 
     @Test
-    fun `deltakers navn sladdes ved kode 6 og 7, ellers ikke`() {
+    fun `deltakers navn og fødselsnummer sladdes ved kode 6 og 7, ellers ikke`() {
         val data = data(ForelopigUtfall.AVSLAA, Mottaker.ARBEIDSGIVER, fra = null, til = null)
 
         SakDomain.Adressebeskyttelse.entries.forEach {
             val sladdet = data.sladdVedAdressebeskyttelse(it)
             assertEquals(SLADDET_NAVN, sladdet.deltaker.navn, "$it")
-            assertEquals(data.copy(deltaker = sladdet.deltaker), sladdet, "bare navnet skal sladdes ved $it")
+            assertEquals(SLADDET_NAVN, sladdet.deltaker.fnr, "$it")
+            assertEquals(data.copy(deltaker = sladdet.deltaker), sladdet, "bare deltakeren skal sladdes ved $it")
         }
         assertEquals(data, data.sladdVedAdressebeskyttelse(null))
     }

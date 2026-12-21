@@ -5,6 +5,7 @@ import no.nav.ekspertbistand.arena.TilsagnData
 import no.nav.ekspertbistand.arena.TiltakssakEndret
 import no.nav.ekspertbistand.arena.TiltaksgjennomforingEndret
 import no.nav.ekspertbistand.event.domain.ArbeidsgiverVarselDomain
+import no.nav.ekspertbistand.event.EventData.SoknadAvsluttetUtenVedtak
 import no.nav.ekspertbistand.event.domain.OebsBestillingStatusDomain
 import no.nav.ekspertbistand.event.domain.OebsFakturaStatusDomain
 import no.nav.ekspertbistand.event.domain.OebsKvitteringDomain
@@ -148,7 +149,20 @@ object TestEventData {
             sakId = refusjonskravMottatt.sakId,
             soknadId = sampleSoknad.id!!,
             brev = RefusjonsforhandsvarselDomain(
-                brev = vedtaksbrevArbeidsgiverJournalfoert.vedtaksbrev.copy(begrunnelse = "Utgiftene oppfyller ikke vilkårene."),
+                brev = RefusjonsforhandsvarselDomain.Brev(
+                    dato = "3. april 2026",
+                    deltaker = RefusjonsforhandsvarselDomain.Deltaker(sampleSoknad.ansatt.navn),
+                    arbeidsgiver = RefusjonsforhandsvarselDomain.Arbeidsgiver(
+                        sampleSoknad.virksomhet.virksomhetsnavn, sampleSoknad.virksomhet.virksomhetsnummer,
+                    ),
+                    soknadssum = "500",
+                    innvilgetBelop = null,
+                    tiltaksperiode = null,
+                    refusjonsfrist = null,
+                    begrunnelse = "Utgiftene oppfyller ikke vilkårene.",
+                    navEnhet = "Nav Test",
+                    saksbehandler = "Saksbehandler",
+                ),
                 kravDato = "2. april 2026",
                 svarfrist = "24. april 2026",
                 svarfristDato = LocalDate(2026, 4, 24),
@@ -440,6 +454,104 @@ object TestEventData {
     )
 
     @OptIn(ExperimentalTime::class)
+    val vedtakLagret by lazy { vedtakFattet.tilVedtakLagret(vedtakId = 1L) }
+
+    @OptIn(ExperimentalTime::class)
+    val soknadAvsluttetUtenVedtak by lazy {
+        soknadAvsluttetUtenVedtak(sakId = UUID.randomUUID().toString(), soknadId = sampleSoknad.id!!)
+    }
+
+    /** [EventData.SoknadAvsluttetUtenVedtak] med gyldige domain-felt. [sak] har statusen før avslutningen uten vedtak. */
+    @OptIn(ExperimentalTime::class)
+    fun soknadAvsluttetUtenVedtak(
+        sakId: String,
+        soknadId: String,
+        arsak: SoknadAvsluttetUtenVedtak.Arsak = SoknadAvsluttetUtenVedtak.Arsak.SOKNAD_TRUKKET,
+        avsluttetAvIdent: String = "Z123456",
+        tidspunkt: Instant = Instant.parse("2026-04-04T09:00:00Z"),
+        soknad: SoknadDomainV2 = sampleSoknadDomain.copy(id = soknadId),
+        sak: SakDomain = sampleSakDomain.copy(sakId = sakId, status = SakDomain.Status.UNDER_BEHANDLING),
+    ) = EventData.SoknadAvsluttetUtenVedtak(
+        sakId = sakId,
+        soknadId = soknadId,
+        arsak = arsak,
+        tekstDeltaker = "Tekst til deltaker",
+        tekstArbeidsgiver = "Tekst til arbeidsgiver",
+        avsluttetAvIdent = avsluttetAvIdent,
+        avsluttetAvNavn = "Saksbehandler Navn",
+        tidspunkt = tidspunkt,
+        soknad = soknad,
+        sak = sak,
+    )
+
+    @OptIn(ExperimentalTime::class)
+    val soknadAvsluttetUtenVedtakLagret by lazy {
+        soknadAvsluttetUtenVedtak.let {
+            EventData.SoknadAvsluttetUtenVedtakLagret(
+                sakId = it.sakId,
+                soknadId = it.soknadId,
+                arsak = it.arsak,
+                tekstDeltaker = it.tekstDeltaker,
+                tekstArbeidsgiver = it.tekstArbeidsgiver,
+                avsluttetAvIdent = it.avsluttetAvIdent,
+                avsluttetAvNavn = it.avsluttetAvNavn,
+                tidspunkt = it.tidspunkt,
+                soknad = it.soknad.copy(status = SoknadDomainV2.Status.trukket),
+                sak = it.sak.copy(status = SakDomain.Status.SOKNAD_TRUKKET),
+            )
+        }
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val avsluttUtenVedtakBrevDeltakerJournalfoert by lazy {
+        EventData.AvsluttUtenVedtakBrevDeltakerJournalfoert(
+            sakId = soknadAvsluttetUtenVedtakLagret.sakId,
+            soknadId = soknadAvsluttetUtenVedtakLagret.soknadId,
+            arsak = soknadAvsluttetUtenVedtakLagret.arsak,
+            journalpostId = "jp-avsluttet-deltaker-1",
+            dokumentInfoId = "dok-avsluttet-deltaker-1",
+            tidspunkt = Instant.parse("2026-04-04T09:05:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val avsluttUtenVedtakBrevDeltakerDistribuert by lazy {
+        EventData.AvsluttUtenVedtakBrevDeltakerDistribuert(
+            sakId = avsluttUtenVedtakBrevDeltakerJournalfoert.sakId,
+            soknadId = avsluttUtenVedtakBrevDeltakerJournalfoert.soknadId,
+            journalpostId = avsluttUtenVedtakBrevDeltakerJournalfoert.journalpostId,
+            bestillingsId = "bestilling-avsluttet-1",
+            tidspunkt = Instant.parse("2026-04-04T09:06:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val avsluttUtenVedtakBrevArbeidsgiverJournalfoert by lazy {
+        EventData.AvsluttUtenVedtakBrevArbeidsgiverJournalfoert(
+            sakId = soknadAvsluttetUtenVedtakLagret.sakId,
+            soknadId = soknadAvsluttetUtenVedtakLagret.soknadId,
+            arsak = soknadAvsluttetUtenVedtakLagret.arsak,
+            virksomhetsnummer = soknadAvsluttetUtenVedtakLagret.soknad.virksomhet.virksomhetsnummer,
+            virksomhetsnavn = soknadAvsluttetUtenVedtakLagret.soknad.virksomhet.virksomhetsnavn,
+            journalpostId = "jp-avsluttet-arbeidsgiver-1",
+            dokumentInfoId = "dok-avsluttet-arbeidsgiver-1",
+            tidspunkt = Instant.parse("2026-04-04T09:05:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val arbeidsgiverVarsletSoknadAvsluttet by lazy {
+        EventData.ArbeidsgiverVarsletSoknadAvsluttet(
+            sakId = avsluttUtenVedtakBrevArbeidsgiverJournalfoert.sakId,
+            soknadId = avsluttUtenVedtakBrevArbeidsgiverJournalfoert.soknadId,
+            arsak = avsluttUtenVedtakBrevArbeidsgiverJournalfoert.arsak,
+            journalpostId = avsluttUtenVedtakBrevArbeidsgiverJournalfoert.journalpostId,
+            varsel = arbeidsgiverVarsel(avsluttUtenVedtakBrevArbeidsgiverJournalfoert),
+            tidspunkt = Instant.parse("2026-04-04T09:06:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
     val vedtaksbrevArbeidsgiverJournalfoert by lazy {
         EventData.VedtaksbrevArbeidsgiverJournalfoert(
             sakId = UUID.randomUUID().toString(),
@@ -449,8 +561,10 @@ object TestEventData {
             virksomhetsnavn = "Testbedrift AS",
             vedtaksbrev = VedtaksbrevDomain(
                 dato = "4. april 2026",
-                deltaker = VedtaksbrevDomain.Deltaker(navn = "Ansatt Navn"),
+                saksnummer = "2026/1000001",
+                deltaker = VedtaksbrevDomain.Deltaker(navn = "Ansatt Navn", fnr = "12345678910"),
                 arbeidsgiver = VedtaksbrevDomain.Arbeidsgiver(navn = "Testbedrift AS", orgnr = "987654321"),
+                ekspert = VedtaksbrevDomain.Ekspert(navn = "Ekspert Navn", virksomhet = "Ekspertfirma AS"),
                 soknadssum = "9\u00A0000",
                 innvilgetBelop = "9\u00A0000",
                 tiltaksperiode = VedtaksbrevDomain.Periode(fra = "1. april 2026", til = "30. juni 2026"),
@@ -636,6 +750,7 @@ object TestEventData {
     @OptIn(ExperimentalTime::class)
     val sampleSakDomain = SakDomain(
         sakId = "00000000-0000-4000-8000-0000000000aa",
+        saksnummer = "2026/1000001",
         status = SakDomain.Status.TIL_BESLUTNING,
         kildeTilBehandling = SakDomain.KildeTilBehandling.EKSPERTBISTAND,
         behandlendeEnhet = "0315",
@@ -838,6 +953,7 @@ object TestEventData {
         soknadKopiDeltakerDistribuert,
         EventData.SakOpprettet(
             sakId = "11111111-1111-1111-1111-111111111111",
+            saksnummer = "2026/1000001",
             soknad = sampleSoknad,
             adressebeskyttelse = Adressebeskyttelse.FORTROLIG,
             skjermet = true,
@@ -914,7 +1030,14 @@ object TestEventData {
         vilkarsvurderingOppdatert,
         forelopigVedtakSendtTilBeslutter,
         vedtakFattet,
+        vedtakLagret,
         forelopigVedtakReturnert,
+        soknadAvsluttetUtenVedtak,
+        soknadAvsluttetUtenVedtakLagret,
+        avsluttUtenVedtakBrevDeltakerJournalfoert,
+        avsluttUtenVedtakBrevDeltakerDistribuert,
+        avsluttUtenVedtakBrevArbeidsgiverJournalfoert,
+        arbeidsgiverVarsletSoknadAvsluttet,
         vedtaksbrevArbeidsgiverJournalfoert,
         vedtaksbrevDeltakerJournalfoert,
         vedtaksbrevDeltakerDistribuert,
@@ -927,3 +1050,18 @@ object TestEventData {
         oebsFakturaStatusMottatt,
     )
 }
+
+/** [EventData.VedtakLagret] med de samme feltene som [this] og [vedtakId], slik `FattVedtak` publiserer den. */
+fun EventData.VedtakFattet.tilVedtakLagret(vedtakId: Long) = EventData.VedtakLagret(
+    vedtakId = vedtakId,
+    sakId = sakId,
+    soknadId = soknadId,
+    forelopigVedtakVersjon = forelopigVedtakVersjon,
+    utfall = utfall,
+    fattetAvIdent = fattetAvIdent,
+    fattetAvNavn = fattetAvNavn,
+    tidspunkt = tidspunkt,
+    soknad = soknad,
+    sak = sak,
+    vedtak = vedtak,
+)

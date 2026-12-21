@@ -46,6 +46,65 @@ docker build -f backend/Dockerfile.mock backend
 
 Deployes av `.github/workflows/deploy-dev-mock.yml`. Se `specifications/saksbehandling_mock_mot_mocka_backend.md`.
 
+### Tømme dev-databasen
+
+Når eventformatet endres uten bakoverkompatibilitet, må dataene i `ekspertbistand-backend` i dev-gcp slettes. Saksnummeret inngår i bestillings- og fakturanummer mot OeBS. Derfor må `saksnummer_seq` fortsette der den var. Begynner sekvensen på nytt, får nye saker saksnummer som OeBS allerede har bestillinger på.
+
+Slett derfor aldri Cloud SQL-instansen eller databasen, og kjør aldri `flyway clean` mot dev. Tøm tabellene med [`scripts/tom-dev-database.sql`](scripts/tom-dev-database.sql). Skriptet beholder alle sekvenser og `flyway_schema_history`, og det avbryter hvis `saksnummer_seq` har gått tilbake. `TomDevDatabaseTest` tester skriptet.
+
+Statistikken i BigQuery påvirkes ikke. Skriptet tømmer bare Postgres, så radene som allerede er skrevet til datasettet `ekspertbistand_statistikk`, blir liggende, også `adressebeskyttede_behandlinger`. De gamle sakene får ingen nye rader. Nye rader kolliderer ikke med de gamle: `behandling_id` er en ny sak-ID, og `sekvensnummer` fortsetter fordi skriptet beholder sekvensen til `event_queue`.
+
+Tiltakshistorikken må du vurdere selv. Topicet `fager.ekspertbistand.deltakelser-v1` er compact og uten retention, så deltakelsene som er sendt før tømmingen, blir liggende hos Valp. Etter tømmingen får de aldri ny status eller tombstone, og usendte meldinger i `tiltakshistorikk_outbox` blir aldri sendt. Leser noen topicet i dev, bør du sende tombstone for alle deltakelsene før du stopper backend (steg 2).
+
+1. Gi deg selv tilgang. `--all-privileges` trengs for `INSERT` og `TRUNCATE`:
+
+   ```bash
+   nais cloudsql grant ekspertbistand-backend -e dev-gcp -t fager
+   nais cloudsql prepare ekspertbistand-backend --all-privileges -e dev-gcp -t fager
+   ```
+
+2. Valgfritt: tøm tiltakshistorikken. Backend må kjøre, fordi det er `TiltakshistorikkOutboxPoller` som sender tombstonene. Tombstonene får høyere outbox-id enn eventuelle ventende meldinger for samme sak, så de havner sist på topicet:
+
+   ```bash
+   nais cloudsql psql ekspertbistand-backend -e dev-gcp -t fager -r "Sender tombstone til tiltakshistorikken før tømming av dev"
+   ```
+
+   ```sql
+   INSERT INTO tiltakshistorikk_outbox (sak_id, melding_json)
+   SELECT sak_id, NULL FROM tiltakshistorikk_deltakelse;
+
+   -- Gjenta til den gir 0. Da er alle meldingene sendt.
+   SELECT count(*) FROM tiltakshistorikk_outbox WHERE status = 'PENDING';
+   ```
+
+3. Stopp backend, så ingen handlere skriver mens tabellene tømmes:
+
+   ```bash
+   nais app stop ekspertbistand-backend -e dev-gcp -t fager
+   ```
+
+4. Kjør skriptet fra rota av repoet. Noter verdien av `saksnummer_seq` før og etter:
+
+   ```bash
+   nais cloudsql psql ekspertbistand-backend -e dev-gcp -t fager -r "Tømmer dev-databasen etter endret eventformat"
+   ```
+
+   ```sql
+   SELECT last_value FROM saksnummer_seq;
+   \i backend/scripts/tom-dev-database.sql
+   SELECT last_value FROM saksnummer_seq;
+   ```
+
+5. Deploy backend. Deployen starter appen igjen:
+
+   ```bash
+   gh workflow run deploy-dev-manual-backend.yml --ref <branch>
+   ```
+
+6. Fjern tilgangen: `nais cloudsql revoke ekspertbistand-backend -e dev-gcp -t fager`.
+
+Er databasen likevel slettet, må sekvensen settes før første sak opprettes. Bruk den høyeste verdien du kjenner, for eksempel fra loggene eller fra OeBS: `SELECT setval('saksnummer_seq', <høyeste løpenummer>);`.
+
 ### Visuell sammenligning
 
 `no.nav.ekspertbistand.executables.RenderDokumentmaler` rendrer alle `testdata/*.json` via lokal Gotenberg til `backend/target/dokumentmaler-preview/gotenberg/`. `RenderDokumentmalerDokgenLokal` henter de samme malene fra lokal dokgen (port 9000) til `backend/target/dokumentmaler-preview/dokgen/`. Filnavnene er like i begge mappene, så PDF-ene kan legges side om side eller diffes.

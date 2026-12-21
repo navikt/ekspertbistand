@@ -61,12 +61,22 @@ class RefusjonsforhandsvarselTest {
     private val ident = "A123456"
     private val beslutter = "B123456"
     private val brev = RefusjonsforhandsvarselDomain(
-        VedtaksbrevDomain(
-            "1. desember 2026", VedtaksbrevDomain.Deltaker("Testdeltaker"),
-            VedtaksbrevDomain.Arbeidsgiver("Eksempel AS", "987654321"),
-            "500", null, null, null, "Utgiftene oppfyller ikke vilkårene.", "Nav Test", "Saksbehandler",
+        brev = RefusjonsforhandsvarselDomain.Brev(
+            dato = "1. desember 2026",
+            deltaker = RefusjonsforhandsvarselDomain.Deltaker("Testdeltaker"),
+            arbeidsgiver = RefusjonsforhandsvarselDomain.Arbeidsgiver("Eksempel AS", "987654321"),
+            soknadssum = "500",
+            innvilgetBelop = null,
+            tiltaksperiode = null,
+            refusjonsfrist = null,
+            begrunnelse = "Utgiftene oppfyller ikke vilkårene.",
+            navEnhet = "Nav Test",
+            saksbehandler = "Saksbehandler",
         ),
-        "30. november 2026", "22. desember 2026", LocalDate(2026, 12, 22), 1,
+        kravDato = "30. november 2026",
+        svarfrist = "22. desember 2026",
+        svarfristDato = LocalDate(2026, 12, 22),
+        malversjon = 1,
     )
 
     private fun opprett(database: Database): Pair<LagretSak, UUID> {
@@ -154,6 +164,33 @@ class RefusjonsforhandsvarselTest {
             assertEquals(SLADDET_NAVN, levert.arkivkopi(it).brev.deltaker.navn)
             assertEquals("Testdeltaker", levert.brev.deltaker.navn)
         }
+    }
+
+    @Test
+    fun `forhandsvarsel beholder lagret brevformat uten nye personopplysninger`() {
+        val lagret = """
+            {
+                "brev": {
+                    "dato": "1. desember 2026",
+                    "deltaker": { "navn": "Testdeltaker" },
+                    "arbeidsgiver": { "navn": "Eksempel AS", "orgnr": "987654321" },
+                    "soknadssum": "500",
+                    "innvilgetBelop": null,
+                    "tiltaksperiode": null,
+                    "refusjonsfrist": null,
+                    "begrunnelse": "Utgiftene oppfyller ikke vilkårene.",
+                    "navEnhet": "Nav Test",
+                    "saksbehandler": "Saksbehandler"
+                },
+                "kravDato": "30. november 2026",
+                "svarfrist": "22. desember 2026",
+                "svarfristDato": "2026-12-22",
+                "malversjon": 1
+            }
+        """
+        assertEquals(brev, Json.decodeFromString<RefusjonsforhandsvarselDomain>(lagret))
+        assertEquals(Json.parseToJsonElement(lagret), Json.encodeToJsonElement(brev))
+        assertEquals(brev, brev.arkivkopi(null))
     }
 
     @Test

@@ -87,7 +87,7 @@ sequenceDiagram
 
 ### Hvem bestiller
 
-`BestillTilsagnIOebs` lytter på `VedtakFattet` og bestiller tilsagnet når vedtaket er innvilget. Den
+`BestillTilsagnIOebs` lytter på `VedtakLagret` og bestiller tilsagnet når vedtaket er innvilget. Den
 kaller `opprettBestilling(sakId, soknadId, sak.saksnummer)` og lagrer bestillingen i `sak_bestilling` i
 samme transaksjon som outbox-raden. `opprettBestilling` lagrer koblingen fra bestillingsnummer til sak
 og søknad i `oebs_bestilling_referanse`, så status fra VALP kan publiseres på søknaden. Se
@@ -274,9 +274,13 @@ Gjenstår:
   `common/tiltaksokonomi-client` når PR-en er merget.
 - **Sakslogg for annullering og oppgjør.** `SkrivSaksloggForOebsBestillingStatus` gir
   `transientError` for `ANNULLERING_SENDT`, `ANNULLERT` og `OPPGJORT` til de er implementert.
-- **Kostnadssteder.** Saksbehandleren velger kostnadssted i det foreløpige vedtaket
+- **Kostnadssteder.** Det foreløpige vedtaket setter kostnadssted
   ([728](https://trello.com/c/gVCEUEry/728-kostnadssted-velger)), og `BestillTilsagnIOebs`
-  bruker det. Vedtak uten kostnadssted faller tilbake til `sak.behandlende_enhet`. Listen i
+  bruker det. Kostnadsstedet er sakens behandlende enhet, eller for Nav Vikafossen enheten for
+  virksomhetens kommune. Saksbehandler kan ikke endre det så lenge `KOSTNADSSTED_KAN_VELGES` er
+  `false`, og API-et avviser et annet kostnadssted
+  ([772](https://trello.com/c/ofToRUYT/772-kostnadssted-settes-automatisk-til-behandlende-enhet-koble-fra-velgeren)).
+  Vedtak uten kostnadssted faller tilbake til `sak.behandlende_enhet`. Listen i
   `saksbehandling/Kostnadssted.kt` er foreløpig og byttes når
   [727](https://trello.com/c/6K5Czv2I/727-skaffe-liste-over-alle-koststed-som-skal-brukes-i-ekspertbistand)
   har avklart hvilke kostnadssteder som finnes i OeBS.

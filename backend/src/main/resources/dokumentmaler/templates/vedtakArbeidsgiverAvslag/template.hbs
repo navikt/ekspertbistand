@@ -1,13 +1,39 @@
-{{> felles/vedtakHodeArbeidsgiver}}
+{{> felles/brevHodeArbeidsgiver}}
 
-<h1>Dere får ikke tilskudd til ekspertbistand</h1>
+<div class="brev">
 
-<p>Nav har avslått søknaden om tilskudd til ekspertbistand for {{deltaker.navn}}.</p>
+<h1>Avslag på søknaden om tilskudd til ekspertbistand</h1>
 
-{{> felles/vedtakHjemmel}}
+<p>Nav har avslått søknaden deres om tilskudd til ekspertbistand.</p>
 
+<table class="fakta">
+    <tr>
+        <th scope="row">Ansatt</th>
+        <td>{{deltaker.navn}}, {{deltaker.fnr}}</td>
+    </tr>
+    <tr>
+        <th scope="row">Ansvarlig ekspert</th>
+        <td>{{ekspert.navn}}, {{ekspert.virksomhet}}</td>
+    </tr>
+    {{#if tiltaksperiode}}
+    <tr>
+        <th scope="row">Planlagt tiltaksperiode</th>
+        <td>{{tiltaksperiode.fra}} til {{tiltaksperiode.til}}</td>
+    </tr>
+    {{/if}}
+    {{#if soknadssum}}
+    <tr>
+        <th scope="row">Beløp dere har søkt om</th>
+        <td>Opptil {{soknadssum}} kroner</td>
+    </tr>
+    {{/if}}
+</table>
+
+<h2>Begrunnelsen for avslaget</h2>
 <p>{{begrunnelse}}</p>
 
-{{> felles/vedtakArbeidsgiverKlage}}
+<p>Nav har vurdert søknaden etter <a href="https://lovdata.no/dokument/SF/forskrift/2019-08-29-1105">forskrift om tilskudd til ekspertbistand</a>.</p>
 
-{{> felles/vedtakHilsen}}
+{{> felles/vedtakArbeidsgiverAvslutning}}
+
+</div>

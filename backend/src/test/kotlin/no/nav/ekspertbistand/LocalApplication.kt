@@ -53,11 +53,14 @@ import no.nav.ekspertbistand.sokos.configureKontoregisterApiV1
 import no.nav.ekspertbistand.statistikk.AdressebeskyttedeBehandlinger
 import no.nav.ekspertbistand.statistikk.AdressebeskyttelseOppslag
 import no.nav.ekspertbistand.statistikk.PdlAdressebeskyttelseOppslag
+import no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkRad
 import no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkSkriver
+import no.nav.ekspertbistand.statistikk.TiltaksdeltakelseRad
 import no.nav.ekspertbistand.tilgangsmaskin.*
 import no.nav.ekspertbistand.tilsagndata.configureTilsagnDataApiV1
 import no.nav.ekspertbistand.vedlegg.configureVedleggApiV1
 import no.nav.ekspertbistand.vedtaksbrev.configureVedtaksbrevApiV1
+import no.nav.ekspertbistand.soknad.configureAvsluttUtenVedtakArbeidsgiverApiV1
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.slf4j.LoggerFactory
 import kotlin.time.Clock.System.now
@@ -77,7 +80,7 @@ internal data class LokalAnsatt(
     val etternavn: String,
     val roller: Set<Role> = setOf(Role.SAKSBEHANDLER, Role.BESLUTTER),
     val tilganger: Set<LokalBeskyttelse> = emptySet(),
-    val enheter: List<LokalEnhet> = listOf(LokalEnhet.SYDPOLEN, LokalEnhet.NORDPOLEN),
+    val enheter: List<LokalEnhet> = listOf(LokalEnhet.OSLO, LokalEnhet.VESTLAND, LokalEnhet.TROMS_OG_FINNMARK),
 ) {
     val navn get() = "$fornavn $etternavn"
 }
@@ -312,7 +315,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                                 "tIdent": "T${ansatt.navIdent.drop(1)}",
                                 "fornavn": "${ansatt.fornavn}",
                                 "etternavn": "${ansatt.etternavn}",
-                                "enhet": { "enhetnummer": "1234", "navn": "Nav arbeidslivssenter Sydpolen" },
+                                "enhet": { "enhetnummer": "${LokalEnhet.OSLO.nummer}", "navn": "${LokalEnhet.OSLO.navn}" },
                                 "enheter": ${
                                     ansatt.enheter.joinToString(prefix = "[", postfix = "]") {
                                         """{ "enhetsnummer": "${it.nummer}", "navn": "${it.navn}" }"""
@@ -649,7 +652,12 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                 )
             }
             provide(FagsakIdService::class)
-            provide<SaksbehandlingsstatistikkSkriver> { SaksbehandlingsstatistikkSkriver { } }
+            provide<SaksbehandlingsstatistikkSkriver> {
+                object : SaksbehandlingsstatistikkSkriver {
+                    override fun skriv(rad: SaksbehandlingsstatistikkRad) {}
+                    override fun skriv(rad: TiltaksdeltakelseRad) {}
+                }
+            }
             provide<AdressebeskyttedeBehandlinger> {
                 object : AdressebeskyttedeBehandlinger {
                     override fun registrer(behandlingIder: Collection<String>) = Unit
@@ -667,6 +675,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
         configureSoknadApiV1()
         configureVedleggApiV1()
         configureVedtaksbrevApiV1()
+        configureAvsluttUtenVedtakArbeidsgiverApiV1()
         configureRefusjonApiV1()
         configureOrganisasjonerApiV1()
         configureTilsagnDataApiV1()
@@ -679,6 +688,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
         configureRefusjonskravVurderingApiV1()
         configureSaksnotatApiV1()
         configureBeslutterApiV1()
+        configureAvsluttUtenVedtakApiV1()
         configureSaksfilterApiV1()
         configureSakDokumentApiV1()
         configureKontoregisterApiV1()

@@ -171,7 +171,8 @@ Arkivkopien følger dagens sladding av deltakers navn ved kode 6 og 7.
 Arbeidsgivers lagrede PDF er usladdet. Begrunnelsen sladdes ikke automatisk.
 Dette følger avklaringen i ROS 2106 - 28079 for arbeidsgivermappa.
 Arkivkopien rendres fra eventens frosne brevdata og adressebeskyttelse med
-`sladdVedAdressebeskyttelse`. Den lagrede, usladdede arbeidsgiver-PDF-en sendes aldri til Joark.
+`RefusjonsforhandsvarselDomain.arkivkopi`. Forhåndsvarselet lagrer deltakerens navn,
+men ikke fødselsnummeret. Den lagrede, usladdede arbeidsgiver-PDF-en sendes aldri til Joark.
 
 Først etter ferdigstilt journalpost publiseres journalføringskvitteringen og deretter
 beskjeden. Beskjeden bruker stabil ekstern ID per varsel, eksisterende Altinn-ressurs

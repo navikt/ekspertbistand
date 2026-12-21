@@ -107,9 +107,8 @@ class RefusjonsvedtakArbeidsgiverApiTest {
                 assertTrue(headers[HttpHeaders.CacheControl].orEmpty().contains("no-store"))
                 assertEquals("%PDF-mock", bodyAsText())
             }
-            assertTrue(html.contains("Utkast. Teksten i brevet er ikke ferdig."))
-            assertTrue(html.contains("<h1>Vedtak - refusjon</h1>"))
-            assertFalse(html.contains("Foreløpig vurdering - refusjon"))
+            assertTrue(html.contains("<h1>Dere har fått godkjent deler av refusjonskravet for tilskudd til ekspertbistand</h1>"))
+            assertFalse(html.contains("Foreløpig vurdering"))
             assertTrue(html.contains("800 kroner"))
             assertTrue(html.contains("5. april 2026"))
             assertTrue(html.contains("Dette er den godkjente begrunnelsen."))

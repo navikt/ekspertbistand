@@ -62,44 +62,39 @@ class TiltakshistorikkStatusjobbTest {
     }
 
     @Test
-    fun `flytter deltakelsen gjennom perioden med ny melding per overgang`() = testApplicationWithDatabase {
+    fun `setter GJENNOMFORES på startdatoen og aldri AVSLUTTET`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = registrer(database)
 
         assertEquals(0, jobb(database, "2026-03-31T21:00:00Z").kjor())
         assertEquals(1, jobb(database, "2026-03-31T22:30:00Z").kjor())
         assertEquals(0, jobb(database, "2026-04-01T12:00:00Z").kjor())
-        assertEquals(1, jobb(database, "2026-06-30T22:30:00Z").kjor())
+        assertEquals(0, jobb(database, "2026-07-01T12:00:00Z").kjor())
 
         val meldinger = meldinger(database, sak)
-        assertEquals(
-            listOf(Status.KLAR_FOR_OPPSTART, Status.GJENNOMFORES, Status.AVSLUTTET),
-            meldinger.map { it.status },
-        )
-        assertEquals(
-            listOf(vedtakTidspunkt, Instant.parse("2026-03-31T22:30:00Z"), Instant.parse("2026-06-30T22:30:00Z")),
-            meldinger.map { it.sistEndret },
-        )
-        assertEquals(Status.AVSLUTTET, gjeldendeStatus(database, sak))
+        assertEquals(listOf(Status.KLAR_FOR_OPPSTART, Status.GJENNOMFORES), meldinger.map { it.status })
+        assertEquals(listOf(vedtakTidspunkt, Instant.parse("2026-03-31T22:30:00Z")), meldinger.map { it.sistEndret })
+        assertEquals(Status.GJENNOMFORES, gjeldendeStatus(database, sak))
         assertEquals(meldinger.last(), transaction(database) {
             TiltakshistorikkDeltakelse.selectAll().single()[TiltakshistorikkDeltakelse.meldingJson]
         })
     }
 
     @Test
-    fun `tar igjen overganger den har gatt glipp av`() = testApplicationWithDatabase {
+    fun `tar igjen starten etter nedetid, men ikke slutten`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val sak = registrer(database)
 
         assertEquals(1, jobb(database, "2026-08-01T12:00:00Z").kjor())
 
-        assertEquals(listOf(Status.KLAR_FOR_OPPSTART, Status.AVSLUTTET), meldinger(database, sak).map { it.status })
+        assertEquals(listOf(Status.KLAR_FOR_OPPSTART, Status.GJENNOMFORES), meldinger(database, sak).map { it.status })
     }
 
     @Test
-    fun `rorer ikke sluttilstander fra saken`() = testApplicationWithDatabase {
+    fun `rorer ikke GJENNOMFORES eller sluttilstander`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
-        val saker = listOf(Status.AVSLUTTET, Status.AVBRUTT, Status.ANNULLERT).map { registrer(database, it) }
+        val saker = listOf(Status.GJENNOMFORES, Status.AVSLUTTET, Status.AVBRUTT, Status.ANNULLERT)
+            .map { registrer(database, it) }
 
         assertEquals(0, jobb(database, "2026-08-01T12:00:00Z").kjor())
 

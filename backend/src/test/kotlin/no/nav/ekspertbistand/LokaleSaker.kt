@@ -26,6 +26,7 @@ import no.nav.ekspertbistand.saksbehandling.Vilkar
 import no.nav.ekspertbistand.saksbehandling.VilkarsvurderingRequest
 import no.nav.ekspertbistand.saksbehandling.Virksomhetstype
 import no.nav.ekspertbistand.saksbehandling.hentSakIdForSoknad
+import no.nav.ekspertbistand.saksbehandling.hentSaksnummer
 import no.nav.ekspertbistand.saksbehandling.saksstatus
 import no.nav.ekspertbistand.soknad.SoknadTable
 import no.nav.ekspertbistand.soknad.encodeStringList
@@ -60,15 +61,16 @@ internal data class LokalVirksomhet(
     val kommunenavn: String,
     /** Sektorkoden til juridisk enhet over virksomheten. */
     val sektorkode: String,
-    val enhet: LokalEnhet = LokalEnhet.SYDPOLEN,
+    val enhet: LokalEnhet = LokalEnhet.OSLO,
     val harKontonummer: Boolean = true,
 ) {
     val kontonummer get() = if (harKontonummer) "1234${orgnr.drop(2)}" else null
 }
 
 internal enum class LokalEnhet(val nummer: String, val navn: String) {
-    SYDPOLEN("1234", "Nav arbeidslivssenter Sydpolen"),
-    NORDPOLEN("5678", "Nav arbeidslivssenter Nordpolen"),
+    OSLO("0391", "Nav arbeidslivssenter Oslo"),
+    VESTLAND("1291", "Nav arbeidslivssenter Vestland"),
+    TROMS_OG_FINNMARK("1991", "Nav arbeidslivssenter Troms og Finnmark"),
     VIKAFOSSEN("2103", "Nav Vikafossen"),
 }
 
@@ -103,7 +105,7 @@ internal val lokaleVirksomheter = listOf(
         "4601",
         "Bergen",
         "2100",
-        LokalEnhet.NORDPOLEN
+        LokalEnhet.VESTLAND
     ),
     LokalVirksomhet("310000002", "Nidaros Nagleverk AS", "Munkegata 2", "7011", "Trondheim", "5001", "Trondheim", "2100"),
     LokalVirksomhet("310000003", "Stavanger Sveis AS", "Kirkegata 3", "4006", "Stavanger", "1103", "Stavanger", "2100"),
@@ -116,7 +118,7 @@ internal val lokaleVirksomheter = listOf(
         "5501",
         "Tromsø",
         "2100",
-        LokalEnhet.NORDPOLEN
+        LokalEnhet.TROMS_OG_FINNMARK
     ),
     LokalVirksomhet("310000005", "Lillestrøm Lager AS", "Torget 5", "2000", "Lillestrøm", "3205", "Lillestrøm", "1520"),
     LokalVirksomhet("310000006", "Sandvika Snekkeri AS", "Rådhustorget 6", "1338", "Sandvika", "3201", "Bærum", "2100"),
@@ -187,7 +189,7 @@ internal fun LokalVirksomhet.eregHierarkiJson(): String {
 }
 
 internal fun lokalEnhetForKommune(kommunenummer: String?) =
-    lokaleVirksomheter.find { it.kommunenummer == kommunenummer }?.enhet ?: LokalEnhet.SYDPOLEN
+    lokaleVirksomheter.find { it.kommunenummer == kommunenummer }?.enhet ?: LokalEnhet.OSLO
 
 private enum class Beslutning { GODKJENN, RETURNER }
 
@@ -723,7 +725,7 @@ private fun behandlingseventer(sak: LokalSak, sakId: String): List<EventData> {
         },
         innstiltAvIdent = saksbehandler.navIdent,
         tidspunkt = neste(),
-        kostnadssted = "0391".takeIf { innvilget },
+        kostnadssted = sak.virksomhet.enhet.nummer.takeIf { innvilget },
     )
     eventer += forelopigVedtak
     val beslutter = sak.beslutter ?: return eventer
@@ -741,6 +743,7 @@ private fun behandlingseventer(sak: LokalSak, sakId: String): List<EventData> {
             soknad = checkNotNull(findSoknadDomainV2ById(sak.soknadId, filterForArbeidsgiver = false)),
             sak = SakDomain(
                 sakId = sakId,
+                saksnummer = hentSaksnummer(UUID.fromString(sakId)),
                 status = SakDomain.Status.TIL_BESLUTNING,
                 kildeTilBehandling = SakDomain.KildeTilBehandling.EKSPERTBISTAND,
                 behandlendeEnhet = sak.virksomhet.enhet.nummer,
