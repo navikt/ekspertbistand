@@ -85,6 +85,7 @@ class EregClient(
     /**
      * Søk etter organisasjoner på (deler av) navn mot Ereg `GET /v2/organisasjon/finn`.
      * Returnerer et sammendrag (subsett) av organisasjonene som matcher [organisasjonsnavn].
+     * Opphørte organisasjoner (med opphørsdato i Ereg) tas ikke med (`opphoert=false`).
      *
      * @param antall maks antall responsobjekter (typeahead trenger ikke mange treff).
      */
@@ -98,6 +99,7 @@ class EregClient(
                 path(FINN_API_PATH)
                 parameters.append("organisasjonsnavn", organisasjonsnavn)
                 parameters.append("antall", antall.toString())
+                parameters.append("opphoert", "false")
             }
             contentType(ContentType.Application.Json)
             accept(ContentType.Application.Json)
