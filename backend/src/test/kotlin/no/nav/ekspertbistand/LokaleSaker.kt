@@ -158,6 +158,22 @@ internal val lokaleVirksomheter = listOf(
 internal fun lokalVirksomhet(orgnr: String) =
     lokaleVirksomheter.find { it.orgnr == orgnr } ?: lokaleVirksomheter.first()
 
+ med /**
+ * Virksomhet som har opphørt i Ereg. Bare Ereg-mocken i [main] kjenner den, så den kan prøves som ekspert: søket
+ * med `opphoert=false` gir den ikke, og oppslag på orgnr gir opphørsdato.
+ */
+internal val lokalOpphoertVirksomhet = LokalVirksomhet(
+    "310000010",
+    "Nedlagt Naustbyggeri AS",
+    "Bryggekanten 10",
+    "6003",
+    "Ålesund",
+    "1508",
+    "Ålesund",
+    "2100",
+)
+internal const val LOKAL_OPPHOERSDATO = "2010-06-30"
+
 /** Orgnr til juridisk enhet over virksomheten i Ereg-mocken. */
 internal val LokalVirksomhet.juridiskEnhetOrgnr get() = "9${orgnr.drop(1)}"
 
