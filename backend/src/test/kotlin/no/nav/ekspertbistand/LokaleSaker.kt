@@ -158,7 +158,7 @@ internal val lokaleVirksomheter = listOf(
 internal fun lokalVirksomhet(orgnr: String) =
     lokaleVirksomheter.find { it.orgnr == orgnr } ?: lokaleVirksomheter.first()
 
- med /**
+/**
  * Virksomhet som har opphørt i Ereg. Bare Ereg-mocken i [main] kjenner den, så den kan prøves som ekspert: søket
  * med `opphoert=false` gir den ikke, og oppslag på orgnr gir opphørsdato.
  */
