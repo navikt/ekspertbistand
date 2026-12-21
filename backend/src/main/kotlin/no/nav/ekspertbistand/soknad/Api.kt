@@ -8,6 +8,7 @@ import io.ktor.server.routing.*
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import no.nav.ekspertbistand.altinn.AltinnTilgangerClient
+import no.nav.ekspertbistand.ereg.EkspertOppslag
 import no.nav.ekspertbistand.ereg.EregService
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.domain.SoknadDomainV1
@@ -432,8 +433,8 @@ class SoknadApi(
 
     /**
      * Ekspertens virksomhet ved PATCH. Bare orgnr leses fra klienten, og navnet slås opp i Ereg når orgnr er endret.
-     * Ugyldig eller ukjent orgnr gir [UgyldigInputException]. Svarer 503 og gir null når Ereg feiler.
-     * Se specifications/innsending_fra_utkast.md (5).
+     * Ugyldig, ukjent eller opphørt orgnr gir [UgyldigInputException]. Svarer 503 og gir null når Ereg feiler.
+     * Se specifications/innsending_fra_utkast.md (5) og specifications/filtrer_opphorte_ekspertvirksomheter.md.
      */
     private suspend fun RoutingContext.ekspertVirksomhet(orgnr: String?, lagretOrgnr: String?): EkspertVirksomhet? {
         val nyttOrgnr = orgnr?.takeIf { it.isNotBlank() } ?: return EkspertVirksomhet.Fjernet
@@ -442,8 +443,8 @@ class SoknadApi(
             throw UgyldigInputException("ekspert.virksomhetOrgnr", "må være 9 siffer")
         }
 
-        val navn = try {
-            eregService.hentVirksomhetsnavn(nyttOrgnr)
+        val oppslag = try {
+            eregService.slaaOppEkspertVirksomhet(nyttOrgnr)
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             log.error("Oppslag av ekspertens virksomhet mot Ereg feilet", e)
@@ -453,9 +454,14 @@ class SoknadApi(
                 "oppslag av virksomhet i Enhetsregisteret feilet, prøv igjen senere"
             )
             return null
-        } ?: throw UgyldigInputException("ekspert.virksomhetOrgnr", "finnes ikke i Enhetsregisteret")
+        }
 
-        return EkspertVirksomhet.Ny(nyttOrgnr, navn)
+        return when (oppslag) {
+            is EkspertOppslag.Aktiv -> EkspertVirksomhet.Ny(nyttOrgnr, oppslag.navn)
+            EkspertOppslag.Opphoert -> throw UgyldigInputException("ekspert.virksomhetOrgnr", "har opphørt")
+            EkspertOppslag.FinnesIkke ->
+                throw UgyldigInputException("ekspert.virksomhetOrgnr", "finnes ikke i Enhetsregisteret")
+        }
     }
 
     private suspend fun ApplicationCall.respondFeil(status: HttpStatusCode, kode: String, message: String) =

@@ -18,7 +18,7 @@ class EregService(private val eregClient: EregClient) {
      *
      * Gir null og logger error når virksomheten eller toppen ikke finnes (404), virksomheten ikke har enhet over,
      * toppen mangler sektorkode eller kjeden er dypere enn [MAKS_NIVAER]. Kaster ved andre feil fra Ereg, som
-     * [hentVirksomhetsnavn], så kalleren kan skille «finnes ikke» fra «Ereg er nede».
+     * [slaaOppEkspertVirksomhet], så kalleren kan skille «finnes ikke» fra «Ereg er nede».
      *
      * Se `specifications/kategorisering_virksomhetstype.md`.
      */
@@ -73,13 +73,17 @@ class EregService(private val eregClient: EregClient) {
     }
 
     /**
-     * Navnet på virksomheten i Ereg, eller null når Ereg ikke kjenner orgnr (404) eller organisasjonen mangler navn.
+     * Slår opp ekspertens virksomhet i Ereg. Gir [EkspertOppslag.FinnesIkke] når Ereg ikke kjenner orgnr (404)
+     * eller organisasjonen mangler navn, og [EkspertOppslag.Opphoert] når den har opphørt ([erOpphoert]).
      * Kaster ved andre feil, i motsetning til [finnOrganisasjonForOrgnr], så kalleren kan skille «finnes ikke»
      * fra «Ereg er nede».
      */
-    suspend fun hentVirksomhetsnavn(orgnr: String): String? {
-        val organisasjon = eregClient.hentOrganisasjonEllerNull(orgnr) ?: return null
-        return organisasjon.navn?.sammensattnavn ?: organisasjon.navn?.navnelinje1
+    suspend fun slaaOppEkspertVirksomhet(orgnr: String): EkspertOppslag {
+        val organisasjon = eregClient.hentOrganisasjonEllerNull(orgnr) ?: return EkspertOppslag.FinnesIkke
+        if (organisasjon.erOpphoert) return EkspertOppslag.Opphoert
+        val navn = organisasjon.navn?.sammensattnavn ?: organisasjon.navn?.navnelinje1
+            ?: return EkspertOppslag.FinnesIkke
+        return EkspertOppslag.Aktiv(navn)
     }
 
     suspend fun hentPostAdresse(orgnr: String): String? {
@@ -193,6 +197,13 @@ class EregService(private val eregClient: EregClient) {
  */
 val OrganisasjonResponse.erOpphoert: Boolean
     get() = !organisasjonDetaljer?.opphoersdato.isNullOrBlank()
+
+/** Utfallet av [EregService.slaaOppEkspertVirksomhet]. */
+sealed interface EkspertOppslag {
+    data class Aktiv(val navn: String) : EkspertOppslag
+    data object Opphoert : EkspertOppslag
+    data object FinnesIkke : EkspertOppslag
+}
 
 @Serializable
 data class OrganisasjonSok(
