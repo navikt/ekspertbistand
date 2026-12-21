@@ -44,6 +44,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # CodeQL (Analyze java-kotlin) støtter ikke Kotlin 2.5 ennå: https://github.com/github/codeql/pull/23511
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: [">= 2.5.0"]
     groups:
       maven:
         patterns: ["*"]
