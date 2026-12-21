@@ -53,6 +53,9 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import java.util.UUID
 import kotlin.random.Random
@@ -700,6 +703,67 @@ class SakDokumentApiTest {
         }
         return sak to kravId
     }
+
+    @Test
+    fun `statusoppslaget følger den konkrete vurderingssendingen også etter et nytt forsøk`() =
+        testApplicationWithDatabase { db ->
+            val (sak, kravId) = kontrollertRefusjon(db, egenEnhet)
+            val database = db.config.jdbcDatabase
+            val oppsett = oppsett(db)
+            val url = "/api/saksbehandling/v1/saker/${sak.sakId}/refusjon/$kravId/forelopig-vurdering"
+            val handler = LagreForelopigRefusjonsvurdering(database)
+
+            suspend fun send(): Pair<String, Event<EventData.RefusjonskravSendtTilBeslutter>> {
+                val svar = oppsett.client.post(url) {
+                    bearerAuth(gyldigToken)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"utfall":"GODKJENN"}""")
+                }
+                assertEquals(HttpStatusCode.Accepted, svar.status)
+                val sendingId = assertNotNull(Json.parseToJsonElement(svar.bodyAsText()).jsonObject["sendingId"])
+                    .jsonPrimitive.content
+                val statusUrl = assertNotNull(svar.headers[HttpHeaders.Location])
+                assertEquals("$url/sendinger/$sendingId", statusUrl)
+                val event = transaction(database) {
+                    QueuedEvents.selectAll().where { QueuedEvents.id eq sendingId.toLong() }
+                        .single().tilQueuedEvent()
+                }
+                return statusUrl to Event(event.id, assertIs<EventData.RefusjonskravSendtTilBeslutter>(event.eventData))
+            }
+
+            suspend fun status(statusUrl: String): String {
+                val svar = oppsett.client.get(statusUrl) { bearerAuth(gyldigToken) }
+                assertEquals(HttpStatusCode.OK, svar.status)
+                return assertNotNull(Json.parseToJsonElement(svar.bodyAsText()).jsonObject["status"])
+                    .jsonPrimitive.content
+            }
+
+            val (forsteUrl, forsteEvent) = send()
+            assertEquals("VENTER", status(forsteUrl))
+            assertEquals(HttpStatusCode.Unauthorized, oppsett.client.get(forsteUrl).status)
+            val feilKravUrl = forsteUrl.replace("/$kravId/", "/${UUID.randomUUID()}/")
+            assertEquals(HttpStatusCode.NotFound, oppsett.client.get(feilKravUrl) { bearerAuth(gyldigToken) }.status)
+
+            transaction(database) {
+                RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
+                    it[status] = RefusjonskravStatuskode.NY_INNSENDING_KREVES.name
+                }
+            }
+            handler.handle(forsteEvent)
+            assertEquals("AVVIST", status(forsteUrl))
+
+            transaction(database) {
+                RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
+                    it[status] = RefusjonskravStatuskode.KONTROLLERT.name
+                }
+            }
+            val (andreUrl, andreEvent) = send()
+            assertEquals("VENTER", status(andreUrl))
+            assertEquals("AVVIST", status(forsteUrl))
+            handler.handle(andreEvent)
+            assertEquals("LAGRET", status(andreUrl))
+            assertEquals("AVVIST", status(forsteUrl))
+        }
 
     @Test
     fun `redusert forhåndsvisning lager brev uten event og lagret brev bruker samme vurdering`() =

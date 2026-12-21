@@ -203,7 +203,7 @@ class RefusjonsforhandsvarselTest {
             assertEquals("BESTILT", dto.status)
             assertNull(dto.tilArbeidsgiver().id)
             assertNull(dto.tilArbeidsgiver().begrunnelseArbeidsgiver)
-            assertNull(hentForhandsvarselRad(kravId)?.get(RefusjonsforhandsvarselTable.pdf))
+            assertNull(hentForhandsvarselPdf(kravId))
         }
         val event = sisteEvent<EventData.RefusjonskravForhandsvarselBestilt>(database)
         val handler = SendRefusjonsforhandsvarsel(DokumentService(StubPdfKonverterer()), database, clock)
@@ -214,7 +214,7 @@ class RefusjonsforhandsvarselTest {
             assertEquals("SENDT", dto.status)
             assertEquals("2026-12-22", dto.svarfrist)
             assertTrue(dto.kanSvare)
-            assertNotNull(hentForhandsvarselRad(kravId)?.get(RefusjonsforhandsvarselTable.pdf))
+            assertNotNull(hentForhandsvarselPdf(kravId))
             assertEquals(1, QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }
                 .filterIsInstance<EventData.RefusjonskravForhandsvarslet>().size)
         }
@@ -230,18 +230,21 @@ class RefusjonsforhandsvarselTest {
         val feilende = SendRefusjonsforhandsvarsel(
             DokumentService(StubPdfKonverterer(onConvert = { error("PDF utilgjengelig") })), database, clock,
         )
-        assertIs<EventHandledResult.TransientError>(feilende.handle(gammel))
+        assertIs<EventHandledResult.UnrecoverableError>(feilende.handle(gammel))
+        val fungerende = SendRefusjonsforhandsvarsel(DokumentService(StubPdfKonverterer()), database, clock)
+        assertIs<EventHandledResult.Success>(fungerende.handle(gammel))
         transaction(database) {
             val dto = assertNotNull(hentRefusjonsforhandsvarselDto(sak.sakId, kravId))
             assertEquals("FEILET", dto.status)
             assertNull(dto.svarfrist)
             assertFalse(dto.kanSvare)
+            assertNull(hentForhandsvarselPdf(kravId))
         }
         assertTrue(bestill(database, sak, kravId))
-        assertIs<EventHandledResult.Success>(feilende.handle(gammel))
+        assertIs<EventHandledResult.Success>(fungerende.handle(gammel))
         val ny = sisteEvent<EventData.RefusjonskravForhandsvarselBestilt>(database)
         assertIs<EventHandledResult.Success>(
-            SendRefusjonsforhandsvarsel(DokumentService(StubPdfKonverterer()), database, clock).handle(ny),
+            fungerende.handle(ny),
         )
     }
 
@@ -425,7 +428,7 @@ class RefusjonsforhandsvarselTest {
                 transaction(database) {
                     val rad = assertNotNull(hentForhandsvarselRad(kravId))
                     assertEquals("Testdeltaker", rad[RefusjonsforhandsvarselTable.brev].brev.deltaker.navn)
-                    assertContentEquals("%PDF-mock".toByteArray(), rad[RefusjonsforhandsvarselTable.pdf])
+                    assertContentEquals("%PDF-mock".toByteArray(), hentForhandsvarselPdf(kravId))
                     assertEquals("1234", rad[RefusjonsforhandsvarselTable.journalpostId])
                     assertFalse(rad[RefusjonsforhandsvarselTable.varslet])
                     assertEquals(1, QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }

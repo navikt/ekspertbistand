@@ -56,13 +56,17 @@ CREATE TABLE refusjon_forhandsvarsel_svar (
 );
 
 CREATE TABLE refusjon_vurdering_sending (
-    refusjonskrav_id UUID PRIMARY KEY REFERENCES refusjonskrav(id) ON DELETE CASCADE,
-    event_id BIGINT NOT NULL UNIQUE,
+    event_id BIGINT PRIMARY KEY,
+    refusjonskrav_id UUID NOT NULL REFERENCES refusjonskrav(id) ON DELETE CASCADE,
     status TEXT NOT NULL CHECK (status IN ('VENTER', 'LAGRET', 'AVVIST')),
     tidspunkt TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE INDEX idx_refusjon_vurdering_sending_krav ON refusjon_vurdering_sending (refusjonskrav_id);
+CREATE UNIQUE INDEX idx_refusjon_vurdering_sending_venter
+    ON refusjon_vurdering_sending (refusjonskrav_id) WHERE status = 'VENTER';
 
 ALTER TABLE vedlegg
     ADD COLUMN forhandsvarsel_svar_id UUID REFERENCES refusjon_forhandsvarsel_svar(id) ON DELETE CASCADE,

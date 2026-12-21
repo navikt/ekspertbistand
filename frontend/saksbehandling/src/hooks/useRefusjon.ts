@@ -3,6 +3,7 @@ import useSWR, { useSWRConfig } from "swr";
 import { useInnloggetAnsatt } from "../tilgang/useTilgang";
 import { fetchJson } from "../utils/api";
 import {
+  refusjonsvurderingSendingUrl,
   SAKSBEHANDLING_REFUSJON_BESLUTTER_TILDELING_URL,
   SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL,
   SAKSBEHANDLING_REFUSJON_FORHANDSVISNING_URL,
@@ -481,92 +482,143 @@ const vent = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", avbryt, { once: true });
   });
 
-type Innsending = {
+type Statusoppslag = {
   url: string;
-  body?: object;
-  /** Kravet er lagret slik handlingen skulle gi. */
-  erLagret: (lagret: RefusjonStatusDto) => boolean;
-  feilmelding: (e: unknown) => string;
   onGrunnlagEndret?: () => void | Promise<unknown>;
+} & (
+  | { statusFraSending: true; visAvvistSending: (melding: string | null) => void }
+  | { statusFraSending?: false; erLagret: (lagret: RefusjonStatusDto) => boolean }
+);
+
+type Innsending = Statusoppslag & {
+  body?: object;
+  utfall?: Refusjonsutfall;
+  feilmelding: (e: unknown) => string;
 };
+
+type MottattInnsending = { url: string; sendingId?: string; utfall?: Refusjonsutfall };
+
+type Refusjonshandling =
+  | { type: "send"; oppslag: Innsending }
+  | { type: "sjekk"; oppslag: Statusoppslag; mottatt: MottattInnsending };
 
 /**
  * Sender en handling på refusjonskravet. API-et svarer 202 før handleren har lagret, så hooken
- * henter kravet til det har fått ny status, og oppdaterer så sak, krav, liste og sakslogg.
+ * følger vurderingssendingen eller kravstatusen, avhengig av handlingen.
  */
 function useRefusjonshandling(sakId: string) {
   const { mutate } = useSWRConfig();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // URL-en til handlingen som fikk 202, men ikke er bekreftet lagret. Da hentes bare status på nytt.
-  const [mottattUrl, setMottattUrl] = useState<string | null>(null);
+  const [mottattInnsending, setMottattInnsending] = useState<MottattInnsending | null>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
-  const utfoer = async (krav: RefusjonStatusDto, innsending: Innsending) => {
+  const url = SAKSBEHANDLING_REFUSJON_URL(sakId);
+
+  const ventPåSending = async (oppslag: Statusoppslag, sendingId: string, signal: AbortSignal) => {
+    for (let forsøk = 0; forsøk < 20; forsøk++) {
+      const sending = await fetchJson<{ status: "VENTER" | "LAGRET" | "AVVIST" }>(
+        refusjonsvurderingSendingUrl(oppslag.url, sendingId),
+        { signal }
+      );
+      if (sending?.status === "LAGRET" || sending?.status === "AVVIST") return sending.status;
+      if (sending?.status !== "VENTER") throw new Error("Ukjent status for vurderingssendingen");
+      await vent(500, signal);
+    }
+    return null;
+  };
+
+  const ventPåKravstatus = async (
+    kravId: string,
+    erLagret: (lagret: RefusjonStatusDto) => boolean,
+    signal: AbortSignal
+  ) => {
+    for (let forsøk = 0; forsøk < 20; forsøk++) {
+      const lagret = await fetchJson<RefusjonStatusDto>(url, { signal });
+      if (lagret?.refusjonskravId !== kravId) throw new Error("Refusjonskravet er endret");
+      if (erLagret(lagret)) return "LAGRET" as const;
+      await vent(500, signal);
+    }
+    return null;
+  };
+
+  const handter = async (kravId: string, handling: Refusjonshandling) => {
     if (controller.current) return false;
     const abort = new AbortController();
     controller.current = abort;
     setIsSaving(true);
     setError(null);
-    let mottatt = mottattUrl === innsending.url;
-    const url = SAKSBEHANDLING_REFUSJON_URL(sakId);
+    const { oppslag } = handling;
+    let mottatt = handling.type === "sjekk" ? handling.mottatt : null;
     try {
-      if (!mottatt) {
-        await fetchJson(innsending.url, {
+      if (handling.type === "send") {
+        const { body, utfall } = handling.oppslag;
+        if (oppslag.statusFraSending) oppslag.visAvvistSending(null);
+        const svar = await fetchJson<{ sendingId?: string }>(oppslag.url, {
           method: "POST",
-          ...(innsending.body
+          ...(body
             ? {
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(innsending.body),
+                body: JSON.stringify(body),
               }
             : {}),
           signal: abort.signal,
         });
-        mottatt = true;
-        setMottattUrl(innsending.url);
+        mottatt = { url: oppslag.url, sendingId: svar?.sendingId, utfall };
+        setMottattInnsending(mottatt);
       }
-      for (let forsøk = 0; forsøk < 20; forsøk++) {
-        const lagret = await fetchJson<RefusjonStatusDto>(url, { signal: abort.signal });
-        if (lagret?.refusjonskravId === krav.refusjonskravId && innsending.erLagret(lagret)) {
-          await Promise.all([
-            mutate(url, lagret, { revalidate: false }),
-            mutate(SAKSBEHANDLING_SAK_URL(sakId)),
-            mutate(SAKSBEHANDLING_SAKSLOGG_URL(sakId)),
-            mutate(SAKSBEHANDLING_SAKER_URL),
-            mutate(refusjonsforhandsvarselUrl(sakId, krav.refusjonskravId)),
-          ]);
-          setMottattUrl(null);
-          return true;
-        }
-        if (lagret?.refusjonskravId !== krav.refusjonskravId)
-          throw new Error("Refusjonskravet er endret");
-        await vent(500, abort.signal);
+      let resultat: "LAGRET" | "AVVIST" | null;
+      if (oppslag.statusFraSending) {
+        if (!mottatt?.sendingId) throw new Error("Mangler sendingId");
+        resultat = await ventPåSending(oppslag, mottatt.sendingId, abort.signal);
+      } else {
+        resultat = await ventPåKravstatus(kravId, oppslag.erLagret, abort.signal);
       }
-      setError("Nav har mottatt handlingen, men lagringen er ikke bekreftet. Hent status på nytt.");
-    } catch (e) {
-      if (!abort.signal.aborted) {
-        let grunnlagsoppdateringFeilet = false;
-        if (!mottatt && e instanceof HttpError && (e.status === 403 || e.status === 409)) {
-          if (e.status === 409) {
-            try {
-              await innsending.onGrunnlagEndret?.();
-            } catch {
-              grunnlagsoppdateringFeilet = true;
-            }
-          }
-          void mutate(url);
-          void mutate(SAKSBEHANDLING_SAK_URL(sakId));
-        }
+      if (resultat === null) {
         setError(
-          mottatt
-            ? "Nav har mottatt handlingen, men status kunne ikke bekreftes. Hent status på nytt."
-            : innsending.feilmelding(e) +
-                (grunnlagsoppdateringFeilet
-                  ? " Kunne ikke hente oppdatert grunnlag. Last siden på nytt før du prøver igjen."
-                  : "")
+          "Nav har mottatt handlingen, men lagringen er ikke bekreftet. Hent status på nytt."
         );
+        return false;
       }
+      setMottattInnsending(null);
+      if (resultat === "AVVIST" && oppslag.statusFraSending) {
+        oppslag.visAvvistSending("Se over refusjonskravet før du prøver igjen.");
+        await Promise.allSettled([
+          mutate(url),
+          mutate(SAKSBEHANDLING_SAK_URL(sakId)),
+          oppslag.onGrunnlagEndret?.(),
+        ]);
+        return false;
+      }
+      await Promise.all([
+        mutate(url),
+        mutate(SAKSBEHANDLING_SAK_URL(sakId)),
+        mutate(SAKSBEHANDLING_SAKSLOGG_URL(sakId)),
+        mutate(SAKSBEHANDLING_SAKER_URL),
+        mutate(refusjonsforhandsvarselUrl(sakId, kravId)),
+      ]);
+      return true;
+    } catch (e) {
+      if (abort.signal.aborted) return false;
+      if (mottatt) {
+        setError(
+          "Nav har mottatt handlingen, men status kunne ikke bekreftes. Hent status på nytt."
+        );
+        return false;
+      }
+      if (
+        handling.type === "send" &&
+        e instanceof HttpError &&
+        (e.status === 403 || e.status === 409)
+      ) {
+        await Promise.allSettled([
+          mutate(url),
+          mutate(SAKSBEHANDLING_SAK_URL(sakId)),
+          e.status === 409 ? oppslag.onGrunnlagEndret?.() : undefined,
+        ]);
+      }
+      if (handling.type === "send") setError(handling.oppslag.feilmelding(e));
     } finally {
       if (!abort.signal.aborted) setIsSaving(false);
       controller.current = null;
@@ -574,9 +626,30 @@ function useRefusjonshandling(sakId: string) {
     return false;
   };
 
+  const utfoer = (krav: RefusjonStatusDto, innsending: Innsending) =>
+    handter(
+      krav.refusjonskravId,
+      mottattInnsending?.url === innsending.url
+        ? { type: "sjekk", oppslag: innsending, mottatt: mottattInnsending }
+        : { type: "send", oppslag: innsending }
+    );
+
+  const hentVurderingsstatusPåNytt = async (kravId: string, oppslag: Statusoppslag) => {
+    const mottatt = mottattInnsending;
+    if (mottatt?.url !== oppslag.url || mottatt.utfall === undefined) return null;
+    return (await handter(kravId, { type: "sjekk", oppslag, mottatt })) ? mottatt.utfall : null;
+  };
+
   const nullstillFeil = () => setError(null);
 
-  return { utfoer, isSaving, error, erMottatt: mottattUrl !== null, nullstillFeil };
+  return {
+    utfoer,
+    hentVurderingsstatusPåNytt,
+    isSaving,
+    error,
+    erMottatt: mottattInnsending !== null,
+    nullstillFeil,
+  };
 }
 
 export function useRefusjonVurdering(sakId: string) {
@@ -609,18 +682,27 @@ export function useRefusjonKontroll(sakId: string) {
 }
 
 /** Saksbehandler sender foreløpig vurdering av refusjonskravet til beslutter. */
-export function useForelopigRefusjonsvurdering(sakId: string) {
-  const { utfoer, isSaving, error, erMottatt } = useRefusjonshandling(sakId);
+export function useForelopigRefusjonsvurdering(
+  sakId: string,
+  visAvvistSending: (melding: string | null) => void
+) {
+  const { utfoer, hentVurderingsstatusPåNytt, isSaving, error, erMottatt } =
+    useRefusjonshandling(sakId);
+  const oppslag = (kravId: string, onGrunnlagEndret: () => void | Promise<unknown>) => ({
+    url: SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL(sakId, kravId),
+    statusFraSending: true as const,
+    visAvvistSending,
+    onGrunnlagEndret,
+  });
   const sendTilBeslutter = (
     krav: RefusjonStatusDto,
     input: ForelopigRefusjonsvurderingInput,
-    onGrunnlagEndret?: () => void
+    onGrunnlagEndret: () => void | Promise<unknown>
   ) =>
     utfoer(krav, {
-      url: SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL(sakId, krav.refusjonskravId),
+      ...oppslag(krav.refusjonskravId, onGrunnlagEndret),
       body: input,
-      erLagret: (lagret) => lagret.status === "TIL_BESLUTNING",
-      onGrunnlagEndret,
+      utfall: input.utfall,
       feilmelding: (e) =>
         e instanceof HttpError && e.status === 409
           ? "Grunnlaget er endret. Hent status på nytt og lag en ny forhåndsvisning før du sender."
@@ -630,7 +712,9 @@ export function useForelopigRefusjonsvurdering(sakId: string) {
               "Du har ikke tilgang til å vurdere refusjonskravet."
             ),
     });
-  return { sendTilBeslutter, isSaving, error, erMottatt };
+  const hentStatusPåNytt = (kravId: string, onGrunnlagEndret: () => void | Promise<unknown>) =>
+    hentVurderingsstatusPåNytt(kravId, oppslag(kravId, onGrunnlagEndret));
+  return { sendTilBeslutter, hentStatusPåNytt, isSaving, error, erMottatt };
 }
 
 export const refusjonsbrevFilnavn = (fattet: boolean) =>

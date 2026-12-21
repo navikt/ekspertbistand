@@ -41,6 +41,7 @@ type Props = {
   erTildeltSaksbehandler: boolean;
   erInnvilget: boolean;
   onSendt: (utfall: Refusjonsutfall) => void;
+  visAvvistSending: (melding: string | null) => void;
 };
 
 export default function Refusjonskontroll({
@@ -49,6 +50,7 @@ export default function Refusjonskontroll({
   erTildeltSaksbehandler,
   erInnvilget,
   onSendt,
+  visAvvistSending,
 }: Props) {
   const sakId = sak.sakId;
   const erKontrollert = refusjon.status === "KONTROLLERT";
@@ -169,6 +171,7 @@ export default function Refusjonskontroll({
           setSkjema={setRedusertSkjema}
           kreverNyForhandsvisning={kreverNyForhandsvisning}
           onGrunnlagEndret={() => setKreverNyForhandsvisning(true)}
+          visAvvistSending={visAvvistSending}
           onSendt={onSendt}
           onForrige={() => setSteg(1)}
         />

@@ -1,5 +1,7 @@
 package no.nav.ekspertbistand.refusjon
 
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCall
@@ -7,10 +9,14 @@ import io.ktor.server.auth.authenticate
 import io.ktor.server.plugins.di.dependencies
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.domain.tilDomain
 import no.nav.ekspertbistand.event.publishEventQueue
@@ -134,11 +140,27 @@ internal fun validerRefusjonRetur(request: RefusjonReturRequest): RefusjonReturR
     return request.copy(forklaring = forklaring)
 }
 
-data class RefusjonBeslutterResultat(val status: HttpStatusCode, val kode: String, val melding: String)
+data class RefusjonBeslutterResultat(
+    val status: HttpStatusCode,
+    val kode: String,
+    val melding: String,
+    val sendingId: Long? = null,
+)
+
+private const val REFUSJON_BESLUTTER_RUTE = "/api/saksbehandling/v1/saker/{sakId}/refusjon/{refusjonskravId}"
+private const val VURDERINGSSENDING_RUTE = "/forelopig-vurdering/sendinger"
+
+private suspend fun ApplicationCall.svarSendingProblem(status: HttpStatusCode, tittel: String) {
+    val problem = buildJsonObject {
+        put("title", tittel)
+        put("status", status.value)
+    }
+    respondText(problem.toString(), ContentType.Application.ProblemJson, status)
+}
 
 /**
  * Saksbehandler sender refusjonskravet til beslutter, og beslutter tildeles, godkjenner eller returnerer.
- * Alle svarer 202, og handlerne lagrer. Se `specifications/godkjenn_refusjonskrav.md`.
+ * Handlingene svarer 202, og handlerne lagrer. Se `specifications/godkjenn_refusjonskrav.md`.
  */
 @OptIn(ExperimentalTime::class)
 suspend fun Application.configureRefusjonBeslutterApiV1() {
@@ -151,13 +173,21 @@ suspend fun Application.configureRefusjonBeslutterApiV1() {
         if (resultat.status == HttpStatusCode.Forbidden) {
             respondTilgangAvvist(kode = resultat.kode, begrunnelse = resultat.melding)
         } else {
-            respond(resultat.status, mapOf("kode" to resultat.kode, "message" to resultat.melding))
+            val svar = mutableMapOf("kode" to resultat.kode, "message" to resultat.melding)
+            resultat.sendingId?.let {
+                svar["sendingId"] = it.toString()
+                response.headers.append(
+                    HttpHeaders.Location,
+                    "/api/saksbehandling/v1/saker/$sakId/refusjon/$kravId$VURDERINGSSENDING_RUTE/$it",
+                )
+            }
+            respond(resultat.status, svar)
         }
     }
 
     routing {
         authenticate(AZURE_AD_PROVIDER) {
-            route("/api/saksbehandling/v1/saker/{sakId}/refusjon/{refusjonskravId}") {
+            route(REFUSJON_BESLUTTER_RUTE) {
                 post("/forelopig-vurdering") {
                     val kall = call.hentKall(database, tilgangsmaskinClient, Role.SAKSBEHANDLER) ?: return@post
                     if (!call.sjekkErSaksbehandlerPåSak(kall.principal, kall.sak)) return@post
@@ -174,6 +204,18 @@ suspend fun Application.configureRefusjonBeslutterApiV1() {
                         )
                     }
                     call.svar(kall.sakId, kall.kravId, "Foreløpig refusjonsvurdering", resultat)
+                }
+
+                get("$VURDERINGSSENDING_RUTE/{sendingId}") {
+                    val kall = call.hentKall(database, tilgangsmaskinClient, Role.SAKSBEHANDLER) ?: return@get
+                    if (!call.sjekkErSaksbehandlerPåSak(kall.principal, kall.sak)) return@get
+                    val sendingId = call.parameters["sendingId"]?.toLongOrNull()?.takeIf { it > 0 }
+                        ?: return@get call.svarSendingProblem(HttpStatusCode.BadRequest, "Ugyldig sendingId")
+                    val status = transaction(database) {
+                        hentRefusjonsvurderingSendingStatus(kall.sakId, kall.kravId, sendingId)
+                    } ?: return@get call.svarSendingProblem(HttpStatusCode.NotFound, "Fant ikke vurderingssendingen")
+                    call.response.headers.append(HttpHeaders.CacheControl, "no-store")
+                    call.respond(mapOf("status" to status.name))
                 }
 
                 post("/beslutter-tildeling") {
@@ -320,7 +362,9 @@ internal fun JdbcTransaction.publiserForelopigRefusjonsvurdering(
         is ForberedtRefusjonsvurdering.Klar -> {
             val event = publishEventQueue(forberedt.data)
             registrerRefusjonsvurderingSending(kravId, event.id, tidspunkt)
-            resultat(HttpStatusCode.Accepted, "SENDT_TIL_BESLUTTER", "Refusjonskravet er sendt til beslutter")
+            RefusjonBeslutterResultat(
+                HttpStatusCode.Accepted, "SENDT_TIL_BESLUTTER", "Vurderingen er mottatt", sendingId = event.id,
+            )
         }
     }
 }

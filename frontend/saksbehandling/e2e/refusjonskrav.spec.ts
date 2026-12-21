@@ -127,6 +127,45 @@ test("kan godkjenne refusjonskrav og sende til beslutter", async ({ page }) => {
 });
 
 const klarSakId = "9c2f7a10-0000-4000-8000-000000002033";
+
+test("avvist vurderingssending låser opp skjemaet når status hentes på nytt", async ({ page }) => {
+  await openMockedPage(page, `/oversikt/${klarSakId}?fane=refusjon`);
+  await kontrollvalg(page).selectOption("ja");
+  await page.getByRole("button", { name: "Neste" }).click();
+  await page.evaluate(async (id) => {
+    const { avvisNesteVurderingssendingEtterStatusfeil } = await import("/e2e/sakstilstand.ts");
+    avvisNesteVurderingssendingEtterStatusfeil(id);
+  }, klarSakId);
+  await page.getByRole("radio", { name: "Godkjenn refusjonskrav", exact: true }).check();
+  await page.getByRole("button", { name: "Send til beslutter", exact: true }).click();
+  await expect(page.getByText(/status kunne ikke bekreftes/)).toBeVisible();
+  await page.evaluate(async (id) => {
+    const { endreRefusjon } = await import("/e2e/sakstilstand.ts");
+    await endreRefusjon(id, { innvilgetBelopKroner: 1 });
+  }, klarSakId);
+  await expect(
+    page.getByRole("heading", { name: "Refusjonskravet kan ikke godkjennes fullt ut" })
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send til beslutter", exact: true })).toHaveCount(
+    0
+  );
+  await page.getByRole("button", { name: "Hent status på nytt", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Vurderingen ble ikke sendt til beslutter" })
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hent status på nytt" })).toHaveCount(0);
+  await expect(
+    page.getByRole("radio", { name: "Godkjenn refusjonskrav", exact: true })
+  ).toBeEnabled();
+  await page.getByRole("button", { name: "Forhåndsvis vurderingen på nytt" }).click();
+  await page.getByRole("button", { name: "Send til beslutter", exact: true }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Refusjonskrav - foreløpig vurdering sendt til beslutter",
+    })
+  ).toBeVisible();
+});
+
 const begrunnelse = "Bare dokumenterte utgifter til ekspertbistand dekkes.";
 const forhandsvarselBegrunnelse =
   "Utgiftene ser ikke ut til å gjelde nødvendig ekspertbistand. Send oss gjerne flere opplysninger.";

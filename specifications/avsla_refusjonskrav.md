@@ -141,10 +141,14 @@ i køen, selv om kravet ennå står som `KONTROLLERT`. Dermed kan ikke en bestil
 av forhåndsvarsel løpe forbi en allerede akseptert godkjenningsvurdering.
 
 Handleren klargjør ferdig PDF uten å holde saklåsen under Gotenberg-kallet. Før lagring
-tar den låsen og kontrollerer eierskap, tilstand og bestilling på nytt. Den fryser
+tar den låsen og kontrollerer eierskap, tilstand og at samme bestilling fortsatt står
+som `BESTILT`. Hvis PDF-genereringen feiler, setter handleren bestillingen til
+`FEILET`. Køen prøver ikke den bestillingen på nytt. Saksbehandler kan bestille et
+nytt varsel når vilkårene er oppfylt. Ved vellykket klargjøring fryser handleren
 `sendtTidspunkt` og `svarfrist`, lagrer PDF og brevdata og publiserer
 `RefusjonskravForhandsvarslet` i samme transaksjon. Først ved commit er varselet sendt
 i denne løsningens betydning og tilgjengelig i arbeidsgivers API.
+Statusoppslag henter ikke PDF-en. Den leses fra databasen når brukeren åpner brevet.
 
 Svarfristen er datoen i `Europe/Oslo` for `sendtTidspunkt` pluss 21 kalenderdager.
 Brevdato og frist i PDF-en må stemme med datoene som lagres. Krysser klargjøringen
@@ -226,8 +230,13 @@ Nytt klikk eller retry må ikke publisere en ekstra vurdering mens samme sending
 Vurderingshandleren kontrollerer og bekrefter sin egen sperre når vurderingen lagres.
 Midlertidig handlerfeil beholder sperren for retry. En definitivt avvist, ikke lagret
 vurdering frigir bare sperren som tilhører den aktuelle eventen, med registrert
-feilstatus og tydelig feil i UI-et. Dette må håndteres også når dagens hjelpefunksjon
-ellers ville markert en uaktuell event som ferdig uten lagring.
+feilstatus og tydelig feil i UI-et. `202` returnerer en `sendingId` og en `Location`
+til `/forelopig-vurdering/sendinger/{sendingId}` under det aktuelle kravet.
+Klienten følger `VENTER`, `LAGRET` eller `AVVIST` for den konkrete sendingen, ikke
+statusen til kravet. «Hent status på nytt» slår opp den mottatte innsendingen,
+også hvis skjemaet ikke lenger kan sendes inn. Knappen sender ikke vurderingen på nytt.
+Ved `AVVIST` henter klienten oppdatert grunnlag og opphever
+ventelåsen. Statusen til den gamle sendingen beholdes ved et nytt forsøk.
 
 En bekreftet stenging er permanent for varselet. Retur eller ny vurderingsversjon
 åpner ikke igjen. En forsinket avvisning fra en eldre event må ikke oppheve stenging

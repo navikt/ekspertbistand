@@ -1046,6 +1046,8 @@ const mockDokumenter = (sakId: string) => {
 };
 
 const mockForhandsvarselTilstand = new Map<string, Refusjonsforhandsvarsel>();
+const mockVurderingssendinger = new Map<string, { sakId: string; kravId: string }>();
+let nesteMockSendingId = 1;
 const mockForhandsvarselFor = (sakId: string, kravId: string) => {
   const nokkel = `${sakId}/${kravId}`;
   let varsel = mockForhandsvarselTilstand.get(nokkel);
@@ -2129,7 +2131,22 @@ export const handlers = [
               : "Foreløpig vurdering av refusjonskrav sendt til beslutter"
         )
       );
-      return new HttpResponse(null, { status: 202 });
+      const sendingId = String(nesteMockSendingId++);
+      mockVurderingssendinger.set(sendingId, { sakId: sak.sakId, kravId: params.kravId });
+      return HttpResponse.json({ sendingId }, { status: 202 });
+    }
+  ),
+  http.get<{ sakId: string; kravId: string; sendingId: string }>(
+    `${SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL(":sakId", ":kravId")}/sendinger/:sendingId`,
+    ({ params }) => {
+      const sak = finnSakMedTilgang(params.sakId);
+      if (sak instanceof Response) return sak;
+      if (!mockRoller.saksbehandler || sak.saksbehandlerIdent !== mockInnloggetAnsatt.id)
+        return HttpResponse.json({ kode: "IKKE_TILDELT_SAK" }, { status: 403 });
+      const sending = mockVurderingssendinger.get(params.sendingId);
+      if (sending?.sakId !== params.sakId || sending.kravId !== params.kravId)
+        return HttpResponse.json({ message: "Fant ikke vurderingssendingen" }, { status: 404 });
+      return HttpResponse.json({ status: "LAGRET" });
     }
   ),
   http.post<{ sakId: string; kravId: string }>(

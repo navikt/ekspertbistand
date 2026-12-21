@@ -44,7 +44,7 @@ class SendRefusjonsforhandsvarsel(
         val gjeldende = transaction(database) {
             hentForhandsvarselRad(kravId)?.let {
                 it[RefusjonsforhandsvarselTable.bestillingEventId] == event.id &&
-                    it[RefusjonsforhandsvarselTable.status] != "SENDT"
+                    it[RefusjonsforhandsvarselTable.status] == "BESTILT"
             } == true
         }
         if (!gjeldende) return success()
@@ -55,20 +55,25 @@ class SendRefusjonsforhandsvarsel(
                 dokumentService.genererRefusjonsforhandsvarselPdf(brev)
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
-                transaction(database) {
+                val feilet = transaction(database) {
+                    laasForhandsvarselSak(sakId) ?: return@transaction false
                     RefusjonsforhandsvarselTable.update({
                         (RefusjonsforhandsvarselTable.kravId eq kravId) and
                             (RefusjonsforhandsvarselTable.bestillingEventId eq event.id) and
-                            (RefusjonsforhandsvarselTable.status neq "SENDT")
-                    }) { it[status] = "FEILET" }
+                            (RefusjonsforhandsvarselTable.status eq "BESTILT")
+                    }) { it[status] = "FEILET" } == 1
                 }
+                if (!feilet) return success()
                 Metrics.meterRegistry.counter("refusjon_forhandsvarsel_feilet_total", "steg", "pdf").increment()
-                return transientError("Kunne ikke generere forhåndsvarsel for sak ${data.sakId}")
+                return unrecoverableError("Kunne ikke generere forhåndsvarsel for sak ${data.sakId}")
             }
             val resultat = transaction(database) {
                 laasForhandsvarselSak(sakId) ?: return@transaction 0
                 val rad = hentForhandsvarselRad(kravId) ?: return@transaction 0
-                if (guard.isGuarded(event.id, forhandsvarselSendtSubtask) || rad[RefusjonsforhandsvarselTable.bestillingEventId] != event.id) {
+                if (guard.isGuarded(event.id, forhandsvarselSendtSubtask) ||
+                    rad[RefusjonsforhandsvarselTable.bestillingEventId] != event.id ||
+                    rad[RefusjonsforhandsvarselTable.status] != "BESTILT"
+                ) {
                     return@transaction 1
                 }
                 if (!kanBestilleForhandsvarsel(sakId, kravId, data.bestiltAvIdent)) {

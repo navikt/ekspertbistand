@@ -55,8 +55,10 @@ object RefusjonsvurderingSendingTable : Table("refusjon_vurdering_sending") {
     val eventId = long("event_id")
     val status = text("status")
     val tidspunkt = timestamp("tidspunkt")
-    override val primaryKey = PrimaryKey(kravId)
+    override val primaryKey = PrimaryKey(eventId)
 }
+
+enum class RefusjonsvurderingSendingStatus { VENTER, LAGRET, AVVIST }
 
 @Serializable
 data class RefusjonsforhandsvarselDto(
@@ -87,23 +89,26 @@ data class RefusjonsforhandsvarselSvarDto(
 data class ForhandsvarselVedleggDto(val id: String, val filnavn: String)
 
 fun harVentendeRefusjonsvurdering(kravId: UUID): Boolean =
-    RefusjonsvurderingSendingTable.selectAll().where {
+    RefusjonsvurderingSendingTable.select(RefusjonsvurderingSendingTable.eventId).where {
         (RefusjonsvurderingSendingTable.kravId eq kravId) and
-            (RefusjonsvurderingSendingTable.status eq "VENTER")
-    }.any()
+            (RefusjonsvurderingSendingTable.status eq RefusjonsvurderingSendingStatus.VENTER.name)
+    }.limit(1).any()
+
+fun hentRefusjonsvurderingSendingStatus(sakId: UUID, kravId: UUID, eventId: Long): RefusjonsvurderingSendingStatus? {
+    val sending = RefusjonsvurderingSendingTable
+    return sending.join(RefusjonskravTable, JoinType.INNER, sending.kravId, RefusjonskravTable.id)
+        .select(sending.status)
+        .where { (sending.eventId eq eventId) and (sending.kravId eq kravId) and (RefusjonskravTable.sakId eq sakId) }
+        .singleOrNull()?.let { RefusjonsvurderingSendingStatus.valueOf(it[sending.status]) }
+}
 
 @OptIn(ExperimentalTime::class)
 fun registrerRefusjonsvurderingSending(kravId: UUID, eventId: Long, tidspunkt: Instant) {
     check(!harVentendeRefusjonsvurdering(kravId)) { "Vurderingssending finnes allerede" }
-    val oppdatert = RefusjonsvurderingSendingTable.update({ RefusjonsvurderingSendingTable.kravId eq kravId }) {
-        it[RefusjonsvurderingSendingTable.eventId] = eventId
-        it[status] = "VENTER"
-        it[RefusjonsvurderingSendingTable.tidspunkt] = tidspunkt
-    }
-    if (oppdatert == 0) RefusjonsvurderingSendingTable.insert {
+    RefusjonsvurderingSendingTable.insert {
         it[RefusjonsvurderingSendingTable.kravId] = kravId
         it[RefusjonsvurderingSendingTable.eventId] = eventId
-        it[status] = "VENTER"
+        it[status] = RefusjonsvurderingSendingStatus.VENTER.name
         it[RefusjonsvurderingSendingTable.tidspunkt] = tidspunkt
     }
 }
@@ -113,9 +118,9 @@ fun fullforRefusjonsvurderingSending(kravId: UUID, eventId: Long, lagret: Boolea
     val endret = RefusjonsvurderingSendingTable.update({
         (RefusjonsvurderingSendingTable.kravId eq kravId) and
             (RefusjonsvurderingSendingTable.eventId eq eventId) and
-            (RefusjonsvurderingSendingTable.status eq "VENTER")
+            (RefusjonsvurderingSendingTable.status eq RefusjonsvurderingSendingStatus.VENTER.name)
     }) {
-        it[status] = if (lagret) "LAGRET" else "AVVIST"
+        it[status] = (if (lagret) RefusjonsvurderingSendingStatus.LAGRET else RefusjonsvurderingSendingStatus.AVVIST).name
     }
     if (lagret && endret > 0) RefusjonsforhandsvarselTable.update({
         (RefusjonsforhandsvarselTable.kravId eq kravId) and RefusjonsforhandsvarselTable.stengtTidspunkt.isNull()
@@ -123,7 +128,15 @@ fun fullforRefusjonsvurderingSending(kravId: UUID, eventId: Long, lagret: Boolea
 }
 
 fun hentForhandsvarselRad(kravId: UUID): ResultRow? =
-    RefusjonsforhandsvarselTable.selectAll().where { RefusjonsforhandsvarselTable.kravId eq kravId }.singleOrNull()
+    with(RefusjonsforhandsvarselTable) {
+        select(id, bestillingEventId, status, brev, sendtTidspunkt, svarfrist, stengtTidspunkt, journalpostId, varslet)
+            .where { this@with.kravId eq kravId }.singleOrNull()
+    }
+
+fun hentForhandsvarselPdf(kravId: UUID): ByteArray? =
+    with(RefusjonsforhandsvarselTable) {
+        select(pdf).where { (this@with.kravId eq kravId) and (status eq "SENDT") }.singleOrNull()?.get(pdf)
+    }
 
 fun hentForhandsvarselSvar(varselId: UUID): ResultRow? =
     RefusjonsforhandsvarselSvarTable.selectAll()

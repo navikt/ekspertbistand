@@ -45,6 +45,7 @@ type Props = {
   setSkjema: (skjema: RedusertRefusjonSkjema) => void;
   kreverNyForhandsvisning: boolean;
   onGrunnlagEndret: () => void;
+  visAvvistSending: (melding: string | null) => void;
   onForrige: () => void;
   onSendt: (utfall: Refusjonsutfall) => void;
 };
@@ -66,6 +67,7 @@ export default function RefusjonVurderingSteg({
   setSkjema,
   kreverNyForhandsvisning,
   onGrunnlagEndret,
+  visAvvistSending,
   onForrige,
   onSendt,
 }: Props) {
@@ -80,9 +82,8 @@ export default function RefusjonVurderingSteg({
   const belopRef = useRef<HTMLInputElement>(null);
   const begrunnelseRef = useRef<HTMLTextAreaElement>(null);
   const avslagsbegrunnelseRef = useRef<HTMLTextAreaElement>(null);
-  const { sendTilBeslutter, isSaving, error, erMottatt } = useForelopigRefusjonsvurdering(
-    sak.sakId
-  );
+  const { sendTilBeslutter, hentStatusPåNytt, isSaving, error, erMottatt } =
+    useForelopigRefusjonsvurdering(sak.sakId, visAvvistSending);
   const forhandsvarsel = useRefusjonsforhandsvarsel(sak.sakId, refusjon.refusjonskravId, true);
   const forhandsvarselHandling = useRefusjonsforhandsvarselHandling(
     sak.sakId,
@@ -217,6 +218,17 @@ export default function RefusjonVurderingSteg({
     if (await vurderingsbrev.forhandsvis(input)) setForhandsvist(input);
   };
 
+  const oppdaterGrunnlag = async () => {
+    onGrunnlagEndret();
+    redigerVurdering();
+    await forhandsvarsel.hentStatusPåNytt();
+  };
+
+  const sjekkVurderingsstatus = async () => {
+    const utfall = await hentStatusPåNytt(refusjon.refusjonskravId, oppdaterGrunnlag);
+    if (utfall !== null) onSendt(utfall);
+  };
+
   const sendVurdering = async () => {
     if (valg === "GODKJENN") {
       if (ugyldigFullGodkjenning) return;
@@ -225,11 +237,7 @@ export default function RefusjonVurderingSteg({
         ? forhandsvist
         : ({ utfall: "GODKJENN", ...referanser } as const);
       if (!input) return;
-      const sendt = await sendTilBeslutter(refusjon, input, async () => {
-        onGrunnlagEndret();
-        redigerVurdering();
-        await forhandsvarsel.hentStatusPåNytt();
-      });
+      const sendt = await sendTilBeslutter(refusjon, input, oppdaterGrunnlag);
       if (sendt) {
         onSendt(input.utfall);
       }
@@ -245,11 +253,7 @@ export default function RefusjonVurderingSteg({
     }
     const input = forhandsvist;
     if (!input) return;
-    const sendt = await sendTilBeslutter(refusjon, input, async () => {
-      onGrunnlagEndret();
-      redigerVurdering();
-      await forhandsvarsel.hentStatusPåNytt();
-    });
+    const sendt = await sendTilBeslutter(refusjon, input, oppdaterGrunnlag);
     if (sendt) {
       onSendt(input.utfall);
     }
@@ -266,7 +270,9 @@ export default function RefusjonVurderingSteg({
           <LocalAlert.Header>
             <LocalAlert.Title>
               {error
-                ? "Kunne ikke sende til beslutter"
+                ? erMottatt
+                  ? "Kunne ikke hente status for vurderingen"
+                  : "Kunne ikke sende til beslutter"
                 : forhandsvarselHandling.error
                   ? "Kunne ikke sende forhåndsvarselet"
                   : vurderingsbrev.error || forhandsvarselBrev.error
@@ -291,9 +297,19 @@ export default function RefusjonVurderingSteg({
         </LocalAlert>
       )}
       {erMottatt && (
-        <BodyShort role="status">
-          Vurderingen er mottatt. Venter på at lagringen bekreftes.
-        </BodyShort>
+        <VStack gap="space-8" align="start">
+          <BodyShort role="status">
+            Vurderingen er mottatt. Venter på at lagringen bekreftes.
+          </BodyShort>
+          <Button
+            type="button"
+            variant="secondary"
+            loading={isSaving}
+            onClick={() => void sjekkVurderingsstatus()}
+          >
+            Hent status på nytt
+          </Button>
+        </VStack>
       )}
       {harSendtForhandsvarsel && varsel?.sendtTidspunkt && varsel.svarfrist && (
         <InfoCard data-color="info" size="small">
@@ -523,7 +539,7 @@ export default function RefusjonVurderingSteg({
       {valg === "GODKJENN" && kreverNyForhandsvisning && forhandsvist && vurderingsbrev.fil && (
         <PdfForhandsvisning bredde={360} fil={vurderingsbrev.fil} />
       )}
-      {!bestillingVenter && valg !== "FORHANDSVARSEL" && (
+      {!erMottatt && !bestillingVenter && valg !== "FORHANDSVARSEL" && (
         <HStack gap="space-16">
           <Button
             type="button"
@@ -550,7 +566,7 @@ export default function RefusjonVurderingSteg({
               type="button"
               loading={isSaving}
               disabled={
-                (erMottatt ? isSaving : laast) ||
+                laast ||
                 !valg ||
                 ugyldigFullGodkjenning ||
                 ((redusert || avslatt || (valg === "GODKJENN" && kreverNyForhandsvisning)) &&
@@ -558,7 +574,7 @@ export default function RefusjonVurderingSteg({
               }
               onClick={() => void sendVurdering()}
             >
-              {erMottatt ? "Hent status på nytt" : "Send til beslutter"}
+              Send til beslutter
             </Button>
           )}
         </HStack>

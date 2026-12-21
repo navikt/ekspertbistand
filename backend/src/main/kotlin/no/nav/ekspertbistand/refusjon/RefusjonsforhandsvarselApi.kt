@@ -141,8 +141,8 @@ suspend fun Application.configureRefusjonsforhandsvarselApiV1() {
     suspend fun ApplicationCall.hentInnhold(sak: SakTilgangsgrunnlag, kravId: UUID, vedlegg: Boolean) {
         val innhold = transaction(database) {
             if (hentRefusjonskravBeslutning(sak.sakId, kravId) == null) return@transaction null
-            val varsel = hentForhandsvarselRad(kravId) ?: return@transaction null
             if (vedlegg) {
+                val varsel = hentForhandsvarselRad(kravId) ?: return@transaction null
                 val svar = hentForhandsvarselSvar(varsel[RefusjonsforhandsvarselTable.id]) ?: return@transaction null
                 val id = parameters["vedleggId"]?.let {
                     try { UUID.fromString(it) } catch (_: IllegalArgumentException) { null }
@@ -152,7 +152,7 @@ suspend fun Application.configureRefusjonsforhandsvarselApiV1() {
                         (VedleggTable.forhandsvarselSvarId eq svar[RefusjonsforhandsvarselSvarTable.id]) and
                         (VedleggTable.type eq VedleggType.FORHANDSVARSEL_SVAR.name)
                 }.singleOrNull()?.let { it[VedleggTable.filnavn] to it[VedleggTable.innhold] }
-            } else varsel[RefusjonsforhandsvarselTable.pdf]?.let { "forhandsvarsel.pdf" to it }
+            } else hentForhandsvarselPdf(kravId)?.let { "forhandsvarsel.pdf" to it }
         }
         if (innhold == null) {
             respond(HttpStatusCode.NotFound, mapOf("message" to "Fant ikke dokument"))

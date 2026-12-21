@@ -725,6 +725,10 @@ export default function SakPage() {
   // Holdes her, fordi fanepanelene avmonteres når de ikke vises.
   const [skjema, setSkjema] = useState<ForelopigVedtakSkjemaTilstand | null>(null);
   const [kvittering, setKvittering] = useState<Kvitteringstilstand | null>(null);
+  const [avvistVurderingssending, setAvvistVurderingssending] = useState<{
+    sakId: string;
+    melding: string;
+  } | null>(null);
   const [avsluttSkjema, setAvsluttSkjema] = useState<AvsluttUtenVedtakSkjemaTilstand | null>(null);
   const avsluttUtenVedtak = useAvsluttUtenVedtak(sakId ?? "");
 
@@ -1212,6 +1216,16 @@ export default function SakPage() {
               )}
               {!erArenaSak && (
                 <Tabs.Panel value="refusjon">
+                  {avvistVurderingssending?.sakId === sak.sakId && (
+                    <LocalAlert status="error" role="alert">
+                      <LocalAlert.Header>
+                        <LocalAlert.Title>
+                          Vurderingen ble ikke sendt til beslutter
+                        </LocalAlert.Title>
+                      </LocalAlert.Header>
+                      <LocalAlert.Content>{avvistVurderingssending.melding}</LocalAlert.Content>
+                    </LocalAlert>
+                  )}
                   <SaksinnholdLayout
                     key={`${sak.sakId}:${refusjon && !refusjonError ? "med-krav" : "uten-krav"}`}
                     soknad={soknad}
@@ -1226,6 +1240,11 @@ export default function SakPage() {
                             !!innloggetAnsatt && sak.saksbehandlerIdent === innloggetAnsatt.id
                           }
                           erInnvilget={sak.status === "INNVILGET"}
+                          visAvvistSending={(melding) =>
+                            setAvvistVurderingssending(
+                              melding ? { sakId: sak.sakId, melding } : null
+                            )
+                          }
                           onSendt={(utfall) =>
                             setKvittering({ sakId: sak.sakId, type: "refusjon", utfall })
                           }

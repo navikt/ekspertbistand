@@ -2,9 +2,11 @@ import { mutate } from "swr";
 import type { SakDetaljer } from "../src/hooks/useSak";
 import type { RefusjonStatusDto } from "../src/hooks/useRefusjon";
 import {
+  refusjonsvurderingSendingUrl,
   SAKSBEHANDLING_SAK_URL,
   SAKSBEHANDLING_REFUSJON_URL,
   SAKSBEHANDLING_REFUSJON_FORHANDSVISNING_URL,
+  SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL,
 } from "../src/utils/constants";
 import { mockInnloggetAnsatt, type InnloggetAnsatt } from "../src/mock/ansatt";
 import { worker } from "../src/mocks/browser";
@@ -49,4 +51,15 @@ export function settRefusjonsbrevFeil(sakId: string, feil: boolean) {
       )
     );
   }
+}
+
+export function avvisNesteVurderingssendingEtterStatusfeil(sakId: string) {
+  const url = SAKSBEHANDLING_REFUSJON_FORELOPIG_VURDERING_URL(sakId, ":kravId");
+  const sendingId = "999";
+  const statusUrl = refusjonsvurderingSendingUrl(url, sendingId);
+  worker.use(
+    http.post(url, () => HttpResponse.json({ sendingId }, { status: 202 }), { once: true }),
+    http.get(statusUrl, () => new HttpResponse(null, { status: 503 }), { once: true }),
+    http.get(statusUrl, () => HttpResponse.json({ status: "AVVIST" }))
+  );
 }
