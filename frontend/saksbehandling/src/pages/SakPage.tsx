@@ -296,6 +296,8 @@ function ForelopigVedtakFane({
 
 function feilmelding(error: HttpError | undefined) {
   switch (error?.status) {
+    case 400:
+      return "Lenken har en ugyldig saks-ID. Sjekk at du har kopiert hele lenken.";
     case 403:
       return IKKE_TILGANG_TEKST;
     case 404:
