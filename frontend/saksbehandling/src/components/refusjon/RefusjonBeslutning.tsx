@@ -41,42 +41,54 @@ function Opplysning({ label, verdi }: { label: string; verdi: string }) {
 
 function ReduserteOpplysninger({ refusjon }: { refusjon: RefusjonStatusDto }) {
   const vurdering = refusjon.vedtak ?? refusjon.forelopigVurdering;
-  if (vurdering?.utfall !== "GODKJENN_REDUSERT") return null;
+  if (!vurdering || vurdering.utfall === "GODKJENN") return null;
   return (
     <>
-      <TextField label="Korrigert beløp" value={vurdering.godkjentBelopKroner} readOnly />
+      {vurdering.utfall === "GODKJENN_REDUSERT" && (
+        <TextField label="Korrigert beløp" value={vurdering.godkjentBelopKroner} readOnly />
+      )}
       <Textarea
-        label="Arbeidsgiver - tilpass begrunnelse"
+        label={
+          vurdering.utfall === "AVSLAA"
+            ? "Begrunnelse for avslaget"
+            : "Arbeidsgiver - tilpass begrunnelse"
+        }
         description="Teksten blir synlig i brevet til arbeidsgiver."
-        value={refusjon.forelopigVurdering?.begrunnelseArbeidsgiver ?? ""}
+        value={
+          vurdering.begrunnelseArbeidsgiver ??
+          refusjon.forelopigVurdering?.begrunnelseArbeidsgiver ??
+          ""
+        }
         readOnly
       />
     </>
   );
 }
 
-/** Refusjonskravet er godkjent av beslutter. Ingen handlinger. */
 export function RefusjonGodkjent({ sak, refusjon }: Props) {
+  const avslatt = refusjon.vedtak?.utfall === "AVSLAA";
   return (
     <VStack gap="space-16" padding="space-16" paddingBlock="space-32">
       <HStack gap="space-8" justify="space-between" align="center">
         <Heading level="2" size="xsmall">
-          {refusjon.vedtak?.utfall === "GODKJENN_REDUSERT"
-            ? "Refusjonskrav godkjent med redusert beløp"
-            : "Refusjonskrav godkjent"}
+          {avslatt
+            ? "Refusjonskrav avslått"
+            : refusjon.vedtak?.utfall === "GODKJENN_REDUSERT"
+              ? "Refusjonskrav godkjent med redusert beløp"
+              : "Refusjonskrav godkjent"}
         </Heading>
         <Tag
           size="small"
           variant="moderate"
-          data-color="success"
-          icon={<CheckmarkIcon aria-hidden />}
+          data-color={avslatt ? "danger" : "success"}
+          icon={avslatt ? undefined : <CheckmarkIcon aria-hidden />}
         >
-          Godkjent
+          {avslatt ? "Avslått" : "Godkjent"}
         </Tag>
       </HStack>
       {refusjon.vedtak && (
         <Opplysning
-          label="Godkjent av"
+          label={avslatt ? "Avslått av" : "Godkjent av"}
           verdi={`${refusjon.vedtak.fattetAvNavn} ${formatTidspunkt(refusjon.vedtak.fattetTidspunkt)}`}
         />
       )}
@@ -155,7 +167,8 @@ export function RefusjonTilBeslutning({ sak, refusjon }: Props) {
         <Beslutterhandlinger
           forelopigVedtakVersjon={vurdering.versjon}
           erInhabil={vurdering.innstiltAvIdent === innloggetAnsatt?.id}
-          inhabilTekst="Du sendte den foreløpige vurderingen og kan ikke godkjenne refusjonskravet."
+          inhabilTekst="Du sendte den foreløpige vurderingen og kan ikke fatte vedtak om refusjonskravet."
+          godkjennTekst={vurdering.utfall === "AVSLAA" ? "Avslå refusjonskrav" : "Godkjenn"}
           onGodkjenn={() => void beslutning.godkjenn(refusjon, vurdering.versjon)}
           onReturner={(input) => beslutning.returner(refusjon, input)}
           isSaving={beslutning.isSaving}

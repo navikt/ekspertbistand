@@ -31,6 +31,7 @@ object VedleggTable : UUIDTable("vedlegg") {
     val lastetOpp = timestamp("lastet_opp").defaultExpression(CurrentTimestamp)
     val refusjonskravId = javaUUID("refusjonskrav_id").nullable()
     val sluttrapportId = javaUUID("sluttrapport_id").nullable()
+    val forhandsvarselSvarId = javaUUID("forhandsvarsel_svar_id").nullable()
 }
 
 @OptIn(kotlin.time.ExperimentalTime::class)
@@ -259,4 +260,4 @@ data class SluttrapportMetadata(
 
 data class SluttrapportInnhold(val filnavn: String, val innhold: ByteArray)
 
-enum class VedleggType { SLUTTRAPPORT, REFUSJONSDOKUMENTASJON }
+enum class VedleggType { SLUTTRAPPORT, REFUSJONSDOKUMENTASJON, FORHANDSVARSEL_SVAR }

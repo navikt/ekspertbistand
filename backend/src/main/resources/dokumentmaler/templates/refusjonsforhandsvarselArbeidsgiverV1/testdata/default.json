@@ -1,0 +1,11 @@
+{
+  "dato": "30. november 2026",
+  "deltaker": { "navn": "Testdeltaker" },
+  "arbeidsgiver": { "navn": "Eksempel AS", "orgnr": "123456780" },
+  "soknadssum": "18 400",
+  "kravDato": "29. november 2026",
+  "svarfrist": "21. desember 2026",
+  "begrunnelse": "Utgiftene oppfyller ikke vilkårene.",
+  "navEnhet": "Nav Test",
+  "saksbehandler": "Saksbehandler"
+}

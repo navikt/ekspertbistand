@@ -81,6 +81,12 @@ class RefusjonBeslutterTest {
         QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }.filterIsInstance<T>().last()
     }
 
+    private fun vurderingsEvent(database: Database): Event<EventData.RefusjonskravSendtTilBeslutter> = transaction(database) {
+        val event = QueuedEvents.selectAll().orderBy(QueuedEvents.id).map { it.tilQueuedEvent() }
+            .last { it.eventData is EventData.RefusjonskravSendtTilBeslutter }
+        Event(event.id, assertIs<EventData.RefusjonskravSendtTilBeslutter>(event.eventData))
+    }
+
     private fun sendTilBeslutter(database: Database, sak: LagretSak, kravId: UUID, ident: String) =
         transaction(database) {
             publiserForelopigRefusjonsvurdering(
@@ -123,7 +129,7 @@ class RefusjonBeslutterTest {
     private suspend fun sendOgTildel(database: Database, sak: LagretSak, kravId: UUID, eventId: Long) {
         assertEquals(HttpStatusCode.Accepted, sendTilBeslutter(database, sak, kravId, saksbehandler).status)
         assertIs<EventHandledResult.Success>(
-            LagreForelopigRefusjonsvurdering(database).handle(Event(eventId, sisteEvent<EventData.RefusjonskravSendtTilBeslutter>(database)))
+            LagreForelopigRefusjonsvurdering(database).handle(vurderingsEvent(database))
         )
         assertEquals(HttpStatusCode.Accepted, tildel(database, sak, kravId, beslutter).status)
         assertIs<EventHandledResult.Success>(
@@ -178,7 +184,7 @@ class RefusjonBeslutterTest {
 
         assertEquals(HttpStatusCode.Accepted, sendTilBeslutter(database, sak, kravId, saksbehandler).status)
         assertIs<EventHandledResult.Success>(
-            LagreForelopigRefusjonsvurdering(database).handle(Event(400L, sisteEvent<EventData.RefusjonskravSendtTilBeslutter>(database)))
+            LagreForelopigRefusjonsvurdering(database).handle(vurderingsEvent(database))
         )
         transaction(database) {
             assertEquals(2, hentSisteForelopigRefusjonsvurdering(kravId)?.versjon)
@@ -298,7 +304,7 @@ class RefusjonBeslutterTest {
             assertEquals(belop * 100, event.godkjentBelop)
             assertEquals(begrunnelse, event.begrunnelseArbeidsgiver)
             assertIs<EventHandledResult.Success>(
-                LagreForelopigRefusjonsvurdering(database).handle(Event(eventId, event)),
+                LagreForelopigRefusjonsvurdering(database).handle(vurderingsEvent(database)),
             )
         }
         send(300, "Første begrunnelse.", 500L)

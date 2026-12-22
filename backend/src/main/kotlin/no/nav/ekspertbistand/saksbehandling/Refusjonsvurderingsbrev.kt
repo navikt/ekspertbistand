@@ -9,9 +9,10 @@ import no.nav.ekspertbistand.refusjon.refusjonsfrist
 import kotlin.time.ExperimentalTime
 
 /**
- * Payload til foreløpig vurdering og vedtak om refusjon (mal `refusjonsvurderingArbeidsgiverGodkjent`).
- * Brevet er et utkast. Bare forhåndsvisning, ingen journalføring. Se `specifications/godkjenn_refusjonskrav.md`.
- * Har deltakers fødselsnummer, så payloaden skal ikke logges.
+ * Payload til brev om foreløpig vurdering og vedtak om godkjenning eller avslag på refusjonskrav.
+ * Brevene journalføres ikke her. Se `specifications/godkjenn_refusjonskrav.md` og
+ * `specifications/avsla_refusjonskrav.md`. Payloaden inneholder deltakerens fødselsnummer
+ * og skal ikke logges.
  */
 @Serializable
 data class RefusjonsvurderingsbrevData(
@@ -31,6 +32,7 @@ data class RefusjonsvurderingsbrevData(
     val begrunnelseArbeidsgiver: String?,
     val navEnhet: String?,
     val saksbehandler: String?,
+    val avslatt: Boolean = false,
 )
 
 private val OSLO = TimeZone.of("Europe/Oslo")
@@ -70,4 +72,5 @@ fun refusjonsvurderingsbrevData(
     begrunnelseArbeidsgiver = begrunnelseArbeidsgiver,
     navEnhet = navEnhet,
     saksbehandler = saksbehandler,
+    avslatt = utfall == Refusjonsutfall.AVSLAA,
 )

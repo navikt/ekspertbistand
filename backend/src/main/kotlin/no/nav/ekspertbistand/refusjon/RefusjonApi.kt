@@ -270,6 +270,7 @@ class RefusjonApi(
         refusjonStatusHentetCounter.increment()
         call.respond(
             RefusjonStatusDto(
+                refusjonskravId = status.refusjonskravId.toString(),
                 status = status.status.tilArbeidsgiverstatus(),
                 // Kontroll og beslutning er interne. Arbeidsgiver ser bare datoen for krav om ny innsending.
                 vurdertTidspunkt = status.vurdertTidspunkt.takeIf {
@@ -334,10 +335,12 @@ fun RefusjonskravStatuskode.tilArbeidsgiverstatus(): RefusjonskravStatuskode = w
     RefusjonskravStatuskode.TIL_BESLUTNING -> RefusjonskravStatuskode.MOTTATT
     RefusjonskravStatuskode.NY_INNSENDING_KREVES -> RefusjonskravStatuskode.NY_INNSENDING_KREVES
     RefusjonskravStatuskode.GODKJENT -> RefusjonskravStatuskode.GODKJENT
+    RefusjonskravStatuskode.AVSLATT -> RefusjonskravStatuskode.AVSLATT
 }
 
 @Serializable
 data class RefusjonStatusDto(
+    val refusjonskravId: String,
     val belopKroner: Long,
     val opprettet: String,
     val kontonummer: String?,

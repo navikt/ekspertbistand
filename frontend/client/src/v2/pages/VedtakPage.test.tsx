@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_VEDTAK_SOKNAD_ID } from "../../mocks/handlers";
 import { server } from "../../test/server";
 import { renderSkjema } from "../../test/skjemaV2";
+import { refusjonsforhandsvarselPath } from "../api/refusjonsforhandsvarsel";
 import {
   EKSPERTBISTAND_API_PATH,
   EKSPERTBISTAND_REFUSJON_PATH,
@@ -79,6 +80,124 @@ const ventPaVedtak = (status: string) =>
   screen.findByRole("heading", { level: 2, name: status }, { timeout: 5000 });
 
 describe("VedtakPage", () => {
+  it("viser endelig refusjonsavslag med begrunnelse og brevutkast, ikke godkjenning med null kroner", async () => {
+    const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+    server.use(
+      http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
+        HttpResponse.json({ ...refusjon, status: "AVSLATT" })
+      ),
+      http.get(EKSPERTBISTAND_REFUSJON_VEDTAK_PATH(id), () =>
+        HttpResponse.json({
+          utfall: "AVSLAA",
+          godkjentBelopKroner: 0,
+          begrunnelseArbeidsgiver: "Utgiftene gjelder ikke ekspertbistand.",
+          vedtaksdato: "2026-11-26",
+        })
+      )
+    );
+    renderSkjema(vedtakssiden(id));
+    await ventPaVedtak("Refusjonskrav avslått");
+    expect(await screen.findByText("Utgiftene gjelder ikke ekspertbistand.")).toBeVisible();
+    expect(screen.getByText(/Brevet er et utkast/)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Last ned utkast til vedtaksbrev om avslag (PDF)" })
+    ).toHaveAttribute("href", EKSPERTBISTAND_REFUSJON_BREVUTKAST_PATH(id));
+    expect(screen.queryByText(/0 kr godkjent/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Søk refusjon" })).not.toBeInTheDocument();
+  });
+
+  it("lar arbeidsgiver åpne svarskjemaet etter fristen og returnere til kvittering på vedtakssiden", async () => {
+    const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
+    const kravId = "00000000-0000-4000-8000-000000000075";
+    const varselPath = refusjonsforhandsvarselPath(id, kravId);
+    const svarTekst = "x".repeat(4000);
+    const filer = [
+      new File([new Uint8Array(10 * 1024 * 1024)], "stor-men-tillatt.pdf", {
+        type: "application/pdf",
+      }),
+      ...["to.pdf", "tre.pdf", "fire.pdf", "fem.pdf"].map(
+        (navn) => new File(["%PDF-1.4\n%%EOF\n"], navn, { type: "application/pdf" })
+      ),
+    ];
+    const vedlegg = filer.map((fil, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 78).padStart(12, "0")}`,
+      filnavn: fil.name,
+      storrelse: fil.size,
+    }));
+    let harSvart = false;
+    server.use(
+      http.get(EKSPERTBISTAND_REFUSJON_PATH(id), () =>
+        HttpResponse.json({ ...refusjon, refusjonskravId: kravId })
+      ),
+      http.get(varselPath, () =>
+        HttpResponse.json({
+          id: "00000000-0000-4000-8000-000000000076",
+          status: "SENDT",
+          begrunnelseArbeidsgiver: "Vi trenger flere opplysninger.",
+          sendtTidspunkt: "2020-01-01T10:00:00Z",
+          svarfrist: "2020-01-22",
+          journalfoert: true,
+          varslet: true,
+          kanSvare: !harSvart,
+          stengtArsak: harSvart ? "ALLEREDE_BESVART" : null,
+          svar: harSvart
+            ? {
+                id: "00000000-0000-4000-8000-000000000077",
+                tekst: svarTekst,
+                innsendtTidspunkt: "2026-11-30T10:00:00Z",
+                vedlegg,
+              }
+            : null,
+        })
+      ),
+      http.get(
+        `${varselPath}/brev`,
+        () => new HttpResponse("%PDF-mock", { headers: { "Content-Type": "application/pdf" } })
+      )
+    );
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        if (String(input) !== `${varselPath}/svar` || init?.method !== "POST") {
+          return originalFetch(input, init);
+        }
+        expect(new Headers(init.headers).has("Content-Type")).toBe(false);
+        const formData = init.body;
+        if (!(formData instanceof FormData)) throw new Error("Svaret mangler multipart-data");
+        expect(Array.from(formData.keys())).toEqual(["tekst", ...Array(5).fill("filer")]);
+        expect(formData.get("tekst")).toBe(svarTekst);
+        const opplastedeFiler = formData.getAll("filer");
+        expect(opplastedeFiler).toHaveLength(5);
+        expect(
+          opplastedeFiler.map((fil) => {
+            if (typeof fil === "string") throw new Error("Ugyldig filfelt i multipart-svaret");
+            return { name: fil.name, size: fil.size, type: fil.type };
+          })
+        ).toEqual(filer.map((fil) => ({ name: fil.name, size: fil.size, type: fil.type })));
+        harSvart = true;
+        return HttpResponse.json({ id: "svar-id" }, { status: 201 });
+      })
+    );
+    const { container } = renderSkjema(vedtakssiden(id));
+    await userEvent.click(await screen.findByRole("button", { name: "Send nye opplysninger" }));
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Send nye opplysninger" })
+    ).toBeVisible();
+    const tekstfelt = screen.getByRole("textbox", { name: /Nye opplysninger/ });
+    fireEvent.change(tekstfelt, { target: { value: `  ${svarTekst}  ` } });
+    expect(tekstfelt).toHaveValue(`  ${svarTekst}  `);
+    const filvelger = container.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!filvelger) throw new Error("Fant ikke filvelgeren for nye opplysninger");
+    await userEvent.upload(filvelger, filer);
+    expect(screen.getByText("stor-men-tillatt.pdf")).toBeVisible();
+    expect(screen.getByText("fem.pdf")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Send inn" }));
+    expect(await screen.findByText("Nye opplysninger er sendt inn.")).toBeVisible();
+    expect(await screen.findByText(svarTekst)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Send nye opplysninger" })).not.toBeInTheDocument();
+  });
+
   it("viser åpent avvisningskort, beskjed og knapp for nytt refusjonskrav", async () => {
     const id = MOCK_VEDTAK_SOKNAD_ID.INNVILGET;
     server.use(

@@ -69,9 +69,12 @@ describe("soknad schema fritekst", () => {
 });
 
 describe("søknad fra server", () => {
-  it.each(["innsendt", "godkjent", "avslatt", "avlyst", "trukket", "avvist"])("godtar status %s", (status) => {
-    expect(draftDtoServerSchema.safeParse({ status }).success).toBe(true);
-  });
+  it.each(["innsendt", "godkjent", "avslatt", "avlyst", "trukket", "avvist"])(
+    "godtar status %s",
+    (status) => {
+      expect(draftDtoServerSchema.safeParse({ status }).success).toBe(true);
+    }
+  );
 
   describe("søknadssum", () => {
     const felt = soknadSchema.shape.behovForBistand.shape.estimertKostnad;

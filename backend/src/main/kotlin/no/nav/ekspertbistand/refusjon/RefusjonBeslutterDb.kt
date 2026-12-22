@@ -1,6 +1,7 @@
 package no.nav.ekspertbistand.refusjon
 
 import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.saksbehandling.KildeTilBehandling
 import no.nav.ekspertbistand.saksbehandling.ReturArsak
 import no.nav.ekspertbistand.saksbehandling.SakTable
@@ -112,6 +113,7 @@ data class Refusjonsvedtak(
     val godkjentBelopOre: Long,
     val fattetAvNavn: String,
     val fattetTidspunkt: Instant,
+    val begrunnelseArbeidsgiver: String?,
 )
 
 @OptIn(ExperimentalTime::class)
@@ -293,6 +295,7 @@ fun hentRefusjonsvedtak(kravId: UUID): Refusjonsvedtak? =
             RefusjonsvedtakTable.godkjentBelop,
             RefusjonsvedtakTable.fattetAvNavn,
             RefusjonsvedtakTable.fattetTidspunkt,
+            ForelopigRefusjonsvurderingTable.begrunnelseArbeidsgiver,
         )
         .where { RefusjonsvedtakTable.refusjonskravId eq kravId }
         .singleOrNull()
@@ -303,6 +306,7 @@ fun hentRefusjonsvedtak(kravId: UUID): Refusjonsvedtak? =
                 godkjentBelopOre = it[RefusjonsvedtakTable.godkjentBelop],
                 fattetAvNavn = it[RefusjonsvedtakTable.fattetAvNavn],
                 fattetTidspunkt = it[RefusjonsvedtakTable.fattetTidspunkt],
+                begrunnelseArbeidsgiver = it[ForelopigRefusjonsvurderingTable.begrunnelseArbeidsgiver],
             )
         }
 
@@ -315,7 +319,10 @@ fun hentRefusjonsvedtakForArbeidsgiver(soknadId: UUID): RefusjonsvedtakArbeidsgi
         ?: return null
     if (sak[SakTable.kildeTilBehandling] != KildeTilBehandling.EKSPERTBISTAND.name) return null
     val krav = hentNyesteRefusjonskrav(sak[SakTable.sakId]) ?: return null
-    if (krav[RefusjonskravTable.status] != RefusjonskravStatuskode.GODKJENT.name) return null
+    if (krav[RefusjonskravTable.status] !in setOf(
+            RefusjonskravStatuskode.GODKJENT.name, RefusjonskravStatuskode.AVSLATT.name,
+        )
+    ) return null
     val kravId = krav[RefusjonskravTable.id].value
     return RefusjonsvedtakTable
         .join(
@@ -373,6 +380,9 @@ fun lagreForelopigRefusjonsvurdering(
     val kravId = UUID.fromString(data.refusjonskravId)
     val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return false
     if (!krav.erNyeste || krav.status != RefusjonskravStatuskode.KONTROLLERT) return false
+    if (data.utfall == no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain.AVSLAA &&
+        hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET
+    ) return false
 
     val lagret = ForelopigRefusjonsvurderingTable.insertIgnore {
         it[refusjonskravId] = kravId
@@ -437,9 +447,41 @@ fun tildelRefusjonBeslutter(
  */
 @OptIn(ExperimentalTime::class)
 fun godkjennRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravGodkjent, eventId: Long): Boolean {
-    val kravId = UUID.fromString(data.refusjonskravId)
+    return lagreEndeligRefusjonsvedtak(
+        sakId, UUID.fromString(data.refusjonskravId), data.forelopigVurderingVersjon,
+        data.fattetAvIdent, data.fattetAvNavn, data.tidspunkt, eventId,
+        when (data.utfall) {
+            RefusjonsutfallDomain.GODKJENN -> Refusjonsutfall.GODKJENN
+            RefusjonsutfallDomain.GODKJENN_REDUSERT -> Refusjonsutfall.GODKJENN_REDUSERT
+            RefusjonsutfallDomain.AVSLAA -> Refusjonsutfall.AVSLAA
+        }, data.godkjentBelop,
+    )
+}
+
+@OptIn(ExperimentalTime::class)
+fun avslaRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravAvslatt, eventId: Long): Boolean {
+    if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) return false
+    return lagreEndeligRefusjonsvedtak(
+        sakId, UUID.fromString(data.refusjonskravId), data.forelopigVurderingVersjon,
+        data.fattetAvIdent, data.fattetAvNavn, data.tidspunkt, eventId,
+        Refusjonsutfall.AVSLAA, 0,
+    )
+}
+
+@OptIn(ExperimentalTime::class)
+private fun lagreEndeligRefusjonsvedtak(
+    sakId: UUID,
+    kravId: UUID,
+    versjon: Int,
+    fattetAvIdent: String,
+    fattetAvNavn: String,
+    tidspunkt: Instant,
+    eventId: Long,
+    utfall: Refusjonsutfall,
+    godkjentBelop: Long,
+): Boolean {
     val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return false
-    when (refusjonBeslutningHindring(krav, data.forelopigVurderingVersjon, data.fattetAvIdent, data.fattetAvIdent)) {
+    when (refusjonBeslutningHindring(krav, versjon, fattetAvIdent, fattetAvIdent)) {
         null -> Unit
         RefusjonBeslutningHindring.INHABIL -> {
             log.error("Refusjonsvedtak for refusjonskravId={} ble ikke lagret: beslutter er inhabil", kravId)
@@ -450,21 +492,23 @@ fun godkjennRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravGodkjent, ev
         RefusjonBeslutningHindring.IKKE_BESLUTTER -> return false
     }
     val vurdering = krav.sisteVurdering ?: return false
+    if (vurdering.utfall != utfall || vurdering.godkjentBelopOre != godkjentBelop) return false
 
     val lagret = RefusjonsvedtakTable.insertIgnore {
         it[refusjonskravId] = kravId
         it[forelopigRefusjonsvurderingId] = vurdering.id
-        it[utfall] = vurdering.utfall.name
-        it[godkjentBelop] = data.godkjentBelop
-        it[fattetAvIdent] = data.fattetAvIdent
-        it[fattetAvNavn] = data.fattetAvNavn
-        it[fattetTidspunkt] = data.tidspunkt
+        it[RefusjonsvedtakTable.utfall] = vurdering.utfall.name
+        it[RefusjonsvedtakTable.godkjentBelop] = godkjentBelop
+        it[RefusjonsvedtakTable.fattetAvIdent] = fattetAvIdent
+        it[RefusjonsvedtakTable.fattetAvNavn] = fattetAvNavn
+        it[fattetTidspunkt] = tidspunkt
         it[RefusjonsvedtakTable.eventId] = eventId
     }.insertedCount > 0
     if (!lagret) return false
 
     RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
-        it[status] = RefusjonskravStatuskode.GODKJENT.name
+        it[status] = if (utfall == Refusjonsutfall.AVSLAA) RefusjonskravStatuskode.AVSLATT.name
+        else RefusjonskravStatuskode.GODKJENT.name
     }
     return true
 }

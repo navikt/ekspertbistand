@@ -69,7 +69,7 @@ class SluttrapportStatusApiTest {
             defaultHttpClient = client,
             tokenExchanger = successTokenXTokenExchanger,
         )
-        val clamAvClient = ClamAvClient(defaultHttpClient = client)
+        val clamAvClient = ClamAvClient(defaultHttpClient = client, endpoint = ClamAvClient.endpointUrl)
         application {
             dependencies {
                 provide { jdbcDatabase }

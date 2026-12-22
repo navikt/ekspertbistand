@@ -18,6 +18,7 @@ import no.nav.ekspertbistand.infrastruktur.logger
 
 class ClamAvClient(
     defaultHttpClient: HttpClient,
+    private val endpoint: String?,
 ) {
     private val log = logger()
 
@@ -44,7 +45,7 @@ class ClamAvClient(
     }
 
     suspend fun scan(filnavn: String, innhold: ByteArray): ScanResultat {
-        val url = endpointUrl ?: run {
+        val url = endpoint ?: run {
             log.warn("ClamAV ikke konfigurert (lokalt miljø) — hopper over virusskanning")
             return ScanResultat(filnavn, ScanStatus.OK)
         }

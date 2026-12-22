@@ -13,6 +13,7 @@ type Props = {
   error: Error | null;
   nullstillFeil: () => void;
   inhabilTekst?: string;
+  godkjennTekst?: string;
 };
 
 export default function Beslutterhandlinger({
@@ -24,6 +25,7 @@ export default function Beslutterhandlinger({
   error,
   nullstillFeil,
   inhabilTekst = "Du sendte det foreløpige vedtaket og kan ikke fatte vedtaket.",
+  godkjennTekst = "Godkjenn",
 }: Props) {
   const [visReturModal, setVisReturModal] = useState(false);
 
@@ -60,7 +62,7 @@ export default function Beslutterhandlinger({
         </Button>
         {!erInhabil && (
           <Button type="button" onClick={onGodkjenn} loading={isSaving && !visReturModal}>
-            Godkjenn
+            {godkjennTekst}
           </Button>
         )}
       </HStack>

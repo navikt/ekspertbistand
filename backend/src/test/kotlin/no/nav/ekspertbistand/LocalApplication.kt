@@ -42,6 +42,9 @@ import no.nav.ekspertbistand.pdl.GraderingOppslag
 import no.nav.ekspertbistand.pdl.PdlApiKlient
 import no.nav.ekspertbistand.pdl.PdlGraderingOppslag
 import no.nav.ekspertbistand.refusjon.configureRefusjonApiV1
+import no.nav.ekspertbistand.refusjon.configureRefusjonBeslutterApiV1
+import no.nav.ekspertbistand.refusjon.configureRefusjonsforhandsvarselApiV1
+import no.nav.ekspertbistand.refusjon.configureRefusjonsvedtakArbeidsgiverApiV1
 import no.nav.ekspertbistand.saksbehandling.*
 import no.nav.ekspertbistand.skjerming.SkjermingOppslag
 import no.nav.ekspertbistand.aareg.AaregClient
@@ -425,7 +428,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                         HttpStatusCode.OK,
                         headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                     )
-                }))
+                }), endpoint = ClamAvClient.endpointUrl)
             }
             provide<KontoregisterClient> {
                 KontoregisterClient(
@@ -682,6 +685,8 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
         configureVedtaksbrevApiV1()
         configureAvsluttUtenVedtakArbeidsgiverApiV1()
         configureRefusjonApiV1()
+        configureRefusjonsvedtakArbeidsgiverApiV1()
+        configureRefusjonsforhandsvarselApiV1()
         configureOrganisasjonerApiV1()
         configureTilsagnDataApiV1()
         configureEregApiV1()
@@ -691,6 +696,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
         configureForelopigVedtakApiV1()
         configureSluttrapportVurderingApiV1()
         configureRefusjonskravVurderingApiV1()
+        configureRefusjonBeslutterApiV1()
         configureSaksnotatApiV1()
         configureBeslutterApiV1()
         configureAvsluttUtenVedtakApiV1()
