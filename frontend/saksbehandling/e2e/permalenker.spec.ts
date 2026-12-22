@@ -63,7 +63,7 @@ test("beholder sakslenken når brukeren prøver innlogging på nytt", async ({ p
   await mockInnloggingsside(page);
   await svarMedStatus(page, sesjonssti, 500);
   await page.goto(sakslenke);
-  await page.getByRole("link", { name: "Prøv innlogging" }).click();
+  await page.getByRole("button", { name: "Prøv innlogging" }).click();
   await forventReturmaal(page, sakslenke);
 });
 
@@ -94,7 +94,7 @@ for (const { id, status, melding } of [
   test(`viser egen feilmelding på sakslenken ved ${status}`, async ({ page }) => {
     const sti = `/oversikt/${id}`;
     await svarMedStatus(page, saksoppslag(id), status);
-    await openMockedPage(page, sti);
+    await page.goto(sti);
     await expect(page.getByText(melding, { exact: true })).toBeVisible();
     await expect(page).toHaveURL(sti);
     await expect(page.getByRole("heading", { level: 1, name: "Testperson" })).toHaveCount(0);
