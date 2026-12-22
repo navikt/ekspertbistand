@@ -1,12 +1,12 @@
-import { LOGIN_URL } from "./constants";
 import { HttpError, parseErrorPayload } from "./http";
+import { loginUrl } from "./login";
 
 let loginRedirectTriggered = false;
 
 const redirectToLogin = () => {
   if (typeof window === "undefined" || loginRedirectTriggered) return;
   loginRedirectTriggered = true;
-  window.location.replace(LOGIN_URL);
+  window.location.replace(loginUrl(window.location));
 };
 
 async function handleResponse<T>(response: Response): Promise<T | null> {

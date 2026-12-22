@@ -1,13 +1,14 @@
 import { Alert, BodyShort, Button, Loader, VStack } from "@navikt/ds-react";
 import { useEffect } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { RequireAuth } from "./RequireAuth";
 import AppLayout from "./components/AppLayout";
 import { useSession } from "./hooks/useSession";
 import OversiktPage from "./pages/OversiktPage";
 import SakPage from "./pages/SakPage";
 import UautorisertPage from "./pages/UautorisertPage";
-import { LOGIN_URL, OVERSIKT_PATH, SAK_PATH } from "./utils/constants";
+import { OVERSIKT_PATH, SAK_PATH } from "./utils/constants";
+import { loginUrl } from "./utils/login";
 
 const centeredStateStyle = {
   minHeight: "100vh",
@@ -15,13 +16,14 @@ const centeredStateStyle = {
 } as const;
 
 function LoginGate() {
+  const innloggingslenke = loginUrl(useLocation());
   const { authenticated, error, isLoading } = useSession();
 
   useEffect(() => {
     if (!error && !isLoading && !authenticated) {
-      window.location.replace(LOGIN_URL);
+      window.location.replace(innloggingslenke);
     }
-  }, [authenticated, error, isLoading]);
+  }, [authenticated, error, innloggingslenke, isLoading]);
 
   if (isLoading) {
     return (
@@ -39,7 +41,7 @@ function LoginGate() {
           Kunne ikke sjekke innlogging. Start BFF-en lokalt på port 4000, eller åpne appen via
           serveren i stedet for Vite direkte.
         </Alert>
-        <Button as="a" href={LOGIN_URL} variant="secondary">
+        <Button as="a" href={innloggingslenke} variant="secondary">
           Prøv innlogging
         </Button>
       </VStack>
