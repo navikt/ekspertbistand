@@ -37,6 +37,8 @@ class EkspertVirksomhetPatchTest {
 
     /** Svaret fra Ereg for hvert orgnr. Null gir 404, og et kast gir 500. */
     private var eregNavn: (String) -> String? = { mapOf(nyttOrgnr to "Ny Ekspert AS")[it] }
+    /** Opphørsdatoen Ereg svarer med. Null betyr at virksomheten ikke har opphørt. */
+    private var eregOpphoersdato: String? = null
     private var antallEregKall = 0
     private lateinit var db: Database
 
@@ -117,6 +119,19 @@ class EkspertVirksomhetPatchTest {
     }
 
     @Test
+    fun `opphørt virksomhet gir 400 og endrer ikke utkastet`() = patchTest {
+        val utkastId = opprettUtkast()
+        eregOpphoersdato = "2010-06-30"
+
+        with(patch(utkastId, ekspert(nyttOrgnr, navn = "Ny Ekspert"))) {
+            assertEquals(HttpStatusCode.BadRequest, status)
+            assertEquals("ekspert.virksomhetOrgnr", json()["felt"]?.jsonPrimitive?.content)
+        }
+        assertEquals(1, antallEregKall)
+        assertUendret(utkastId)
+    }
+
+    @Test
     fun `feil mot Ereg gir 503 og endrer ikke utkastet`() = patchTest {
         val utkastId = opprettUtkast()
         eregNavn = { error("Ereg nede") }
@@ -190,7 +205,10 @@ class EkspertVirksomhetPatchTest {
     private fun patchTest(block: suspend ApplicationTestBuilder.() -> Unit) = testApplicationWithDatabase { testDb ->
         mockEreg { orgnr ->
             antallEregKall++
-            eregNavn(orgnr)?.let { """{ "navn": { "sammensattnavn": "$it" } }""" }
+            eregNavn(orgnr)?.let { navn ->
+                val detaljer = eregOpphoersdato?.let { """{ "opphoersdato": "$it" }""" } ?: "{}"
+                """{ "navn": { "sammensattnavn": "$navn" }, "organisasjonDetaljer": $detaljer }"""
+            }
         }
         client = createClient {
             install(ContentNegotiation) {

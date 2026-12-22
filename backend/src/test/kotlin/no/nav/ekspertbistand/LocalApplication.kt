@@ -165,7 +165,10 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
         if (request.url.encodedPath == EregClient.FINN_API_PATH) {
             val navn = request.url.parameters["organisasjonsnavn"].orEmpty()
             val antall = request.url.parameters["antall"]?.toIntOrNull() ?: Int.MAX_VALUE
-            val treff = lokaleVirksomheter.filter { it.navn.contains(navn, ignoreCase = true) }
+            val bareAktive = request.url.parameters["opphoert"] == "false"
+            val treff = (lokaleVirksomheter + lokalOpphoertVirksomhet)
+                .filter { it.navn.contains(navn, ignoreCase = true) }
+                .filterNot { bareAktive && it == lokalOpphoertVirksomhet }
             return@MockEngine respond(
                 defaultJson.encodeToString(
                     OrganisasjonSammendragResultat(
@@ -182,7 +185,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                                 kommunenummer = it.kommunenummer,
                                 kommunenavn = it.kommunenavn,
                                 landkode = "NO",
-                                opphoert = false,
+                                opphoert = it == lokalOpphoertVirksomhet,
                             )
                         },
                     )
@@ -210,7 +213,9 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                 headersOf(HttpHeaders.ContentType, "application/json")
             )
         }
-        val virksomhet = lokalVirksomhet(orgnr)
+        val opphoert = orgnr == lokalOpphoertVirksomhet.orgnr
+        val virksomhet = if (opphoert) lokalOpphoertVirksomhet else lokalVirksomhet(orgnr)
+        val opphoersdato = if (opphoert) "\n                \"opphoersdato\": \"$LOKAL_OPPHOERSDATO\"," else ""
         val hierarki = if (request.url.parameters["inkluderHierarki"] == "true") {
             ",\n" + virksomhet.eregHierarkiJson()
         } else {
@@ -222,7 +227,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
               "organisasjonsnummer": "${virksomhet.orgnr}",
               "type": "Virksomhet",
               "navn": { "sammensattnavn": "${virksomhet.navn}" },
-              "organisasjonDetaljer": {
+              "organisasjonDetaljer": {$opphoersdato
                 "forretningsadresser": [
                   {
                     "adresselinje1": "${virksomhet.adresse}",

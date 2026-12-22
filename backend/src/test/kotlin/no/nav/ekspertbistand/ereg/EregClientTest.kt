@@ -260,5 +260,6 @@ class EregClientTest {
         assertNotNull(request, "request should be captured")
         assertEquals("/v2/organisasjon/finn", request.url.encodedPath)
         assertEquals("NAV", request.url.parameters["organisasjonsnavn"])
+        assertEquals("false", request.url.parameters["opphoert"])
     }
 }

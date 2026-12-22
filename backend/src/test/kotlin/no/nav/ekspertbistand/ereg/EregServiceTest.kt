@@ -25,42 +25,87 @@ class EregServiceTest {
     }
 
     @Test
-    fun `hentVirksomhetsnavn gir sammensattnavn`() = runTest {
+    fun `slaaOppEkspertVirksomhet gir sammensattnavn`() = runTest {
         val service = eregService(handler = json("""{ "navn": { "sammensattnavn": "Test Org", "navnelinje1": "Linje 1" } }"""))
 
-        assertEquals("Test Org", service.hentVirksomhetsnavn(orgnr))
+        assertEquals(EkspertOppslag.Aktiv("Test Org"), service.slaaOppEkspertVirksomhet(orgnr))
     }
 
     @Test
-    fun `hentVirksomhetsnavn faller tilbake til navnelinje1`() = runTest {
+    fun `slaaOppEkspertVirksomhet faller tilbake til navnelinje1`() = runTest {
         val service = eregService(handler = json("""{ "navn": { "navnelinje1": "Linje 1" } }"""))
 
-        assertEquals("Linje 1", service.hentVirksomhetsnavn(orgnr))
+        assertEquals(EkspertOppslag.Aktiv("Linje 1"), service.slaaOppEkspertVirksomhet(orgnr))
     }
 
     @Test
-    fun `hentVirksomhetsnavn gir null når organisasjonen mangler navn`() = runTest {
+    fun `slaaOppEkspertVirksomhet gir FinnesIkke når organisasjonen mangler navn`() = runTest {
         val service = eregService(handler = json("""{ "organisasjonsnummer": "$orgnr" }"""))
 
-        assertNull(service.hentVirksomhetsnavn(orgnr))
+        assertEquals(EkspertOppslag.FinnesIkke, service.slaaOppEkspertVirksomhet(orgnr))
     }
 
     @Test
-    fun `hentVirksomhetsnavn gir null når Ereg svarer 404`() = runTest {
+    fun `slaaOppEkspertVirksomhet gir Opphoert når organisasjonen har opphørsdato`() = runTest {
+        for (opphoersdato in listOf("2010-06-30", "2999-01-01")) {
+            val service = eregService(
+                handler = json("""{ "navn": { "sammensattnavn": "Test Org" }, "organisasjonDetaljer": { "opphoersdato": "$opphoersdato" } }""")
+            )
+
+            assertEquals(EkspertOppslag.Opphoert, service.slaaOppEkspertVirksomhet(orgnr), "opphoersdato=$opphoersdato")
+        }
+    }
+
+    @Test
+    fun `slaaOppEkspertVirksomhet gir FinnesIkke når Ereg svarer 404`() = runTest {
         for (expectSuccess in listOf(true, false)) {
             val service = eregService(expectSuccess) { respond("", HttpStatusCode.NotFound) }
 
-            assertNull(service.hentVirksomhetsnavn(orgnr), "expectSuccess=$expectSuccess")
+            assertEquals(EkspertOppslag.FinnesIkke, service.slaaOppEkspertVirksomhet(orgnr), "expectSuccess=$expectSuccess")
         }
     }
 
     @Test
-    fun `hentVirksomhetsnavn kaster når Ereg svarer med serverfeil`() = runTest {
+    fun `slaaOppEkspertVirksomhet kaster når Ereg svarer med serverfeil`() = runTest {
         for (expectSuccess in listOf(true, false)) {
             val service = eregService(expectSuccess) { respond("", HttpStatusCode.InternalServerError) }
 
-            assertFails("expectSuccess=$expectSuccess") { service.hentVirksomhetsnavn(orgnr) }
+            assertFails("expectSuccess=$expectSuccess") { service.slaaOppEkspertVirksomhet(orgnr) }
         }
+    }
+
+    @Test
+    fun `finnOrganisasjonForOrgnr gir treff for aktiv organisasjon`() = runTest {
+        val service = eregService(
+            handler = json("""{ "organisasjonsnummer": "$orgnr", "navn": { "sammensattnavn": "Test Org" }, "organisasjonDetaljer": {} }""")
+        )
+
+        assertEquals(listOf(OrganisasjonSok(orgnr, "Test Org")), service.finnOrganisasjonForOrgnr(orgnr))
+    }
+
+    @Test
+    fun `finnOrganisasjonForOrgnr gir ingen treff når organisasjonen har opphørsdato`() = runTest {
+        for (opphoersdato in listOf("2010-06-30", "2999-01-01")) {
+            val service = eregService(
+                handler = json(
+                    """{ "organisasjonsnummer": "$orgnr", "navn": { "sammensattnavn": "Test Org" }, "organisasjonDetaljer": { "opphoersdato": "$opphoersdato" } }"""
+                )
+            )
+
+            assertEquals(emptyList(), service.finnOrganisasjonForOrgnr(orgnr), "opphoersdato=$opphoersdato")
+        }
+    }
+
+    @Test
+    fun `erOpphoert følger opphørsdatoen`() {
+        assertEquals(false, OrganisasjonResponse().erOpphoert)
+        assertEquals(false, OrganisasjonResponse(organisasjonDetaljer = OrganisasjonDetaljer()).erOpphoert)
+        assertEquals(true, OrganisasjonResponse(organisasjonDetaljer = OrganisasjonDetaljer(opphoersdato = "2010-06-30")).erOpphoert)
+        assertEquals(
+            false,
+            OrganisasjonResponse(virksomhetDetaljer = VirksomhetDetaljer(nedleggelsesdato = "2010-06-30")).erOpphoert,
+            "nedleggelsesdato brukes ikke, som i Ereg"
+        )
     }
 
     /**
