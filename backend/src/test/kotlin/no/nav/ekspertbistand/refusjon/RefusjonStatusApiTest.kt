@@ -53,7 +53,7 @@ class RefusjonStatusApiTest {
             transaction(database) { insertDummySoknad(soknadId, orgnrMedTilgang) }
             val db = RefusjonDb(database)
             val kravId = db.lagreRefusjonskrav(
-                soknadId, orgnrMedTilgang, "42", 100_000,
+                soknadId, orgnrMedTilgang, "42", 1_000,
                 listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
             )
             transaction(database) { RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
@@ -85,7 +85,7 @@ class RefusjonStatusApiTest {
             val soknadId = UUID.randomUUID()
             transaction(database) { insertDummySoknad(soknadId, orgnrMedTilgang) }
             val kravId = RefusjonDb(database).lagreRefusjonskrav(
-                soknadId, orgnrMedTilgang, "42", 100_000,
+                soknadId, orgnrMedTilgang, "42", 1_000,
                 listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
             )
             transaction(database) { RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
@@ -156,7 +156,7 @@ class RefusjonStatusApiTest {
                 soknadId = soknadId,
                 virksomhetsnummer = orgnrMedTilgang,
                 innsendtAv = "01017012345",
-                belopOre = 2_240_000,
+                belopKroner = 22_400,
                 filer = listOf(RefusjonsfilInput("kvittering.pdf", "PDF-innhold".toByteArray())),
             )
             transaction(testDb.config.jdbcDatabase) {
@@ -211,7 +211,7 @@ class RefusjonStatusApiTest {
                 soknadId = soknadId,
                 virksomhetsnummer = orgnrMedTilgang,
                 innsendtAv = "01017012345",
-                belopOre = 100_000,
+                belopKroner = 1_000,
                 filer = listOf(RefusjonsfilInput("kvittering.pdf", "PDF".toByteArray())),
             )
 
@@ -253,7 +253,7 @@ class RefusjonStatusApiTest {
                 soknadId = soknadId,
                 virksomhetsnummer = orgnrMedTilgang,
                 innsendtAv = "01017012345",
-                belopOre = 100_000,
+                belopKroner = 1_000,
                 filer = listOf(RefusjonsfilInput("kvittering.pdf", "PDF-innhold".toByteArray())),
             )
             val vedleggId = db.finnRefusjonskravStatus(soknadId)!!.vedlegg.first().id
@@ -283,7 +283,7 @@ class RefusjonStatusApiTest {
                 soknadId = soknadId,
                 virksomhetsnummer = orgnrMedTilgang,
                 innsendtAv = "01017012345",
-                belopOre = 100_000,
+                belopKroner = 1_000,
                 filer = listOf(RefusjonsfilInput("kvittering.pdf", "PDF".toByteArray())),
             )
             val vedleggId = db.finnRefusjonskravStatus(soknadId)!!.vedlegg.first().id
@@ -309,14 +309,14 @@ class RefusjonStatusApiTest {
                 soknadId = soknadA,
                 virksomhetsnummer = orgnrMedTilgang,
                 innsendtAv = "01017012345",
-                belopOre = 100_000,
+                belopKroner = 1_000,
                 filer = listOf(RefusjonsfilInput("a.pdf", "A".toByteArray())),
             )
             db.lagreRefusjonskrav(
                 soknadId = soknadB,
                 virksomhetsnummer = orgnrMedTilgang,
                 innsendtAv = "01017012345",
-                belopOre = 100_000,
+                belopKroner = 1_000,
                 filer = listOf(RefusjonsfilInput("b.pdf", "B".toByteArray())),
             )
             val vedleggIdB = db.finnRefusjonskravStatus(soknadB)!!.vedlegg.first().id
@@ -340,7 +340,7 @@ class RefusjonStatusApiTest {
                 soknadId = soknadId,
                 virksomhetsnummer = orgnrMedTilgang,
                 innsendtAv = "01017012345",
-                belopOre = 100_000,
+                belopKroner = 1_000,
                 filer = listOf(RefusjonsfilInput("a.pdf", "A".toByteArray())),
             )
 
@@ -352,7 +352,7 @@ class RefusjonStatusApiTest {
                     soknadId = soknadId,
                     virksomhetsnummer = orgnrMedTilgang,
                     innsendtAv = "01017012345",
-                    belopOre = 200_000,
+                    belopKroner = 2_000,
                     filer = listOf(RefusjonsfilInput("b.pdf", "B".toByteArray())),
                 )
             }
@@ -396,7 +396,7 @@ class RefusjonStatusApiTest {
                     soknadId = soknadOver,
                     virksomhetsnummer = orgnrMedTilgang,
                     innsendtAv = "01017012345",
-                    belopOre = 15_000_01,
+                    belopKroner = 15_001,
                     filer = listOf(RefusjonsfilInput("a.pdf", "A".toByteArray())),
                 )
             }
@@ -405,12 +405,12 @@ class RefusjonStatusApiTest {
                 soknadId = soknadLik,
                 virksomhetsnummer = orgnrMedTilgang,
                 innsendtAv = "01017012345",
-                belopOre = 15_000_00,
+                belopKroner = 15_000,
                 filer = listOf(RefusjonsfilInput("b.pdf", "B".toByteArray())),
             )
 
             transaction(testDb.config.jdbcDatabase) {
-                assertEquals(15_000_00L, RefusjonskravTable.selectAll().single()[RefusjonskravTable.belopOre])
+                assertEquals(15_000, RefusjonskravTable.selectAll().single()[RefusjonskravTable.belop])
                 assertEquals(1, VedleggTable.selectAll().count())
             }
         }
@@ -431,7 +431,7 @@ class RefusjonStatusApiTest {
                     soknadId = soknadId,
                     virksomhetsnummer = orgnrMedTilgang,
                     innsendtAv = "01017012345",
-                    belopOre = 8_001_00,
+                    belopKroner = 8_001,
                     filer = listOf(RefusjonsfilInput("a.pdf", "A".toByteArray())),
                 )
             }
@@ -456,7 +456,7 @@ class RefusjonStatusApiTest {
                         soknadId = soknadId,
                         virksomhetsnummer = orgnrMedTilgang,
                         innsendtAv = "01017012345",
-                        belopOre = 100_00,
+                        belopKroner = 100,
                         filer = listOf(RefusjonsfilInput("a.pdf", "A".toByteArray())),
                     )
                 }
@@ -482,7 +482,7 @@ class RefusjonStatusApiTest {
                     soknadId = soknadId,
                     virksomhetsnummer = orgnrMedTilgang,
                     innsendtAv = "01017012345",
-                    belopOre = 100_00,
+                    belopKroner = 100,
                     filer = listOf(RefusjonsfilInput("a.pdf", "A".toByteArray())),
                 )
             }

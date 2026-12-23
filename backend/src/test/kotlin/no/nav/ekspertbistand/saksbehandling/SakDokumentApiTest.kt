@@ -193,7 +193,7 @@ class SakDokumentApiTest {
                     soknadId = sak.soknadId,
                     virksomhetsnummer = "987654321",
                     innsendtAv = fnr,
-                    belopOre = 100_00,
+                    belopKroner = 100,
                     filer = listOf(RefusjonsfilInput("kvittering.pdf", refusjonPdf)),
                 )
                 sak.sakId to refusjonDb.finnRefusjonskravStatusForSak(sak.sakId)!!.vedlegg.single().id
@@ -272,7 +272,7 @@ class SakDokumentApiTest {
                 soknadId = annenSak.soknadId,
                 virksomhetsnummer = "987654321",
                 innsendtAv = fnr,
-                belopOre = 123_00,
+                belopKroner = 123,
                 filer = listOf(RefusjonsfilInput("annen-sak.pdf", refusjonPdf)),
             )
             val annenSaksVedleggId = refusjonDb.finnRefusjonskravStatusForSak(annenSak.sakId)!!.vedlegg.single().id
@@ -659,7 +659,7 @@ class SakDokumentApiTest {
                 soknadId = sak.soknadId,
                 virksomhetsnummer = "987654321",
                 innsendtAv = fnr,
-                belopOre = 18_400_00,
+                belopKroner = 18_400,
                 filer = listOf(RefusjonsfilInput("kvittering.pdf", refusjonPdf)),
             )
             val oppsett = oppsett(db)
@@ -684,7 +684,7 @@ class SakDokumentApiTest {
     private fun kontrollertRefusjon(db: TestDatabase, enhet: String): Pair<LagretSak, UUID> {
         val sak = godkjentSak(db, enhet)
         val kravId = RefusjonDb(db.config.jdbcDatabase).lagreRefusjonskrav(
-            sak.soknadId, "987654321", fnr, 18_400_00,
+            sak.soknadId, "987654321", fnr, 18_400,
             listOf(RefusjonsfilInput("faktura.pdf", refusjonPdf)),
         )
         transaction(db.config.jdbcDatabase) {
@@ -933,7 +933,7 @@ class SakDokumentApiTest {
             soknadId = sak.soknadId,
             virksomhetsnummer = "987654321",
             innsendtAv = fnr,
-            belopOre = 543_00,
+            belopKroner = 543,
             filer = listOf(RefusjonsfilInput("kvittering.pdf", refusjonPdf)),
         )
         val oppsett = oppsett(db, grupper = grupper)
@@ -964,7 +964,7 @@ class SakDokumentApiTest {
         val refusjonStatus = refusjonMetadata.body<SaksbehandlingRefusjonDto>()
         assertEquals(refusjonskravId.toString(), refusjonStatus.refusjonskravId)
         assertEquals(RefusjonskravStatuskode.MOTTATT, refusjonStatus.status)
-        assertEquals(543L, refusjonStatus.belopKroner)
+        assertEquals(543, refusjonStatus.belopKroner)
         assertEquals("kvittering.pdf", refusjonStatus.vedlegg.single().filnavn)
 
         val vedleggId = refusjonStatus.vedlegg.single().id

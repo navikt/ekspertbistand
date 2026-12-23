@@ -196,7 +196,7 @@ internal fun JdbcTransaction.publiserRefusjonskravKontroll(
 @Serializable
 data class SaksbehandlingRefusjonDto(
     val refusjonskravId: String,
-    val belopKroner: Long,
+    val belopKroner: Int,
     val opprettet: String,
     val kontonummer: String?,
     val vedlegg: List<RefusjonVedleggDto>,
@@ -224,7 +224,7 @@ data class SaksbehandlingRefusjonDto(
 data class ForelopigRefusjonsvurderingDto(
     val versjon: Int,
     val utfall: Refusjonsutfall,
-    val godkjentBelopKroner: Long,
+    val godkjentBelopKroner: Int,
     val begrunnelseArbeidsgiver: String?,
     val innstiltAvIdent: String,
     val innstiltAvNavn: String,
@@ -246,7 +246,7 @@ data class RefusjonReturDto(
 data class RefusjonsvedtakDto(
     val forelopigVurderingVersjon: Int,
     val utfall: Refusjonsutfall,
-    val godkjentBelopKroner: Long,
+    val godkjentBelopKroner: Int,
     val fattetAvNavn: String,
     val fattetTidspunkt: Instant,
     val begrunnelseArbeidsgiver: String?,

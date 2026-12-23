@@ -95,7 +95,7 @@ class RefusjonsforhandsvarselTest {
             }
         }
         val kravId = RefusjonDb(database).lagreRefusjonskrav(
-            sak.soknadId, "987654321", "42", 50_000, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
+            sak.soknadId, "987654321", "42", 500, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
         )
         transaction(database) {
             RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
@@ -291,7 +291,7 @@ class RefusjonsforhandsvarselTest {
         assertIs<EventHandledResult.Success>(AvslaRefusjonskrav(database).handle(vedtak))
         transaction(database) {
             assertEquals("AVSLATT", RefusjonskravTable.selectAll().where { RefusjonskravTable.id eq kravId }.single()[RefusjonskravTable.status])
-            assertEquals(0, hentRefusjonsvedtak(kravId)?.godkjentBelopOre)
+            assertEquals(0, hentRefusjonsvedtak(kravId)?.godkjentBelopKroner)
             assertEquals(Refusjonsutfall.AVSLAA, hentRefusjonsvedtakForArbeidsgiver(sak.soknadId)?.utfall)
             assertTrue(QueuedEvents.selectAll().none { it.tilQueuedEvent().eventData is EventData.RefusjonskravGodkjent })
             assertTrue(hentMottatteInnsendinger(listOf(sak.sakId))[sak.sakId]?.refusjonskrav == null)

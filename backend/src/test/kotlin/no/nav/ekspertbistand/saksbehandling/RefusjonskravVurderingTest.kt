@@ -72,7 +72,7 @@ class RefusjonskravVurderingTest {
     }
 
     private fun sendInn(database: Database, sak: LagretSak): UUID = RefusjonDb(database).lagreRefusjonskrav(
-        sak.soknadId, "987654321", "42", 10000, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
+        sak.soknadId, "987654321", "42", 100, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
     )
 
     private fun publiser(database: Database, sak: LagretSak, kravId: UUID) = transaction(database) {
@@ -273,7 +273,7 @@ class RefusjonskravVurderingTest {
             val nyeste = RefusjonskravTable.selectAll().maxOf { it[RefusjonskravTable.opprettet] } + 1.seconds
             RefusjonskravTable.insert {
                 it[sakId] = sak.sakId
-                it[belopOre] = 10000
+                it[belop] = 100
                 it[status] = RefusjonskravStatuskode.NY_INNSENDING_KREVES.name
                 it[opprettet] = nyeste
             }

@@ -105,15 +105,15 @@ class RefusjonApi(
             }
         }
 
-        val belopOre = try {
-            belopKronerTilOre(felter["belop"] ?: "")
+        val belopKroner = try {
+            tolkBelopKroner(felter["belop"] ?: "")
         } catch (e: UgyldigBelopException) {
             call.respond(HttpStatusCode.BadRequest, e.message ?: "Ugyldig beløp")
             return
         }
 
-        if (belopOre > maksBelopKroner.toLong() * 100) {
-            avvisOverInnvilget(soknadId, belopOre, maksBelopKroner)
+        if (belopKroner > maksBelopKroner) {
+            avvisOverInnvilget(soknadId, belopKroner, maksBelopKroner)
             return
         }
 
@@ -162,7 +162,7 @@ class RefusjonApi(
                 soknadId = soknadId,
                 virksomhetsnummer = soknad.virksomhet.virksomhetsnummer,
                 innsendtAv = innloggetBruker,
-                belopOre = belopOre,
+                belopKroner = belopKroner,
                 filer = filer.map { RefusjonsfilInput(it.filnavn, it.innhold) },
             )
         } catch (_: SoknadIkkeFunnetException) {
@@ -184,11 +184,11 @@ class RefusjonApi(
             avvis(Avvisningsarsak.BELOP_MANGLER, HttpStatusCode.Conflict, BELOP_MANGLER_MELDING)
             return
         } catch (e: BelopOverInnvilgetException) {
-            avvisOverInnvilget(soknadId, belopOre, e.maksBelopKroner)
+            avvisOverInnvilget(soknadId, belopKroner, e.maksBelopKroner)
             return
         }
 
-        log.info("Mottok refusjonskrav med {} vedlegg: soknadId={}, belopOre={}", filer.size, soknadId, belopOre)
+        log.info("Mottok refusjonskrav med {} vedlegg: soknadId={}, belopKroner={}", filer.size, soknadId, belopKroner)
         refusjonMottattCounter.increment()
 
         call.respond(HttpStatusCode.Created)
@@ -233,9 +233,11 @@ class RefusjonApi(
         call.respond(status, melding)
     }
 
-    private suspend fun RoutingContext.avvisOverInnvilget(soknadId: UUID, belopOre: Long, maksBelopKroner: Int) {
-        val maksOre = maksBelopKroner.toLong() * 100
-        log.info("Avviste refusjonskrav over innvilget beløp: soknadId={}, belopOre={}, maksOre={}", soknadId, belopOre, maksOre)
+    private suspend fun RoutingContext.avvisOverInnvilget(soknadId: UUID, belopKroner: Int, maksBelopKroner: Int) {
+        log.info(
+            "Avviste refusjonskrav over innvilget beløp: soknadId={}, belopKroner={}, maksBelopKroner={}",
+            soknadId, belopKroner, maksBelopKroner,
+        )
         avvis(
             Avvisningsarsak.OVER_INNVILGET,
             HttpStatusCode.BadRequest,
@@ -341,7 +343,7 @@ fun RefusjonskravStatuskode.tilArbeidsgiverstatus(): RefusjonskravStatuskode = w
 @Serializable
 data class RefusjonStatusDto(
     val refusjonskravId: String,
-    val belopKroner: Long,
+    val belopKroner: Int,
     val opprettet: String,
     val kontonummer: String?,
     val vedlegg: List<RefusjonVedleggDto>,

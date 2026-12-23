@@ -39,7 +39,7 @@ class RefusjonsvedtakArbeidsgiverApi(
         call.respond(
             RefusjonsvedtakArbeidsgiverDto(
                 utfall = vedtak.utfall,
-                godkjentBelopKroner = vedtak.godkjentBelopOre / 100,
+                godkjentBelopKroner = vedtak.godkjentBelopKroner,
                 vedtaksdato = vedtak.fattetTidspunkt.toLocalDateTime(TimeZone.of("Europe/Oslo")).date.toString(),
                 begrunnelseArbeidsgiver = vedtak.begrunnelseArbeidsgiver,
             )
@@ -67,8 +67,8 @@ class RefusjonsvedtakArbeidsgiverApi(
             ),
             ekspert = VedtaksbrevData.Ekspert(navn = soknad.ekspert.navn, virksomhet = soknad.ekspert.virksomhet),
             tilsagn = tilsagn,
-            kravBelopKroner = (vedtak.kravBelopOre / 100).toInt(),
-            godkjentBelopKroner = (vedtak.godkjentBelopOre / 100).toInt(),
+            kravBelopKroner = vedtak.kravBelopKroner,
+            godkjentBelopKroner = vedtak.godkjentBelopKroner,
             utfall = vedtak.utfall,
             begrunnelseArbeidsgiver = vedtak.begrunnelseArbeidsgiver,
             navEnhet = null,
@@ -112,7 +112,7 @@ class RefusjonsvedtakArbeidsgiverApi(
 @Serializable
 data class RefusjonsvedtakArbeidsgiverDto(
     val utfall: Refusjonsutfall,
-    val godkjentBelopKroner: Long,
+    val godkjentBelopKroner: Int,
     val vedtaksdato: String,
     val begrunnelseArbeidsgiver: String?,
 )

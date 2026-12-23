@@ -63,7 +63,7 @@ class InnsendingHendelserTest {
             soknadId = sak.soknadId,
             virksomhetsnummer = VIRKSOMHETSNUMMER,
             innsendtAv = INNSENDT_AV,
-            belopOre = BELOP_ORE,
+            belopKroner = BELOP_KRONER,
             filer = filer,
         )
 
@@ -88,7 +88,7 @@ class InnsendingHendelserTest {
         assertEquals(sak.soknadId.toString(), refusjonskravMottatt.soknadId)
         assertEquals(VIRKSOMHETSNUMMER, refusjonskravMottatt.virksomhetsnummer)
         assertEquals(INNSENDT_AV, refusjonskravMottatt.innsendtAv)
-        assertEquals(BELOP_ORE, refusjonskravMottatt.belopOre)
+        assertEquals(BELOP_KRONER, refusjonskravMottatt.belop)
         assertEquals(INNVILGET_BELOP_KRONER, refusjonskravMottatt.innvilgetBelopKroner)
         assertEquals(vedlegg.toSet(), refusjonskravMottatt.vedlegg.toSet())
         assertEquals(opprettet, refusjonskravMottatt.tidspunkt)
@@ -226,7 +226,7 @@ class InnsendingHendelserTest {
             soknadId = sak.soknadId,
             virksomhetsnummer = VIRKSOMHETSNUMMER,
             innsendtAv = INNSENDT_AV,
-            belopOre = BELOP_ORE,
+            belopKroner = BELOP_KRONER,
             filer = listOf(RefusjonsfilInput("kvittering.pdf", "PDF".toByteArray())),
         )
         VedleggDb(db).lagreSluttrapport(
@@ -265,7 +265,7 @@ class InnsendingHendelserTest {
                 soknadId = sak.soknadId,
                 virksomhetsnummer = VIRKSOMHETSNUMMER,
                 innsendtAv = INNSENDT_AV,
-                belopOre = INNVILGET_BELOP_KRONER.toLong() * 100 + 1,
+                belopKroner = INNVILGET_BELOP_KRONER + 1,
                 filer = listOf(RefusjonsfilInput("for-hoyt.pdf", "PDF".toByteArray())),
             )
         }
@@ -279,7 +279,7 @@ class InnsendingHendelserTest {
             soknadId = sak.soknadId,
             virksomhetsnummer = VIRKSOMHETSNUMMER,
             innsendtAv = INNSENDT_AV,
-            belopOre = 100_00,
+            belopKroner = 100,
             filer = listOf(RefusjonsfilInput("gyldig.pdf", "PDF".toByteArray())),
         )
         assertFailsWith<RefusjonskravFinnesAlleredeException> {
@@ -287,7 +287,7 @@ class InnsendingHendelserTest {
                 soknadId = sak.soknadId,
                 virksomhetsnummer = VIRKSOMHETSNUMMER,
                 innsendtAv = INNSENDT_AV,
-                belopOre = 200_00,
+                belopKroner = 200,
                 filer = listOf(RefusjonsfilInput("duplikat.pdf", "PDF".toByteArray())),
             )
         }
@@ -312,7 +312,7 @@ class InnsendingHendelserTest {
             soknadId = "soknad-id",
             virksomhetsnummer = VIRKSOMHETSNUMMER,
             innsendtAv = INNSENDT_AV,
-            belopOre = 12_345,
+            belop = 12_345,
             innvilgetBelopKroner = INNVILGET_BELOP_KRONER,
             vedlegg = listOf(vedlegg),
             tidspunkt = tidspunkt,
@@ -379,6 +379,6 @@ class InnsendingHendelserTest {
         const val VIRKSOMHETSNUMMER = "987654321"
         const val INNSENDT_AV = "01017012345"
         const val INNVILGET_BELOP_KRONER = 24_900
-        const val BELOP_ORE = 1_234_567L
+        const val BELOP_KRONER = 12_345
     }
 }

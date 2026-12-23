@@ -490,7 +490,7 @@ internal fun CoroutineScope.behandleLokaleSaker(database: Database) = launch {
                 lagreLokaleInnsendinger(
                     sak = sak,
                     sakId = sakId,
-                    belopOre = sak.estimertKostnad.toLong() * 100,
+                    belopKroner = sak.estimertKostnad,
                     innvilgetBelopKroner = sak.estimertKostnad,
                 )
             }
@@ -506,7 +506,7 @@ internal fun CoroutineScope.behandleLokaleSaker(database: Database) = launch {
 private fun JdbcTransaction.lagreLokaleInnsendinger(
     sak: LokalSak,
     sakId: UUID,
-    belopOre: Long,
+    belopKroner: Int,
     innvilgetBelopKroner: Int,
 ) {
     val soknadId = sak.soknadId
@@ -521,7 +521,7 @@ private fun JdbcTransaction.lagreLokaleInnsendinger(
         soknadId = soknadId,
         virksomhetsnummer = virksomhetsnummer,
         innsendtAv = innsendtAv,
-        belopOre = belopOre,
+        belopKroner = belopKroner,
         innvilgetBelopKroner = innvilgetBelopKroner,
         filer = listOf(
             RefusjonsfilInput(
@@ -540,7 +540,7 @@ private fun JdbcTransaction.lagreLokaleInnsendinger(
         innhold = enkelPdf("Lokalt testvedlegg: sluttrapport.pdf"),
     )
 
-    refusjonsbeslutningseventer(sak, sakId.toString(), refusjonskravId.toString(), sluttrapportId.toString(), belopOre)
+    refusjonsbeslutningseventer(sak, sakId.toString(), refusjonskravId.toString(), sluttrapportId.toString(), belopKroner)
         .forEach { publishEventQueue(it) }
 }
 
@@ -551,7 +551,7 @@ private fun refusjonsbeslutningseventer(
     sakId: String,
     refusjonskravId: String,
     sluttrapportId: String,
-    belopOre: Long,
+    belopKroner: Int,
 ): List<EventData> {
     val refusjon = sak.refusjon ?: return emptyList()
     val saksbehandler = checkNotNull(sak.saksbehandler) { "Lokal refusjon krever saksbehandler" }
@@ -582,9 +582,9 @@ private fun refusjonsbeslutningseventer(
             sakId = sakId,
             soknadId = soknadId,
             utfall = RefusjonsutfallDomain.GODKJENN,
-            kravBelop = belopOre,
-            godkjentBelop = belopOre,
-            innvilgetBelop = belopOre,
+            kravBelop = belopKroner,
+            godkjentBelop = belopKroner,
+            innvilgetBelop = belopKroner,
             begrunnelseArbeidsgiver = null,
             innstiltAvIdent = saksbehandler.navIdent,
             innstiltAvNavn = saksbehandler.navn,
@@ -607,7 +607,7 @@ private fun refusjonsbeslutningseventer(
                 sakId = sakId,
                 soknadId = soknadId,
                 forelopigVurderingVersjon = 1,
-                godkjentBelop = belopOre,
+                godkjentBelop = belopKroner,
                 utfall = RefusjonsutfallDomain.GODKJENN,
                 fattetAvIdent = beslutter.navIdent,
                 fattetAvNavn = beslutter.navn,

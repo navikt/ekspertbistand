@@ -123,7 +123,7 @@ suspend fun Application.configureRefusjonsforhandsvarselApiV1() {
                 arbeidsgiver = RefusjonsforhandsvarselDomain.Arbeidsgiver(
                     soknad.virksomhet.virksomhetsnavn, soknad.virksomhet.virksomhetsnummer,
                 ),
-                soknadssum = (krav.belopOre / 100).toInt().somBelop(),
+                soknadssum = krav.belopKroner.somBelop(),
                 innvilgetBelop = null,
                 tiltaksperiode = null,
                 refusjonsfrist = null,
