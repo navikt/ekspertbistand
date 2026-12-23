@@ -253,12 +253,14 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
   Se [`ny_innsending_refusjonskrav.md`](ny_innsending_refusjonskrav.md).
 - V45 legger til `beslutter_ident`, `beslutter_navn` og `beslutter_tildeling_event_id`. Beslutteren
   lagres på kravet, ikke på saken. Se [`godkjenn_refusjonskrav.md`](godkjenn_refusjonskrav.md).
+- V51 døper `belop_ore` om til `belop` og gjør om refusjonsbeløpene fra øre til hele kroner.
+  Kolonnen er `INT`, som `godkjent_belop`. Se [`belop_hele_kroner.md`](belop_hele_kroner.md).
 - Tabellnavnet beholdes (`refusjonskrav`) for å unngå kodeendringer i `RefusjonskravTable`.
 
 ### `forelopig_refusjonsvurdering`, `refusjonsvedtak` og `refusjon_retur` (V45)
 
 - `forelopig_refusjonsvurdering`: én rad per innsending til beslutter, med `versjon` per krav,
-  `utfall`, `godkjent_belop` (øre) og hvem som sendte.
+  `utfall`, `godkjent_belop` (hele kroner) og hvem som sendte.
 - V45 inkluderer `begrunnelse_arbeidsgiver TEXT`. Den er null ved `GODKJENN` og påkrevd
   med 1 til 4000 tegn etter trimming ved `GODKJENN_REDUSERT`. Migreringen åpner også
   for `GODKJENN_REDUSERT` i utfallsreglene på vurderingen og vedtaket.

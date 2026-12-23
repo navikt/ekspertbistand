@@ -68,7 +68,7 @@ const val IKKE_TILDELT_BESLUTTER = "IKKE_TILDELT_BESLUTTER"
 @Serializable
 data class ForelopigRefusjonsvurderingRequest(
     val utfall: Refusjonsutfall,
-    val godkjentBelopKroner: Long? = null,
+    val godkjentBelopKroner: Int? = null,
     val begrunnelseArbeidsgiver: String? = null,
     val forhandsvarselId: String? = null,
     val arbeidsgiverSvarId: String? = null,
@@ -91,7 +91,7 @@ internal fun validerForelopigRefusjonsvurdering(
         }
         Refusjonsutfall.GODKJENN_REDUSERT -> {
             val belop = request.godkjentBelopKroner
-            if (belop == null || belop <= 0 || belop > Long.MAX_VALUE / 100) {
+            if (belop == null || belop <= 0) {
                 throw UgyldigInputException("godkjentBelopKroner", "må være et positivt heltall i kroner")
             }
             if (begrunnelse.isNullOrEmpty()) {
@@ -414,16 +414,16 @@ internal fun JdbcTransaction.forberedForelopigRefusjonsvurdering(
             "Grunnlaget er endret eller forhåndsvarsel mangler. Hent saken på nytt og forhåndsvis vurderingen.",
         ))
     }
-    val godkjentBelopOre = when (gyldig.utfall) {
-        Refusjonsutfall.GODKJENN -> krav.belopOre
-        Refusjonsutfall.GODKJENN_REDUSERT -> checkNotNull(gyldig.godkjentBelopKroner) * 100
-        Refusjonsutfall.AVSLAA -> 0L
+    val godkjentBelopKroner = when (gyldig.utfall) {
+        Refusjonsutfall.GODKJENN -> krav.belopKroner
+        Refusjonsutfall.GODKJENN_REDUSERT -> checkNotNull(gyldig.godkjentBelopKroner)
+        Refusjonsutfall.AVSLAA -> 0
     }
-    if (gyldig.utfall == Refusjonsutfall.GODKJENN_REDUSERT && godkjentBelopOre >= krav.belopOre) {
+    if (gyldig.utfall == Refusjonsutfall.GODKJENN_REDUSERT && godkjentBelopKroner >= krav.belopKroner) {
         throw UgyldigInputException("godkjentBelopKroner", "må være lavere enn beløpet i refusjonskravet")
     }
-    val innvilgetBelopOre = hentInnvilgetBelopKroner(sakId)?.toLong()?.times(100)
-    if (innvilgetBelopOre == null || godkjentBelopOre > innvilgetBelopOre) {
+    val innvilgetBelopKroner = hentInnvilgetBelopKroner(sakId)
+    if (innvilgetBelopKroner == null || godkjentBelopKroner > innvilgetBelopKroner) {
         return ForberedtRefusjonsvurdering.Avvist(
             resultat(HttpStatusCode.Conflict, BELOP_OVER_TILSKUDD, "Beløpet er høyere enn innvilget tilskudd"),
         )
@@ -434,9 +434,9 @@ internal fun JdbcTransaction.forberedForelopigRefusjonsvurdering(
             sakId = sakId.toString(),
             soknadId = sak[SakTable.soknadId].toString(),
             utfall = gyldig.utfall.tilDomain(),
-            kravBelop = krav.belopOre,
-            godkjentBelop = godkjentBelopOre,
-            innvilgetBelop = innvilgetBelopOre,
+            kravBelop = krav.belopKroner,
+            godkjentBelop = godkjentBelopKroner,
+            innvilgetBelop = innvilgetBelopKroner,
             begrunnelseArbeidsgiver = gyldig.begrunnelseArbeidsgiver,
             innstiltAvIdent = navIdent,
             innstiltAvNavn = navn,
@@ -525,7 +525,7 @@ internal fun JdbcTransaction.publiserRefusjonsvedtak(
             sakId = sakId.toString(),
             soknadId = sak[SakTable.soknadId].toString(),
             forelopigVurderingVersjon = vurdering.versjon,
-            godkjentBelop = vurdering.godkjentBelopOre,
+            godkjentBelop = vurdering.godkjentBelopKroner,
             utfall = vurdering.utfall.tilDomain(),
             fattetAvIdent = navIdent,
             fattetAvNavn = navn,

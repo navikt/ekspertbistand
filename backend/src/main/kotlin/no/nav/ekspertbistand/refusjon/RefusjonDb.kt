@@ -33,7 +33,7 @@ import java.util.UUID
 @OptIn(kotlin.time.ExperimentalTime::class)
 object RefusjonskravTable : UUIDTable("refusjonskrav") {
     val sakId = javaUUID("sak_id")
-    val belopOre = long("belop_ore")
+    val belop = integer("belop")
     val status = text("status")
     val opprettet = timestamp("opprettet").defaultExpression(CurrentTimestamp)
     val arsaker = array<String>("arsaker").nullable()
@@ -69,7 +69,7 @@ class RefusjonDb(private val database: Database) {
         soknadId: UUID,
         virksomhetsnummer: String,
         innsendtAv: String,
-        belopOre: Long,
+        belopKroner: Int,
         filer: List<RefusjonsfilInput>,
     ): UUID = transaction(database) {
         val sakId = hentGodkjentSakIdForUpdate(soknadId)
@@ -80,7 +80,7 @@ class RefusjonDb(private val database: Database) {
             throw RefusjonskravFinnesAlleredeException()
         }
         val maksBelopKroner = hentInnvilgetBelopKroner(sakId) ?: throw InnvilgetBelopManglerException()
-        if (belopOre > maksBelopKroner.toLong() * 100) {
+        if (belopKroner > maksBelopKroner) {
             throw BelopOverInnvilgetException(maksBelopKroner)
         }
         registrerRefusjonskrav(
@@ -88,7 +88,7 @@ class RefusjonDb(private val database: Database) {
             soknadId,
             virksomhetsnummer,
             innsendtAv,
-            belopOre,
+            belopKroner,
             maksBelopKroner,
             filer,
         )
@@ -156,7 +156,7 @@ class RefusjonDb(private val database: Database) {
             vurdertAvIdent = krav[RefusjonskravTable.vurdertAvIdent],
             vurdertAvNavn = krav[RefusjonskravTable.vurdertAvNavn],
             vurdertTidspunkt = krav[RefusjonskravTable.vurdertTidspunkt]?.toString(),
-            belopKroner = krav[RefusjonskravTable.belopOre] / 100,
+            belopKroner = krav[RefusjonskravTable.belop],
             opprettet = krav[RefusjonskravTable.opprettet].toString(),
             // TODO: hent kontonummer fra SOKOS. Lagres ikke lokalt.
             kontonummer = null,
@@ -229,7 +229,7 @@ internal fun JdbcTransaction.registrerRefusjonskrav(
     soknadId: UUID,
     virksomhetsnummer: String,
     innsendtAv: String,
-    belopOre: Long,
+    belopKroner: Int,
     innvilgetBelopKroner: Int,
     filer: List<RefusjonsfilInput>,
 ): UUID {
@@ -238,7 +238,7 @@ internal fun JdbcTransaction.registrerRefusjonskrav(
         listOf(RefusjonskravTable.id, RefusjonskravTable.opprettet)
     ) {
         it[RefusjonskravTable.sakId] = sakId
-        it[RefusjonskravTable.belopOre] = belopOre
+        it[belop] = belopKroner
         it[status] = "MOTTATT"
     }.single()
     val refusjonskravId = refusjonskrav[RefusjonskravTable.id].value
@@ -266,7 +266,7 @@ internal fun JdbcTransaction.registrerRefusjonskrav(
             soknadId = soknadId.toString(),
             virksomhetsnummer = virksomhetsnummer,
             innsendtAv = innsendtAv,
-            belopOre = belopOre,
+            belop = belopKroner,
             innvilgetBelopKroner = innvilgetBelopKroner,
             vedlegg = vedlegg,
             tidspunkt = opprettet,
@@ -304,7 +304,7 @@ data class RefusjonskravStatus(
     val vurdertAvIdent: String?,
     val vurdertAvNavn: String?,
     val vurdertTidspunkt: String?,
-    val belopKroner: Long,
+    val belopKroner: Int,
     val opprettet: String,
     val kontonummer: String?,
     val vedlegg: List<RefusjonsvedleggMeta>,

@@ -81,7 +81,7 @@ class RefusjonsforhandsvarselApiTest {
             SluttrapportTable.insert { it[sakId] = sak.sakId; it[status] = SluttrapportStatus.BEKREFTET.name }
         }
         val kravId = RefusjonDb(database).lagreRefusjonskrav(
-            sak.soknadId, orgnr, "42", 50_000, listOf(RefusjonsfilInput("faktura.pdf", pdf)),
+            sak.soknadId, orgnr, "42", 500, listOf(RefusjonsfilInput("faktura.pdf", pdf)),
         )
         transaction(database) {
             RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {

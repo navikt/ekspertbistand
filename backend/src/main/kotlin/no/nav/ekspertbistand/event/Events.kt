@@ -418,6 +418,7 @@ sealed interface EventData {
      *
      * Publiseres av [no.nav.ekspertbistand.refusjon.RefusjonDb.registrerRefusjonskrav] i samme
      * transaksjon som lagringen. [SkrivSaksloggForRefusjonskrav] publiserer [SakOppdatert].
+     * [belop] er i hele kroner.
      * [innsendtAv] er fødselsnummer og skal aldri logges. Filinnholdet ligger i vedlegg-tabellen.
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
@@ -431,7 +432,7 @@ sealed interface EventData {
         val soknadId: String,
         val virksomhetsnummer: String,
         val innsendtAv: String,
-        val belopOre: Long,
+        val belop: Int,
         val innvilgetBelopKroner: Int,
         val vedlegg: List<VedleggDomain>,
         val tidspunkt: Instant,
@@ -487,7 +488,7 @@ sealed interface EventData {
     /**
      * Saksbehandler har godkjent refusjonskravet foreløpig og sendt det til beslutter.
      *
-     * Beløpene er i øre: [kravBelop] er kravets beløp, [godkjentBelop] er det saksbehandler godkjenner
+     * Beløpene er i hele kroner: [kravBelop] er kravets beløp, [godkjentBelop] er det saksbehandler godkjenner
      * (alltid lik [kravBelop] så langt) og [innvilgetBelop] er innvilget tilskudd på søknaden.
      * Identer, navn og beløp skal ikke logges utenfor teamLog. Se `specifications/godkjenn_refusjonskrav.md`.
      *
@@ -503,9 +504,9 @@ sealed interface EventData {
         val sakId: String,
         val soknadId: String,
         val utfall: RefusjonsutfallDomain,
-        val kravBelop: Long,
-        val godkjentBelop: Long,
-        val innvilgetBelop: Long,
+        val kravBelop: Int,
+        val godkjentBelop: Int,
+        val innvilgetBelop: Int,
         val innstiltAvIdent: String,
         val innstiltAvNavn: String,
         val tidspunkt: Instant,
@@ -528,7 +529,7 @@ sealed interface EventData {
                     require(!begrunnelseArbeidsgiver.isNullOrBlank() && begrunnelseArbeidsgiver.length <= 4000)
                 }
                 RefusjonsutfallDomain.AVSLAA -> {
-                    require(godkjentBelop == 0L)
+                    require(godkjentBelop == 0)
                     require(forhandsvarselId != null)
                     require(!begrunnelseArbeidsgiver.isNullOrBlank() && begrunnelseArbeidsgiver.length <= 4000)
                 }
@@ -566,7 +567,7 @@ sealed interface EventData {
     }
 
     /**
-     * Beslutter har godkjent refusjonskravet. [godkjentBelop] er i øre og er beløpet som skal
+     * Beslutter har godkjent refusjonskravet. [godkjentBelop] er i hele kroner og er beløpet som skal
      * utbetales, slik at utbetalingen ikke trenger å lese projeksjoner.
      * Se `specifications/godkjenn_refusjonskrav.md`.
      *
@@ -582,7 +583,7 @@ sealed interface EventData {
         val sakId: String,
         val soknadId: String,
         val forelopigVurderingVersjon: Int,
-        val godkjentBelop: Long,
+        val godkjentBelop: Int,
         val fattetAvIdent: String,
         val fattetAvNavn: String,
         val tidspunkt: Instant,

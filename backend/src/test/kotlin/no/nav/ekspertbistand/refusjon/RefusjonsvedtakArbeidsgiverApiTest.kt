@@ -93,7 +93,7 @@ class RefusjonsvedtakArbeidsgiverApiTest {
                     it[versjon] = 2
                     it[eventId] = 3
                     it[utfall] = Refusjonsutfall.GODKJENN.name
-                    it[godkjentBelop] = 100_000
+                    it[godkjentBelop] = 1_000
                     it[innstiltAvIdent] = "Z333333"
                     it[innstiltAvNavn] = "Feil saksbehandler"
                     it[sendtTidspunkt] = tidspunkt
@@ -204,7 +204,7 @@ class RefusjonsvedtakArbeidsgiverApiTest {
             }
             RefusjonskravTable.insert {
                 it[sakId] = sak.sakId
-                it[belopOre] = 100_000
+                it[belop] = 1_000
                 it[status] = RefusjonskravStatuskode.MOTTATT.name
                 it[opprettet] = Clock.System.now() + 1.days
             }
@@ -241,7 +241,7 @@ class RefusjonsvedtakArbeidsgiverApiTest {
             lagreFattetVedtak(sak.sakId, ForelopigUtfall.INNVILGE, 1000)
         }
         val kravId = RefusjonDb(database).lagreRefusjonskrav(
-            sak.soknadId, orgnr, "42", 100_000, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
+            sak.soknadId, orgnr, "42", 1_000, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
         )
         transaction(database) {
             val vurderingId = ForelopigRefusjonsvurderingTable.insert {
@@ -249,7 +249,7 @@ class RefusjonsvedtakArbeidsgiverApiTest {
                 it[versjon] = 1
                 it[eventId] = 1
                 it[ForelopigRefusjonsvurderingTable.utfall] = utfall.name
-                it[godkjentBelop] = if (utfall == Refusjonsutfall.GODKJENN) 100_000 else 80_000
+                it[godkjentBelop] = if (utfall == Refusjonsutfall.GODKJENN) 1_000 else 800
                 it[begrunnelseArbeidsgiver] =
                     if (utfall == Refusjonsutfall.GODKJENN_REDUSERT) "Dette er den godkjente begrunnelsen." else null
                 it[innstiltAvIdent] = "Z111111"
@@ -260,7 +260,7 @@ class RefusjonsvedtakArbeidsgiverApiTest {
                 it[refusjonskravId] = kravId
                 it[forelopigRefusjonsvurderingId] = vurderingId
                 it[RefusjonsvedtakTable.utfall] = utfall.name
-                it[godkjentBelop] = if (utfall == Refusjonsutfall.GODKJENN) 100_000 else 80_000
+                it[godkjentBelop] = if (utfall == Refusjonsutfall.GODKJENN) 1_000 else 800
                 it[fattetAvIdent] = "Z222222"
                 it[fattetAvNavn] = "Beslutter"
                 it[fattetTidspunkt] = tidspunkt

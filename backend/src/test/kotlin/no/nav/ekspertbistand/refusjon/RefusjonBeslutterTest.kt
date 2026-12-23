@@ -51,7 +51,7 @@ class RefusjonBeslutterTest {
     private fun opprett(
         database: Database,
         sluttrapport: SluttrapportStatus?,
-        belopOre: Long,
+        belopKroner: Int,
         kravStatus: RefusjonskravStatuskode,
     ): Pair<LagretSak, UUID> {
         val sak = lagreSoknadOgSak(database, behandlendeEnhet = "1234")
@@ -69,7 +69,7 @@ class RefusjonBeslutterTest {
             }
         }
         val kravId = RefusjonDb(database).lagreRefusjonskrav(
-            sak.soknadId, "987654321", "42", belopOre, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
+            sak.soknadId, "987654321", "42", belopKroner, listOf(RefusjonsfilInput("faktura.pdf", byteArrayOf(1))),
         )
         transaction(database) {
             RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[status] = kravStatus.name }
@@ -140,7 +140,7 @@ class RefusjonBeslutterTest {
     @Test
     fun `godkjenning går via beslutter til GODKJENT`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 500, RefusjonskravStatuskode.KONTROLLERT)
         sendOgTildel(database, sak, kravId, 100L)
         assertEquals(RefusjonskravStatuskode.TIL_BESLUTNING, status(database, kravId))
 
@@ -150,7 +150,7 @@ class RefusjonBeslutterTest {
 
         assertEquals(HttpStatusCode.Accepted, godkjenn(database, sak, kravId, 1, beslutter).status)
         val event = sisteEvent<EventData.RefusjonskravGodkjent>(database)
-        assertEquals(50_000, event.godkjentBelop)
+        assertEquals(500, event.godkjentBelop)
         val handler = GodkjennRefusjonskrav(database)
         assertIs<EventHandledResult.Success>(handler.handle(Event(200L, event)))
         assertIs<EventHandledResult.Success>(handler.handle(Event(200L, event)))
@@ -159,7 +159,7 @@ class RefusjonBeslutterTest {
             val vedtak = assertNotNull(hentRefusjonsvedtak(kravId))
             assertEquals(1, vedtak.forelopigVurderingVersjon)
             assertEquals(Refusjonsutfall.GODKJENN, vedtak.utfall)
-            assertEquals(50_000, vedtak.godkjentBelopOre)
+            assertEquals(500, vedtak.godkjentBelopKroner)
         }
         assertEquals(REFUSJONSKRAV_ENDRET, godkjenn(database, sak, kravId, 1, beslutter).kode)
     }
@@ -167,7 +167,7 @@ class RefusjonBeslutterTest {
     @Test
     fun `retur setter kravet tilbake til KONTROLLERT og gir ny versjon`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 500, RefusjonskravStatuskode.KONTROLLERT)
         sendOgTildel(database, sak, kravId, 100L)
 
         assertEquals(HttpStatusCode.Accepted, returner(database, sak, kravId, 1, beslutter).status)
@@ -198,7 +198,7 @@ class RefusjonBeslutterTest {
         (listOf(null) + SluttrapportStatus.entries.filter { it != SluttrapportStatus.BEKREFTET }).forEach { status ->
             testApplicationWithDatabase { db ->
                 val database = db.config.jdbcDatabase
-                val (sak, kravId) = opprett(database, status, 50_000, RefusjonskravStatuskode.KONTROLLERT)
+                val (sak, kravId) = opprett(database, status, 500, RefusjonskravStatuskode.KONTROLLERT)
                 assertEquals(SLUTTRAPPORT_IKKE_BEKREFTET, sendTilBeslutter(database, sak, kravId, saksbehandler).kode)
             }
         }
@@ -207,17 +207,17 @@ class RefusjonBeslutterTest {
     @Test
     fun `sending til beslutter krever kontrollert krav`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.MOTTATT)
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 500, RefusjonskravStatuskode.MOTTATT)
         assertEquals(REFUSJONSKRAV_ENDRET, sendTilBeslutter(database, sak, kravId, saksbehandler).kode)
     }
 
     @Test
     fun `sending til beslutter avvises ved for høyt beløp, feil saksbehandler og Arena-sak`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 500, RefusjonskravStatuskode.KONTROLLERT)
         // Innsendingen stopper for høye beløp, så vakten testes ved at kravet endres etterpå.
         transaction(database) {
-            RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[belopOre] = 100_001 }
+            RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[belop] = 1_001 }
         }
         assertEquals(BELOP_OVER_TILSKUDD, sendTilBeslutter(database, sak, kravId, saksbehandler).kode)
         assertEquals(HttpStatusCode.Forbidden, sendTilBeslutter(database, sak, kravId, "Z999999").status)
@@ -242,7 +242,7 @@ class RefusjonBeslutterTest {
     @Test
     fun `redusert vurdering krever positivt beløp og begrunnelse`() {
         val gyldig = ForelopigRefusjonsvurderingRequest(Refusjonsutfall.GODKJENN_REDUSERT, 300, " Fordi. ")
-        listOf(null, 0L, -1L, Long.MAX_VALUE).forEach { belop ->
+        listOf(null, 0, -1).forEach { belop ->
             assertFailsWith<UgyldigInputException> {
                 validerForelopigRefusjonsvurdering(gyldig.copy(godkjentBelopKroner = belop))
             }
@@ -266,23 +266,23 @@ class RefusjonBeslutterTest {
     @Test
     fun `redusert beløp må være under kravet og innenfor tilskuddet`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 500, RefusjonskravStatuskode.KONTROLLERT)
         val antallEventer = transaction(database) { QueuedEvents.selectAll().count() }
-        fun forbered(belop: Long) = transaction(database) {
+        fun forbered(belop: Int) = transaction(database) {
             forberedForelopigRefusjonsvurdering(
                 sak.sakId, kravId,
                 ForelopigRefusjonsvurderingRequest(Refusjonsutfall.GODKJENN_REDUSERT, belop, "Dokumenterte utgifter."),
                 saksbehandler, "Saksbehandler", Clock.System.now(),
             )
         }
-        listOf(500L, 501L).forEach { belop ->
+        listOf(500, 501).forEach { belop ->
             assertFailsWith<UgyldigInputException> { forbered(belop) }
         }
         transaction(database) {
-            RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[belopOre] = 150_000 }
+            RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) { it[belop] = 1_500 }
         }
         assertEquals(BELOP_OVER_TILSKUDD, assertIs<ForberedtRefusjonsvurdering.Avvist>(forbered(1001)).resultat.kode)
-        assertEquals(100_000, assertIs<ForberedtRefusjonsvurdering.Klar>(forbered(1000)).data.godkjentBelop)
+        assertEquals(1_000, assertIs<ForberedtRefusjonsvurdering.Klar>(forbered(1000)).data.godkjentBelop)
         assertEquals(RefusjonskravStatuskode.KONTROLLERT, status(database, kravId))
         transaction(database) { assertEquals(antallEventer, QueuedEvents.selectAll().count()) }
     }
@@ -290,8 +290,8 @@ class RefusjonBeslutterTest {
     @Test
     fun `redusert vurdering bevares gjennom retur og nytt vedtak`() = testApplicationWithDatabase { db ->
         val database = db.config.jdbcDatabase
-        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 50_000, RefusjonskravStatuskode.KONTROLLERT)
-        suspend fun send(belop: Long, begrunnelse: String, eventId: Long) {
+        val (sak, kravId) = opprett(database, SluttrapportStatus.BEKREFTET, 500, RefusjonskravStatuskode.KONTROLLERT)
+        suspend fun send(belop: Int, begrunnelse: String, eventId: Long) {
             assertEquals(HttpStatusCode.Accepted, transaction(database) {
                 publiserForelopigRefusjonsvurdering(
                     sak.sakId, kravId,
@@ -301,7 +301,7 @@ class RefusjonBeslutterTest {
             }.status)
             val event = sisteEvent<EventData.RefusjonskravSendtTilBeslutter>(database)
             assertEquals(RefusjonsutfallDomain.GODKJENN_REDUSERT, event.utfall)
-            assertEquals(belop * 100, event.godkjentBelop)
+            assertEquals(belop, event.godkjentBelop)
             assertEquals(begrunnelse, event.begrunnelseArbeidsgiver)
             assertIs<EventHandledResult.Success>(
                 LagreForelopigRefusjonsvurdering(database).handle(vurderingsEvent(database)),
@@ -319,7 +319,7 @@ class RefusjonBeslutterTest {
         assertEquals(REFUSJONSVURDERING_ENDRET, godkjenn(database, sak, kravId, 1, beslutter).kode)
         assertEquals(HttpStatusCode.Accepted, godkjenn(database, sak, kravId, 2, beslutter).status)
         val event = sisteEvent<EventData.RefusjonskravGodkjent>(database)
-        assertEquals(25_000, event.godkjentBelop)
+        assertEquals(250, event.godkjentBelop)
         assertEquals(RefusjonsutfallDomain.GODKJENN_REDUSERT, event.utfall)
         val handler = GodkjennRefusjonskrav(database)
         assertIs<EventHandledResult.Success>(handler.handle(Event(504L, event)))
@@ -330,7 +330,7 @@ class RefusjonBeslutterTest {
             assertEquals("Ny begrunnelse.", vurdering.begrunnelseArbeidsgiver)
             val vedtak = assertNotNull(hentRefusjonsvedtak(kravId))
             assertEquals(Refusjonsutfall.GODKJENN_REDUSERT, vedtak.utfall)
-            assertEquals(25_000, vedtak.godkjentBelopOre)
+            assertEquals(250, vedtak.godkjentBelopKroner)
             assertEquals("GODKJENN_REDUSERT", RefusjonsvedtakTable.selectAll().single()[RefusjonsvedtakTable.utfall])
         }
         assertEquals(RefusjonskravStatuskode.GODKJENT, status(database, kravId))

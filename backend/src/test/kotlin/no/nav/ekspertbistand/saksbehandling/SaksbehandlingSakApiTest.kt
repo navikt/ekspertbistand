@@ -1781,7 +1781,7 @@ class SaksbehandlingSakApiTest {
         transaction(db.config.jdbcDatabase) {
             RefusjonskravTable.insert {
                 it[RefusjonskravTable.sakId] = sakId
-                it[RefusjonskravTable.belopOre] = 999900
+                it[RefusjonskravTable.belop] = 9999
                 it[RefusjonskravTable.status] = status
                 it[RefusjonskravTable.opprettet] = opprettet
             }

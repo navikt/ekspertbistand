@@ -42,8 +42,7 @@ object ForelopigRefusjonsvurderingTable : Table("forelopig_refusjonsvurdering") 
     val versjon = integer("versjon")
     val eventId = long("event_id")
     val utfall = text("utfall")
-    /** I øre. */
-    val godkjentBelop = long("godkjent_belop")
+    val godkjentBelop = integer("godkjent_belop")
     val begrunnelseArbeidsgiver = text("begrunnelse_arbeidsgiver").nullable()
     val innstiltAvIdent = text("innstilt_av_ident")
     val innstiltAvNavn = text("innstilt_av_navn")
@@ -59,8 +58,7 @@ object RefusjonsvedtakTable : Table("refusjonsvedtak") {
     val refusjonskravId = javaUUID("refusjonskrav_id")
     val forelopigRefusjonsvurderingId = long("forelopig_refusjonsvurdering_id")
     val utfall = text("utfall")
-    /** I øre. */
-    val godkjentBelop = long("godkjent_belop")
+    val godkjentBelop = integer("godkjent_belop")
     val fattetAvIdent = text("fattet_av_ident")
     val fattetAvNavn = text("fattet_av_navn")
     val fattetTidspunkt = timestamp("fattet_tidspunkt")
@@ -90,7 +88,7 @@ data class ForelopigRefusjonsvurdering(
     val id: Long,
     val versjon: Int,
     val utfall: Refusjonsutfall,
-    val godkjentBelopOre: Long,
+    val godkjentBelopKroner: Int,
     val begrunnelseArbeidsgiver: String?,
     val innstiltAvIdent: String,
     val innstiltAvNavn: String,
@@ -110,7 +108,7 @@ data class RefusjonRetur(
 data class Refusjonsvedtak(
     val forelopigVurderingVersjon: Int,
     val utfall: Refusjonsutfall,
-    val godkjentBelopOre: Long,
+    val godkjentBelopKroner: Int,
     val fattetAvNavn: String,
     val fattetTidspunkt: Instant,
     val begrunnelseArbeidsgiver: String?,
@@ -119,9 +117,9 @@ data class Refusjonsvedtak(
 @OptIn(ExperimentalTime::class)
 data class RefusjonsvedtakArbeidsgiver(
     val utfall: Refusjonsutfall,
-    val godkjentBelopOre: Long,
+    val godkjentBelopKroner: Int,
     val fattetTidspunkt: Instant,
-    val kravBelopOre: Long,
+    val kravBelopKroner: Int,
     val begrunnelseArbeidsgiver: String?,
     val saksbehandlerNavn: String,
 )
@@ -132,7 +130,7 @@ data class RefusjonskravBeslutning(
     val sakId: UUID,
     val status: RefusjonskravStatuskode,
     val erNyeste: Boolean,
-    val belopOre: Long,
+    val belopKroner: Int,
     val beslutterIdent: String?,
     val beslutterNavn: String?,
     val sisteVurdering: ForelopigRefusjonsvurdering?,
@@ -191,7 +189,7 @@ fun hentRefusjonskravBeslutning(sakId: UUID, kravId: UUID): RefusjonskravBeslutn
         .select(
             RefusjonskravTable.sakId,
             RefusjonskravTable.status,
-            RefusjonskravTable.belopOre,
+            RefusjonskravTable.belop,
             RefusjonskravTable.beslutterIdent,
             RefusjonskravTable.beslutterNavn,
         )
@@ -203,7 +201,7 @@ fun hentRefusjonskravBeslutning(sakId: UUID, kravId: UUID): RefusjonskravBeslutn
         sakId = sakId,
         status = RefusjonskravStatuskode.valueOf(krav[RefusjonskravTable.status]),
         erNyeste = hentNyesteRefusjonskrav(sakId)?.get(RefusjonskravTable.id)?.value == kravId,
-        belopOre = krav[RefusjonskravTable.belopOre],
+        belopKroner = krav[RefusjonskravTable.belop],
         beslutterIdent = krav[RefusjonskravTable.beslutterIdent],
         beslutterNavn = krav[RefusjonskravTable.beslutterNavn],
         sisteVurdering = hentSisteForelopigRefusjonsvurdering(kravId),
@@ -229,7 +227,7 @@ fun hentSisteForelopigRefusjonsvurderinger(kravIder: Collection<UUID>): Map<UUID
                 id = rad[ForelopigRefusjonsvurderingTable.id],
                 versjon = rad[ForelopigRefusjonsvurderingTable.versjon],
                 utfall = Refusjonsutfall.valueOf(rad[ForelopigRefusjonsvurderingTable.utfall]),
-                godkjentBelopOre = rad[ForelopigRefusjonsvurderingTable.godkjentBelop],
+                godkjentBelopKroner = rad[ForelopigRefusjonsvurderingTable.godkjentBelop],
                 begrunnelseArbeidsgiver = rad[ForelopigRefusjonsvurderingTable.begrunnelseArbeidsgiver],
                 innstiltAvIdent = rad[ForelopigRefusjonsvurderingTable.innstiltAvIdent],
                 innstiltAvNavn = rad[ForelopigRefusjonsvurderingTable.innstiltAvNavn],
@@ -303,7 +301,7 @@ fun hentRefusjonsvedtak(kravId: UUID): Refusjonsvedtak? =
             Refusjonsvedtak(
                 forelopigVurderingVersjon = it[ForelopigRefusjonsvurderingTable.versjon],
                 utfall = Refusjonsutfall.valueOf(it[RefusjonsvedtakTable.utfall]),
-                godkjentBelopOre = it[RefusjonsvedtakTable.godkjentBelop],
+                godkjentBelopKroner = it[RefusjonsvedtakTable.godkjentBelop],
                 fattetAvNavn = it[RefusjonsvedtakTable.fattetAvNavn],
                 fattetTidspunkt = it[RefusjonsvedtakTable.fattetTidspunkt],
                 begrunnelseArbeidsgiver = it[ForelopigRefusjonsvurderingTable.begrunnelseArbeidsgiver],
@@ -346,9 +344,9 @@ fun hentRefusjonsvedtakForArbeidsgiver(soknadId: UUID): RefusjonsvedtakArbeidsgi
         ?.let {
             RefusjonsvedtakArbeidsgiver(
                 utfall = Refusjonsutfall.valueOf(it[RefusjonsvedtakTable.utfall]),
-                godkjentBelopOre = it[RefusjonsvedtakTable.godkjentBelop],
+                godkjentBelopKroner = it[RefusjonsvedtakTable.godkjentBelop],
                 fattetTidspunkt = it[RefusjonsvedtakTable.fattetTidspunkt],
-                kravBelopOre = krav[RefusjonskravTable.belopOre],
+                kravBelopKroner = krav[RefusjonskravTable.belop],
                 begrunnelseArbeidsgiver = it[ForelopigRefusjonsvurderingTable.begrunnelseArbeidsgiver],
                 saksbehandlerNavn = it[ForelopigRefusjonsvurderingTable.innstiltAvNavn],
             )
@@ -478,7 +476,7 @@ private fun lagreEndeligRefusjonsvedtak(
     tidspunkt: Instant,
     eventId: Long,
     utfall: Refusjonsutfall,
-    godkjentBelop: Long,
+    godkjentBelop: Int,
 ): Boolean {
     val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return false
     when (refusjonBeslutningHindring(krav, versjon, fattetAvIdent, fattetAvIdent)) {
@@ -492,7 +490,7 @@ private fun lagreEndeligRefusjonsvedtak(
         RefusjonBeslutningHindring.IKKE_BESLUTTER -> return false
     }
     val vurdering = krav.sisteVurdering ?: return false
-    if (vurdering.utfall != utfall || vurdering.godkjentBelopOre != godkjentBelop) return false
+    if (vurdering.utfall != utfall || vurdering.godkjentBelopKroner != godkjentBelop) return false
 
     val lagret = RefusjonsvedtakTable.insertIgnore {
         it[refusjonskravId] = kravId

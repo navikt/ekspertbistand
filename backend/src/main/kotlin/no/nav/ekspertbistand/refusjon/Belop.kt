@@ -1,12 +1,10 @@
 package no.nav.ekspertbistand.refusjon
 
 /**
- * Parser og validerer et refusjonsbeløp.
+ * Tolker og validerer et refusjonsbeløp. Alle beløp i ekspertbistand er i hele kroner,
+ * se `specifications/belop_hele_kroner.md`.
  *
- * Frontend sender hele kroner (heltall), men vi lagrer i øre (Long) for å unngå
- * flyttall og for å kunne støtte øre-presisjon senere uten datamodell-endring.
- *
- *  - Kun heltall kroner: "12500" -> 1_250_000 øre
+ *  - Kun heltall kroner: "12500" -> 12_500
  *  - Må være > 0 og <= MAKS_BELOP_KRONER
  *  - Ugyldig format (desimaler, tegn, tomt) kaster [UgyldigBelopException]
  */
@@ -14,7 +12,7 @@ const val MAKS_BELOP_KRONER: Int = 1_000_000
 
 class UgyldigBelopException(message: String) : IllegalArgumentException(message)
 
-fun belopKronerTilOre(input: String): Long {
+fun tolkBelopKroner(input: String): Int {
     val kroner = input.trim().toIntOrNull()
         ?: throw UgyldigBelopException("Beløpet må være et helt antall kroner: «$input»")
 
@@ -25,5 +23,5 @@ fun belopKronerTilOre(input: String): Long {
         throw UgyldigBelopException("Beløpet overstiger maksgrensen")
     }
 
-    return kroner.toLong() * 100
+    return kroner
 }
