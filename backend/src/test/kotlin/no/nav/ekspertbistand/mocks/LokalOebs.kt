@@ -47,6 +47,10 @@ private val intervall = 1.seconds
  * Simulerer VALP og OeBS lokalt og i mock-backenden, uten Kafka. Se
  * `specifications/sette_av_penger_oebs_vedtak.md`, 4.
  *
+ * En faktura med `gjorOppBestilling = true` gir både `FULLT_BETALT` på fakturaen og `OPPGJORT` på
+ * bestillingen, slik VALP gjør. Svarene ligger på hvert sitt topic, så outbox-id-en kan brukes som
+ * offset for begge.
+ *
  * Den ekte [OebsOutboxPoller] publiserer til en [MockProducer]. En egen løkke svarer på hver
  * publiserte outbox-rad gjennom den ekte [TiltaksokonomiConsumer.processRecord]. Svaret får
  * partisjon 0 og outbox-id som offset, så unik-indeksen på `oebs_mottatt_status` gjør det
@@ -86,7 +90,7 @@ private suspend fun svarPaaPubliserte(database: Database, consumer: Tiltaksokono
         OebsOutbox.selectAll()
             .where { OebsOutbox.status eq OutboxStatus.PUBLISHED }
             .orderBy(OebsOutbox.id)
-            .map { it[OebsOutbox.id] to simulertSvar(it[OebsOutbox.meldingJson]) }
+            .flatMap { rad -> simulertSvar(rad[OebsOutbox.meldingJson]).map { rad[OebsOutbox.id] to it } }
             .filterNot { (id, svar) -> (svar.topic to id) in besvarte }
     }
 
@@ -111,7 +115,7 @@ private suspend fun svarPaaPubliserte(database: Database, consumer: Tiltaksokono
 }
 
 @OptIn(ExperimentalTime::class)
-private fun simulertSvar(melding: OebsBestillingMelding): SimulertSvar {
+private fun simulertSvar(melding: OebsBestillingMelding): List<SimulertSvar> {
     fun bestilling(bestillingsnummer: String, status: BestillingStatusType) = SimulertSvar(
         meldingstype = melding.meldingstype,
         topic = BESTILLING_STATUS_TOPIC,
@@ -120,17 +124,27 @@ private fun simulertSvar(melding: OebsBestillingMelding): SimulertSvar {
         json = Json.encodeToString(BestillingStatus(bestillingsnummer, status, Clock.System.now())),
     )
     return when (melding) {
-        is OebsBestillingMelding.Bestilling -> bestilling(melding.payload.bestillingsnummer, BestillingStatusType.AKTIV)
-        is OebsBestillingMelding.Annullering -> bestilling(melding.payload.bestillingsnummer, BestillingStatusType.ANNULLERT)
-        is OebsBestillingMelding.GjorOppBestilling -> bestilling(melding.payload.bestillingsnummer, BestillingStatusType.OPPGJORT)
-        is OebsBestillingMelding.Faktura -> SimulertSvar(
-            meldingstype = melding.meldingstype,
-            topic = FAKTURA_STATUS_TOPIC,
-            referanse = melding.payload.fakturanummer,
-            status = FakturaStatusType.FULLT_BETALT.name,
-            json = Json.encodeToString(
-                FakturaStatus(melding.payload.fakturanummer, FakturaStatusType.FULLT_BETALT, Clock.System.now())
+        is OebsBestillingMelding.Bestilling ->
+            listOf(bestilling(melding.payload.bestillingsnummer, BestillingStatusType.AKTIV))
+        is OebsBestillingMelding.Annullering ->
+            listOf(bestilling(melding.payload.bestillingsnummer, BestillingStatusType.ANNULLERT))
+        is OebsBestillingMelding.GjorOppBestilling ->
+            listOf(bestilling(melding.payload.bestillingsnummer, BestillingStatusType.OPPGJORT))
+        is OebsBestillingMelding.Faktura -> listOfNotNull(
+            SimulertSvar(
+                meldingstype = melding.meldingstype,
+                topic = FAKTURA_STATUS_TOPIC,
+                referanse = melding.payload.fakturanummer,
+                status = FakturaStatusType.FULLT_BETALT.name,
+                json = Json.encodeToString(
+                    FakturaStatus(melding.payload.fakturanummer, FakturaStatusType.FULLT_BETALT, Clock.System.now())
+                ),
             ),
+            if (melding.payload.gjorOppBestilling) {
+                bestilling(melding.payload.bestillingsnummer, BestillingStatusType.OPPGJORT)
+            } else {
+                null
+            },
         )
     }
 }

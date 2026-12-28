@@ -6,6 +6,7 @@ import no.nav.ekspertbistand.event.EventHandledResult
 import no.nav.ekspertbistand.event.EventHandler
 import no.nav.ekspertbistand.event.IdempotencyGuard.Companion.idempotencyGuard
 import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
+import no.nav.ekspertbistand.event.publishEventQueue
 import no.nav.ekspertbistand.refusjon.godkjennRefusjonskrav
 import no.nav.ekspertbistand.saksbehandling.AktorRolle
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -15,8 +16,8 @@ import kotlin.time.ExperimentalTime
 
 /**
  * Sjekker status, versjon, beslutter og habilitet på nytt, lagrer vedtaket og setter kravet til `GODKJENT`.
- * Publiserer én [EventData.SakOppdatert] til saksloggen når kravet ble endret.
- * Se `specifications/godkjenn_refusjonskrav.md`.
+ * Publiserer [EventData.RefusjonsvedtakLagret] og én [EventData.SakOppdatert] til saksloggen når kravet ble
+ * endret, i samme transaksjon som vedtaket. Se `specifications/godkjenn_refusjonskrav.md`.
  */
 class GodkjennRefusjonskrav(private val database: Database) : EventHandler<EventData.RefusjonskravGodkjent> {
     override val id = "Godkjenn refusjonskrav"
@@ -37,7 +38,28 @@ class GodkjennRefusjonskrav(private val database: Database) : EventHandler<Event
             soknadId = data.soknadId,
             refusjonskravId = data.refusjonskravId,
             tidspunkt = data.tidspunkt,
-            lagre = { ider -> godkjennRefusjonskrav(ider.sakId, data, event.id) },
+            lagre = { ider ->
+                val vedtak = godkjennRefusjonskrav(ider.sakId, data, event.id)
+                if (vedtak != null) {
+                    publishEventQueue(
+                        EventData.RefusjonsvedtakLagret(
+                            refusjonsvedtakId = vedtak.id,
+                            refusjonskravId = data.refusjonskravId,
+                            sakId = data.sakId,
+                            soknadId = data.soknadId,
+                            utfall = data.utfall,
+                            godkjentBelop = data.godkjentBelop,
+                            innstiltAvIdent = vedtak.vurdering.innstiltAvIdent,
+                            innstiltAvNavn = vedtak.vurdering.innstiltAvNavn,
+                            innstiltTidspunkt = vedtak.vurdering.sendtTidspunkt,
+                            fattetAvIdent = data.fattetAvIdent,
+                            fattetAvNavn = data.fattetAvNavn,
+                            tidspunkt = data.tidspunkt,
+                        )
+                    )
+                }
+                vedtak != null
+            },
             sakslogg = {
                 EventData.SakOppdatert(
                     sakId = data.sakId,

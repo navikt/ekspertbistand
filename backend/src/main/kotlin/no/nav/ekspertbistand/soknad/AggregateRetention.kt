@@ -145,8 +145,8 @@ class AggregateRetention(private val database: Database) {
         }
 
         if (soknadId != null) {
-            // Cascade: sak, saksvilkar, sakslogg, sak_retur, forelopig_vedtak, vedtak, sak_bestilling, vedtaksbrev,
-            // refusjonskrav, sluttrapport, vedlegg og tiltakshistorikk_deltakelse.
+            // Cascade: sak, saksvilkar, sakslogg, sak_retur, forelopig_vedtak, vedtak, sak_bestilling, sak_faktura,
+            // vedtaksbrev, refusjonskrav med vurdering og vedtak, sluttrapport, vedlegg og tiltakshistorikk_deltakelse.
             update("DELETE FROM soknad WHERE id = ?::uuid", text)
         }
 

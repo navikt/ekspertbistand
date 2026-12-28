@@ -81,6 +81,10 @@ class RefusjonBeslutterTest {
         QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }.filterIsInstance<T>().last()
     }
 
+    private fun vedtakLagret(database: Database): List<EventData.RefusjonsvedtakLagret> = transaction(database) {
+        QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }.filterIsInstance<EventData.RefusjonsvedtakLagret>()
+    }
+
     private fun vurderingsEvent(database: Database): Event<EventData.RefusjonskravSendtTilBeslutter> = transaction(database) {
         val event = QueuedEvents.selectAll().orderBy(QueuedEvents.id).map { it.tilQueuedEvent() }
             .last { it.eventData is EventData.RefusjonskravSendtTilBeslutter }
@@ -152,6 +156,8 @@ class RefusjonBeslutterTest {
         val event = sisteEvent<EventData.RefusjonskravGodkjent>(database)
         assertEquals(500, event.godkjentBelop)
         val handler = GodkjennRefusjonskrav(database)
+        assertIs<EventHandledResult.Success>(handler.handle(Event(199L, event.copy(forelopigVurderingVersjon = 2))))
+        assertEquals(emptyList(), vedtakLagret(database), "avvist godkjenning publiserer ikke RefusjonsvedtakLagret")
         assertIs<EventHandledResult.Success>(handler.handle(Event(200L, event)))
         assertIs<EventHandledResult.Success>(handler.handle(Event(200L, event)))
         assertEquals(RefusjonskravStatuskode.GODKJENT, status(database, kravId))
@@ -161,6 +167,14 @@ class RefusjonBeslutterTest {
             assertEquals(Refusjonsutfall.GODKJENN, vedtak.utfall)
             assertEquals(500, vedtak.godkjentBelopKroner)
         }
+        val lagret = vedtakLagret(database).single()
+        assertEquals(transaction(database) { RefusjonsvedtakTable.selectAll().single()[RefusjonsvedtakTable.id] }, lagret.refusjonsvedtakId)
+        assertEquals(kravId.toString(), lagret.refusjonskravId)
+        assertEquals(RefusjonsutfallDomain.GODKJENN, lagret.utfall)
+        assertEquals(500, lagret.godkjentBelop)
+        assertEquals(saksbehandler, lagret.innstiltAvIdent)
+        assertEquals(beslutter, lagret.fattetAvIdent)
+        assertEquals(event.tidspunkt, lagret.tidspunkt)
         assertEquals(REFUSJONSKRAV_ENDRET, godkjenn(database, sak, kravId, 1, beslutter).kode)
     }
 

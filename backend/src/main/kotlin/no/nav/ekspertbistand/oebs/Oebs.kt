@@ -6,18 +6,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import no.nav.ekspertbistand.oebs.integration.AnnullerBestilling
+import no.nav.ekspertbistand.oebs.integration.BestillingStatusType
 import no.nav.ekspertbistand.oebs.integration.OebsBestillingMelding
 import no.nav.ekspertbistand.oebs.integration.OpprettBestilling
 import no.nav.ekspertbistand.oebs.integration.OpprettFaktura
 import no.nav.ekspertbistand.oebs.integration.TiltaksokonomiConsumer
 import no.nav.ekspertbistand.oebs.integration.TiltaksokonomiProducer
+import no.nav.ekspertbistand.oebs.model.OebsBestillingStatus
 import no.nav.ekspertbistand.oebs.model.OebsOutboxPoller
 import no.nav.ekspertbistand.oebs.model.lagreBestillingReferanse
 import no.nav.ekspertbistand.oebs.model.leggIOutbox
 import no.nav.ekspertbistand.oebs.model.nesteBestillingsnummer
 import no.nav.ekspertbistand.oebs.model.nesteFakturanummer
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import org.jetbrains.exposed.v1.jdbc.select
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import no.nav.ekspertbistand.oebs.integration.GjorOppBestilling as GjorOppBestillingPayload
@@ -71,6 +75,16 @@ class OebsKlient {
         leggIOutbox(OebsBestillingMelding.Faktura(bygg(fakturanummer)))
         return fakturanummer
     }
+
+    /**
+     * Siste status VALP har meldt for [bestillingsnummer], eller null når vi ikke har fått noen. Leser
+     * `oebs_bestilling_status`, som holder siste status per nummer.
+     */
+    fun JdbcTransaction.bestillingStatus(bestillingsnummer: String): BestillingStatusType? =
+        OebsBestillingStatus.select(OebsBestillingStatus.status)
+            .where { OebsBestillingStatus.bestillingsnummer eq bestillingsnummer }
+            .singleOrNull()
+            ?.let { BestillingStatusType.valueOf(it[OebsBestillingStatus.status]) }
 
     /** Annullerer en eksisterende bestilling. */
     fun JdbcTransaction.annullerBestilling(annullering: AnnullerBestilling) {

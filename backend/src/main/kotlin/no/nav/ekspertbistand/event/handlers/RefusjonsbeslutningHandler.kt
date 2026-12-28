@@ -13,6 +13,7 @@ import no.nav.ekspertbistand.saksbehandling.SakTable
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
@@ -41,7 +42,7 @@ internal inline fun <reified H : EventHandler<T>, T : EventData> H.handterRefusj
     soknadId: String,
     refusjonskravId: String,
     tidspunkt: Instant,
-    crossinline lagre: (RefusjonsbeslutningIder) -> Boolean,
+    crossinline lagre: JdbcTransaction.(RefusjonsbeslutningIder) -> Boolean,
     crossinline sakslogg: () -> EventData.SakOppdatert,
 ): EventHandledResult {
     if (guard.isGuarded(event.id, subtask)) return success()

@@ -294,6 +294,7 @@ class RefusjonsforhandsvarselTest {
             assertEquals(0, hentRefusjonsvedtak(kravId)?.godkjentBelopKroner)
             assertEquals(Refusjonsutfall.AVSLAA, hentRefusjonsvedtakForArbeidsgiver(sak.soknadId)?.utfall)
             assertTrue(QueuedEvents.selectAll().none { it.tilQueuedEvent().eventData is EventData.RefusjonskravGodkjent })
+            assertTrue(QueuedEvents.selectAll().none { it.tilQueuedEvent().eventData is EventData.RefusjonsvedtakLagret })
             assertTrue(hentMottatteInnsendinger(listOf(sak.sakId))[sak.sakId]?.refusjonskrav == null)
         }
     }

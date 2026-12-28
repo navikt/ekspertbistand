@@ -225,11 +225,17 @@ uttømmende `tilDomain()` uten `else`.
 | `RefusjonskravSendtTilBeslutter` | `refusjonskravId`, `sakId`, `soknadId`, `utfall` (`RefusjonsutfallDomain.GODKJENN`), `kravBelop`, `godkjentBelop`, `innvilgetBelop`, `innstiltAvIdent`, `innstiltAvNavn`, `tidspunkt` |
 | `RefusjonskravTildeltBeslutter` | `refusjonskravId`, `sakId`, `soknadId`, `beslutterIdent`, `beslutterNavn`, `tidspunkt` |
 | `RefusjonskravGodkjent` | `refusjonskravId`, `sakId`, `soknadId`, `forelopigVurderingVersjon`, `godkjentBelop`, `fattetAvIdent`, `fattetAvNavn`, `tidspunkt` |
+| `RefusjonsvedtakLagret` | `refusjonsvedtakId`, `refusjonskravId`, `sakId`, `soknadId`, `utfall`, `godkjentBelop`, `innstiltAvIdent`, `innstiltAvNavn`, `innstiltTidspunkt`, `fattetAvIdent`, `fattetAvNavn`, `tidspunkt` |
 | `RefusjonskravReturnert` | `refusjonskravId`, `sakId`, `soknadId`, `forelopigVurderingVersjon`, `aarsaker` (`ReturArsakDomain`), `forklaring`, `returnertAvIdent`, `returnertAvNavn`, `tidspunkt` |
 
 `aggregateRootId` er `soknadId`, som for de andre sakseventene.
 `RefusjonskravGodkjent` har beløpet, slik at utbetalingen (kort 679) ikke
 trenger å lese projeksjoner.
+
+`GodkjennRefusjonskrav` publiserer `RefusjonsvedtakLagret` i samme transaksjon
+som vedtaket, og bare når vedtaket ble lagret. Konsumenten er
+`FakturerRefusjonIOebs`, som fakturerer i OeBS. Se
+[`fakturere_oebs_refusjon_godkjent.md`](fakturere_oebs_refusjon_godkjent.md).
 
 Handlere:
 

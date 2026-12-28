@@ -46,6 +46,7 @@ class EventDataAggregateRootIdTest {
             TestEventData.refusjonskravSendtTilBeslutter to soknadRoot,
             TestEventData.refusjonskravTildeltBeslutter to soknadRoot,
             TestEventData.refusjonskravGodkjent to soknadRoot,
+            TestEventData.refusjonsvedtakLagret to soknadRoot,
             TestEventData.refusjonskravAvslatt to soknadRoot,
             TestEventData.refusjonskravForhandsvarselBestilt to soknadRoot,
             TestEventData.refusjonskravForhandsvarslet to soknadRoot,

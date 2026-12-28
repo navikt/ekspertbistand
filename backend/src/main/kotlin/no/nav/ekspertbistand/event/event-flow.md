@@ -64,6 +64,7 @@ flowchart TD
     e_RefusjonskravReturnert(["RefusjonskravReturnert"]):::event
     e_RefusjonskravSendtTilBeslutter(["RefusjonskravSendtTilBeslutter"]):::event
     e_RefusjonskravTildeltBeslutter(["RefusjonskravTildeltBeslutter"]):::event
+    e_RefusjonsvedtakLagret(["RefusjonsvedtakLagret"]):::event
     e_SakFrigjort(["SakFrigjort"]):::event
     e_SakOppdatert(["SakOppdatert"]):::event
     e_SakOpprettet(["SakOpprettet"]):::event
@@ -110,6 +111,7 @@ flowchart TD
     h_DistribuerSoknadKopiDeltaker["DistribuerSoknadKopiDeltaker"]:::handler
     h_DistribuerVedtaksbrevDeltaker["DistribuerVedtaksbrevDeltaker"]:::handler
     h_EndreSaksnotat["EndreSaksnotat"]:::handler
+    h_FakturerRefusjonIOebs["FakturerRefusjonIOebs"]:::handler
     h_FattVedtak["FattVedtak"]:::handler
     h_FrigjoerSak["FrigjoerSak"]:::handler
     h_GodkjennRefusjonskrav["GodkjennRefusjonskrav"]:::handler
@@ -190,6 +192,8 @@ flowchart TD
     h_FattVedtak --> e_VedtakLagret
     s_ForelopigVedtakApi --> e_ForelopigVedtakSendtTilBeslutter
     h_FrigjoerSak --> e_SakOppdatert
+    h_GodkjennRefusjonskrav --> e_RefusjonsvedtakLagret
+    h_GodkjennRefusjonskrav --> e_SakOppdatert
     h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver --> e_AvsluttUtenVedtakBrevArbeidsgiverJournalfoert
     h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver --> e_SakOppdatert
     h_JournalfoerAvsluttUtenVedtakBrevDeltaker --> e_AvsluttUtenVedtakBrevDeltakerJournalfoert
@@ -272,6 +276,7 @@ flowchart TD
     e_SoknadKopiDeltakerJournalfoert --> h_DistribuerSoknadKopiDeltaker
     e_VedtaksbrevDeltakerJournalfoert --> h_DistribuerVedtaksbrevDeltaker
     e_SaksnotatEndret --> h_EndreSaksnotat
+    e_RefusjonsvedtakLagret --> h_FakturerRefusjonIOebs
     e_VedtakFattet --> h_FattVedtak
     e_SakFrigjort --> h_FrigjoerSak
     e_RefusjonskravGodkjent --> h_GodkjennRefusjonskrav
