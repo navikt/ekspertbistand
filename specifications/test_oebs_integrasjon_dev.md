@@ -244,8 +244,7 @@ Detaljene står i teamLogs.
 
 ### 4. Runde 2: faktura og oppgjør
 
-Vent med denne runden til OeBS sier at de er klare for faktura og oppgjør. Sjekk
-først at VALP fortsatt godtar `kid` (se *Kontraktsavvik*).
+Vent med denne runden til OeBS sier at de er klare for faktura og oppgjør.
 
 Runde 2 bruker bestillingen fra 1A, som er `AKTIV` hos VALP og i OeBS. Spør VALP
 om den ikke er det. Da sender du en ny bestilling først (kopi av 1A med
@@ -261,7 +260,11 @@ FROM (VALUES ('{
   "payload": {
     "fakturanummer": "E-2026/900001-1-1",
     "bestillingsnummer": "E-2026/900001-1",
-    "betalingsinformasjon": { "type": "BBAN", "kontonummer": "10002427740", "kid": null },
+    "betalingsinformasjon": {
+      "type": "BBAN",
+      "kontonummer": "10002427740",
+      "referanse": { "type": "MeldingTilMottaker", "melding": "Ekspertbistand test E-2026/900001-1-1" }
+    },
     "belop": 400,
     "periode": { "start": "2026-11-16", "slutt": "2026-12-01" },
     "behandletAv": { "type": "NAV_ANSATT", "navIdent": "Z993433" },
@@ -275,8 +278,9 @@ FROM (VALUES ('{
 }'::jsonb)) AS v(m);
 ```
 
-`beskrivelse` må være satt. VALP gjør `"kid": null` om til
-`MeldingTilMottaker` med `beskrivelse` som melding.
+Runde 2 ble kjørt med det gamle formatet `"kid": null`, som VALP oversatte til
+`MeldingTilMottaker` med `beskrivelse` som melding. Eksempelet over bruker det
+nye formatet (se *Kontraktsavvik*).
 
 Forventet: fakturastatus `SENDT`, deretter `IKKE_BETALT` eller `FULLT_BETALT` når
 OeBS kvitterer. Statusen lagres i `oebs_bestilling_status` på fakturanummeret.
@@ -384,7 +388,8 @@ SELECT nr, 'FAKTURA', jsonb_build_object(
   'payload', jsonb_build_object(
     'fakturanummer', nr || '-1',
     'bestillingsnummer', nr,
-    'betalingsinformasjon', jsonb_build_object('type', 'BBAN', 'kontonummer', '10002427740', 'kid', NULL),
+    'betalingsinformasjon', jsonb_build_object('type', 'BBAN', 'kontonummer', '10002427740',
+      'referanse', jsonb_build_object('type', 'MeldingTilMottaker', 'melding', 'Ekspertbistand test ' || nr || '-1')),
     'belop', 400,
     'periode', jsonb_build_object('start', '2026-11-16', 'slutt', '2026-12-01'),
     'behandletAv', jsonb_build_object('type', 'NAV_ANSATT', 'navIdent', 'Z993433'),
@@ -557,17 +562,20 @@ Funn:
 - **Et innvilget vedtak blir fattet i dev under testen.** Bestillingen sendes som
   vanlig. Den har et ekte saksnummer og er ikke testdata.
 
-## Kontraktsavvik å følge opp
+## Kontraktsavvik
 
-VALP endret `OpprettFaktura.Betalingsinformasjon.BBan` i navikt/mulighetsrommet#8527
-(2026-11-10). `kid: Kid?` er erstattet med `referanse: Betalingsreferanse`
-(`KidNummer` eller `MeldingTilMottaker`). VALP oversetter det gamle formatet i
-`decodeOkonomiBestillingMelding`, men har en TODO om å fjerne oversettelsen. Vår
-speiling i `OebsBestillingMelding.kt` og `OebsBestillingMeldingContractTest` har
-fortsatt `kid`. Runde 2 bruker det gamle formatet, fordi polleren leser outboxen
-med vår modell. Har VALP fjernet oversettelsen før runde 2, må vi oppdatere
-speilingen og JSON-en i 2A først. Uansett oppdaterer vi speilingen før vi kobler
-faktura til saksgangen.
+Løst i Trello-kort 679 (2026-12-28). VALP endret
+`OpprettFaktura.Betalingsinformasjon.BBan` i navikt/mulighetsrommet#8527
+(2026-11-10): `kid: Kid?` ble erstattet med `referanse: Betalingsreferanse`
+(`KidNummer` eller `MeldingTilMottaker`). Speilingen i `OebsBestillingMelding.kt`
+og `OebsBestillingMeldingContractTest` følger nå VALP. SQL-eksemplene i runde 2 og
+repetisjonen bruker det nye formatet.
+
+Runde 2 ble kjørt med det gamle formatet, som VALP oversatte. De publiserte radene
+ligger fortsatt i `oebs_outbox` og `oebs_sendt_melding` i dev. Appen dekoder bare
+`PENDING`-rader, så de gamle radene leses ikke. En `PENDING`-rad i gammelt format
+ville blokkert køen: polleren tar radene i id-rekkefølge og får dekodingsfeil på
+samme rad hver gang.
 
 ## Kostnadssteder i OeBS
 
