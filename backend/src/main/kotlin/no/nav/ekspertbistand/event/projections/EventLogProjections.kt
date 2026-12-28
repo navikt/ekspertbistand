@@ -53,13 +53,17 @@ abstract class EventLogProjectionBuilder(
      */
     abstract fun handle(event: Event<out EventData>, eventTimestamp: Instant)
 
-    fun poll() = transaction(database) {
+    fun poll(): Boolean {
+        // Egen transaksjon, så publisering ikke blokkeres mens hendelsene behandles.
+        val lesegrense = transaction(database) { lesegrenseForProjeksjoner() } ?: return false
+        return behandleTilOgMed(lesegrense)
+    }
+
+    private fun behandleTilOgMed(lesegrense: Long) = transaction(database) {
         initializePositionIfNeeded()
 
         // Claim the projection row using FOR UPDATE SKIP LOCKED to ensure serial processing
         val currentPosition = getCurrentPositionWithLock() ?: return@transaction false
-
-        val lesegrense = lesegrenseForProjeksjoner()
 
         val loggedEvents = EventLog
             .selectAll()

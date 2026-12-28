@@ -42,6 +42,10 @@ ny event med `publishEventQueue`. Projeksjonen får den da på samme måte som a
 En hendelse får id når den publiseres, men havner i `event_log` først når den er ferdig behandlet. En projeksjon
 leser derfor aldri forbi den eldste hendelsen i `event_queue`. Hull i id-ene uten rad i køen (rollback,
 sletterutine) stopper den ikke. En hendelse som feiler transient, stopper alle projeksjoner til den er ferdig.
+
+En publisering som ikke er committet, synes ikke i køen. `publishEventQueue` holder derfor en delt advisory lock til
+commit, og projeksjonen leser bare grensen når den får den samme låsen eksklusivt. Den venter ikke på låsen, men
+prøver igjen ved neste poll.
 Se [`specifications/projeksjoner_venter_paa_hendelse.md`](../../../../../../../../../specifications/projeksjoner_venter_paa_hendelse.md).
 
 ## SakProjection

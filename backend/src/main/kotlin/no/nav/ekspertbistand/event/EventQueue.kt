@@ -139,21 +139,36 @@ object EventQueue {
  *
  * Skriv aldri til [QueuedEvents] direkte; denne funksjonen er eneste vei inn i køen.
  */
-fun JdbcTransaction.publishEventQueue(ev: EventData): QueuedEvent =
-    QueuedEvents.insertReturning {
+fun JdbcTransaction.publishEventQueue(ev: EventData): QueuedEvent {
+    // Må tas før insert deler ut id-en, se lesegrenseForProjeksjoner.
+    exec("SELECT pg_advisory_xact_lock_shared($PUBLISERINGSLAAS)")
+    return QueuedEvents.insertReturning {
         it[eventData] = ev
         it[aggregateRootId] = ev.aggregateRootId
     }.first().tilQueuedEvent()
+}
 
+
+private const val PUBLISERINGSLAAS = "776, 0"
 
 /**
  * Høyeste id en projeksjon kan lese til og med. Projeksjoner skal ikke forbi den eldste hendelsen i køen,
  * fordi den havner i [EventLog] senere. Hull i id-ene uten rad i køen blir aldri fylt.
  *
- * Må være én setning, så [EventQueue.finalize] ikke kan flytte en rad mellom de to oppslagene.
+ * En publisering som ikke er committet har fått en id, men synes ikke i køen. Derfor kreves publiseringslåsen
+ * eksklusivt, og funksjonen gir `null` når en publisering er underveis. Låsen holdes ut transaksjonen, så kall
+ * funksjonen i en egen, kort transaksjon.
+ *
+ * Grensen må leses i én setning, så [EventQueue.finalize] ikke kan flytte en rad mellom de to oppslagene.
  */
-fun JdbcTransaction.lesegrenseForProjeksjoner(): Long =
-    exec(
+fun JdbcTransaction.lesegrenseForProjeksjoner(): Long? {
+    val fikkLaas = exec("SELECT pg_try_advisory_xact_lock($PUBLISERINGSLAAS)") { rs ->
+        rs.next()
+        rs.getBoolean(1)
+    }!!
+    if (!fikkLaas) return null
+
+    return exec(
         """
         SELECT COALESCE(
             (SELECT min(id) - 1 FROM event_queue),
@@ -165,6 +180,7 @@ fun JdbcTransaction.lesegrenseForProjeksjoner(): Long =
         rs.next()
         rs.getLong(1)
     }!!
+}
 
 
 /**

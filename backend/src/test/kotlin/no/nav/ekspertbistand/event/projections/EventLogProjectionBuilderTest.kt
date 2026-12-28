@@ -11,10 +11,14 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -82,6 +86,39 @@ class EventLogProjectionBuilderTest {
         pollAlt()
 
         assertEquals(listOf(senere), projection.behandlet)
+    }
+
+    @Test
+    fun `venter naar en publisering med lavere id ikke er committet`() {
+        val publisert = CountDownLatch(1)
+        val kanCommitte = CountDownLatch(1)
+        var aapen = 0L
+        val publisering = thread {
+            transaction(testDb.config.jdbcDatabase) {
+                aapen = publishEventQueue(TestEventData.soknadInnsendt).id
+                publisert.countDown()
+                kanCommitte.await()
+            }
+        }
+        try {
+            assertTrue(publisert.await(10, TimeUnit.SECONDS))
+            val senere = publiser()
+            ferdigstill(senere)
+
+            pollAlt()
+
+            assertEquals(emptyList(), projection.behandlet)
+
+            kanCommitte.countDown()
+            publisering.join()
+            ferdigstill(aapen)
+            pollAlt()
+
+            assertEquals(listOf(aapen, senere), projection.behandlet)
+        } finally {
+            kanCommitte.countDown()
+            publisering.join()
+        }
     }
 
     private fun publiser(): Long = transaction(testDb.config.jdbcDatabase) {
