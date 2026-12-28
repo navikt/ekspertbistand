@@ -11,6 +11,12 @@ registries:
 allowBuilds:
   esbuild: false
   msw: true
+packageExtensions:
+  # Klienttestene trenger jsdom. Bruk en versjon med parse5 8 (CVE-2026-133245).
+  # Vurder på nytt ved neste Vitest-oppgradering.
+  'vitest@4.1.12':
+    dependencies:
+      jsdom: '^27.4.0'
 overrides:
   follow-redirects@<=1.15.11: '>=1.16.0'
   path-to-regexp@>=8.0.0 <8.4.0: '>=8.4.0'
