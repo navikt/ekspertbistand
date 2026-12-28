@@ -147,6 +147,27 @@ fun JdbcTransaction.publishEventQueue(ev: EventData): QueuedEvent =
 
 
 /**
+ * Høyeste id en projeksjon kan lese til og med. Projeksjoner skal ikke forbi den eldste hendelsen i køen,
+ * fordi den havner i [EventLog] senere. Hull i id-ene uten rad i køen blir aldri fylt.
+ *
+ * Må være én setning, så [EventQueue.finalize] ikke kan flytte en rad mellom de to oppslagene.
+ */
+fun JdbcTransaction.lesegrenseForProjeksjoner(): Long =
+    exec(
+        """
+        SELECT COALESCE(
+            (SELECT min(id) - 1 FROM event_queue),
+            (SELECT max(id) FROM event_log),
+            0
+        )
+        """.trimIndent()
+    ) { rs ->
+        rs.next()
+        rs.getLong(1)
+    }!!
+
+
+/**
  * Underliggende tabell for [EventQueue].
  *
  * Skriv aldri til denne tabellen direkte — bruk [publishEventQueue].

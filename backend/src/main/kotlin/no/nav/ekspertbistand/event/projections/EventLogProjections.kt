@@ -9,6 +9,7 @@ import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventLog
 import no.nav.ekspertbistand.event.LoggedEvent.Companion.tilLoggedEvent
 import no.nav.ekspertbistand.event.ProcessingStatus.COMPLETED
+import no.nav.ekspertbistand.event.lesegrenseForProjeksjoner
 import no.nav.ekspertbistand.infrastruktur.basedOnEnvSuspending
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.infrastruktur.rethrowIfCancellation
@@ -17,6 +18,7 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption.PostgreSQL.ForUpdate
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption.PostgreSQL.MODE.SKIP_LOCKED
 import org.jetbrains.exposed.v1.jdbc.*
@@ -57,9 +59,12 @@ abstract class EventLogProjectionBuilder(
         // Claim the projection row using FOR UPDATE SKIP LOCKED to ensure serial processing
         val currentPosition = getCurrentPositionWithLock() ?: return@transaction false
 
+        val lesegrense = lesegrenseForProjeksjoner()
+
         val loggedEvents = EventLog
             .selectAll()
             .where { EventLog.id greater currentPosition }
+            .andWhere { EventLog.id lessEq lesegrense }
             .andWhere { EventLog.status eq COMPLETED }
             .orderBy(EventLog.id)
             .limit(batchSize)

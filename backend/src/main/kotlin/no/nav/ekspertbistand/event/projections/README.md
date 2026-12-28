@@ -37,6 +37,13 @@ heller ikke når den backfiller eller kjøres på nytt fra posisjon 0. Alt i `ev
 Trenger en projeksjon en hendelse som ikke finnes i loggen, må vanlig applikasjonskode publisere den som en
 ny event med `publishEventQueue`. Projeksjonen får den da på samme måte som alle andre events.
 
+## Projeksjoner venter på køen
+
+En hendelse får id når den publiseres, men havner i `event_log` først når den er ferdig behandlet. En projeksjon
+leser derfor aldri forbi den eldste hendelsen i `event_queue`. Hull i id-ene uten rad i køen (rollback,
+sletterutine) stopper den ikke. En hendelse som feiler transient, stopper alle projeksjoner til den er ferdig.
+Se [`specifications/projeksjoner_venter_paa_hendelse.md`](../../../../../../../../../specifications/projeksjoner_venter_paa_hendelse.md).
+
 ## SakProjection
 
 `SakProjection` bygger `sak`-tabellen for søknader som behandles i Arena. Se
