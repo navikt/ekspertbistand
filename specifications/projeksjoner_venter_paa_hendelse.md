@@ -65,15 +65,9 @@ låsen, så den kan verken blokkere publisering eller gi deadlock.
 
 ### Varsling
 
-Alle projeksjoner stopper foran den samme hendelsen, nemlig den eldste i køen.
-Vi varsler derfor på den:
-
-- Ny gauge i `AppMetrics`: alderen i sekunder på den eldste raden i
-  `event_queue` (0 når køen er tom).
-- Ny `PrometheusRule` i `nais/`, som slår ut når alderen har vært over
-  15 minutter. Den legges inn i `RESOURCE` i `cicd-backend.yaml` for dev og prod.
-- `projectionbuilder.lag` beholdes og viser hvor langt hver projeksjon ligger
-  etter.
+Utsatt til senere, besluttet av Anders 2026-12-28. Vi lager ingen ny metrikk
+eller varselregel nå. `projectionbuilder.lag` viser hvor langt hver projeksjon
+ligger etter.
 
 ## Konsekvenser
 
@@ -92,8 +86,6 @@ Vi varsler derfor på den:
 |---|---|
 | `event/EventQueue.kt` | Delt lås i `publishEventQueue`, funksjon for lesegrensen |
 | `event/projections/EventLogProjections.kt` | `poll` leser bare til og med grensen |
-| `AppMetrics.kt` | Gauge for alder på eldste hendelse i køen |
-| `nais/`, `.github/workflows/cicd-backend.yaml` | `PrometheusRule` |
 | `event/projections/README.md` | Beskriv venteregelen |
 
 Ingen migrering.
@@ -107,18 +99,13 @@ Ingen migrering.
 - [ ] En åpen publiseringstransaksjon gjør at projeksjonen ikke går forbi
       id-en, selv om en høyere id er logget.
 - [ ] `COMPLETED_WITH_ERRORS` hoppes fortsatt over.
-- [ ] Gaugen viser alderen på eldste hendelse, og 0 for tom kø.
 
 ## Delproblemer
 
 1. Lesegrensen mot køen, med tester og README.
 2. Lås mot publiseringer som ikke er committet, med test.
-3. Metrikk og varsel.
 
 ## Forslag som må bekreftes i review
 
 - Løsningen ser etter id-en i køen i stedet for å stoppe ved ethvert hull, slik
   kortet ordlegger det. Da trengs ingen tidsgrense for å gi opp en id.
-- Varselgrensen er 15 minutter.
-- Varselet går til teamets vanlige Nais-varselkanal. Repoet har ingen
-  varselregler fra før.
