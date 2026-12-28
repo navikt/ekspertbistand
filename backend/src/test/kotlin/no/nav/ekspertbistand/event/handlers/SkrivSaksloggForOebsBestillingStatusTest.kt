@@ -64,11 +64,22 @@ class SkrivSaksloggForOebsBestillingStatusTest {
     }
 
     @Test
+    fun `OPPGJORT gir sakslogg om oppgjort bestilling`() = testApplicationWithDatabase {
+        val database = it.config.jdbcDatabase
+
+        assertIs<EventHandledResult.Success>(
+            SkrivSaksloggForOebsBestillingStatus(database).handle(event(bestilling(Status.OPPGJORT)))
+        )
+
+        assertEquals("Bestilling i OeBS gjort opp: $nr", hentSakOppdatert(database).single().notat)
+    }
+
+    @Test
     fun `status uten implementert sakslogg gir transientError og ingen sakslogg`() = testApplicationWithDatabase {
         val database = it.config.jdbcDatabase
         val handler = SkrivSaksloggForOebsBestillingStatus(database)
 
-        for (status in listOf(Status.ANNULLERING_SENDT, Status.ANNULLERT, Status.OPPGJORT)) {
+        for (status in listOf(Status.ANNULLERING_SENDT, Status.ANNULLERT)) {
             assertIs<EventHandledResult.TransientError>(handler.handle(event(bestilling(status))))
         }
 

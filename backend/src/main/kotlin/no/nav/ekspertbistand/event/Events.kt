@@ -1651,7 +1651,7 @@ sealed interface EventData {
      *
      * Har ingen personopplysninger. Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     * Konsument: [SkrivSaksloggForOebsFakturaStatus].
      */
     @Serializable
     @SerialName("oebsFakturaStatusMottatt")
@@ -1776,10 +1776,7 @@ suspend fun Application.configureEventHandlers() {
         }
         register(dependencies.create(ReturnerRefusjonsvurdering::class))
         register(dependencies.create(SkrivSaksloggForOebsBestillingStatus::class))
-        register<EventData.OebsFakturaStatusMottatt>("OebsFakturaStatusMottattNoop") { _ ->
-            // Faktura er ikke koblet til saksgangen ennå. Eventen ligger i eventloggen til en handler trenger den.
-            EventHandledResult.Success()
-        }
+        register(dependencies.create(SkrivSaksloggForOebsFakturaStatus::class))
     }
 
     // Start event processing loop
