@@ -30,7 +30,7 @@ Fargen sier ikke om steget er i prod. Det som er i prod i dag, står i
 teksten. Resten av ny saksbehandling går i prod samlet ved go-live (🚦, uke 11).
 
 Emojien etter statusen er steget i [lanseringsplanen](lanseringsplan_2027-04-01.md),
-for eksempel 🧾 for refusjonsbehandling. Statusene er fra 30.11.2026.
+for eksempel 🧾 for refusjonsbehandling. Statusene er fra 29.12.2026.
 
 ```mermaid
 sequenceDiagram
@@ -69,7 +69,7 @@ sequenceDiagram
     opt Arbeidsgiver trekker søknaden, eller søknaden avvises
         AG->>SB: Ber om å trekke søknaden (utenfor løsningen)
         SB->>EB: 🟢 🚫 Registrerer trukket eller avvist søknad med årsak
-        Note over EB: Sak TRUKKET eller AVVIST. Saken er ferdig.
+        Note over EB: Sak SOKNAD_TRUKKET eller SOKNAD_AVVIST. Saken er ferdig.
         EB-->>AG: 🟢 🚫 Informasjon om trukket eller avvist søknad
         EB-->>DT: 🟢 🚫 Informasjon om trukket eller avvist søknad (dokdist)
     end
@@ -124,7 +124,7 @@ sequenceDiagram
     EB->>EB: 🟢 📡 Publiserer TiltaksgjennomforingAvsluttet
     EB->>EB: 🟢 📡 Oppdaterer tiltakshistorikken og saksstatistikken
     opt Sluttrapporten mangler
-        EB-->>AG: 🔴 📣 Oppgave om å sende inn sluttrapporten
+        EB-->>AG: 🔴 📣 Oppgave om å sende inn sluttrapport og refusjonskrav
     end
     AG->>EB: 🟢 📤 Sender sluttrapport
     AG->>EB: 🟢 📤 Sender refusjonskrav med vedlegg
@@ -132,7 +132,7 @@ sequenceDiagram
     EB->>EB: 🟢 🧾 Publiserer event og lager oppgave til saksbehandler
     Note over EB: Refusjonskrav MOTTATT · Sak INNVILGET
     opt Refusjonskravet er ikke sendt inn
-        EB-->>AG: 🔴 📣 To påminnelser før refusjonsfristen
+        EB-->>AG: 🔴 📣 Påminnelser før refusjonsfristen
         opt Fristen går ut uten krav
             EB->>EB: 🔴 💸 Avslutter saken og frigjør beløpet (annullerer bestillingen)
         end
@@ -140,7 +140,7 @@ sequenceDiagram
     end
 
     rect rgba(195, 0, 0, 0.07)
-    Note over AG,EB: 5. Refusjonsbehandling og utbetaling 🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🔴🔴🔴🔴🔴🔴
+    Note over AG,EB: 5. Refusjonsbehandling og utbetaling 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🔴🔴🔴
     SB->>EB: 🟢 🧾 Tildeler seg refusjonsoppgaven
     SB->>EB: 🟢 📤 Ser refusjonskravet og sluttrapporten
     SB->>EB: 🟢 🧾 Kontrollerer vedleggene, også før sluttrapporten (KONTROLLERT)
@@ -151,26 +151,26 @@ sequenceDiagram
         SB->>EB: 🟢 🧾 Innstiller godkjenning, helt eller med redusert beløp (krever sluttrapport)
         BE->>EB: 🟢 🧾 Godkjenner eller returnerer
         Note over EB: Refusjonskrav GODKJENT · Sak INNVILGET
-        EB->>EB: 🔴 📝🗄️ Lager og journalfører vedtaksbrevet om refusjonen
-        EB-->>AG: 🟢 🛤️ Viser godkjent refusjonskrav på ny rute (brevet er utkast i dag)
+        EB->>EB: 🟡 📝🗄️ Lager og journalfører vedtaksbrevet om refusjonen
+        EB-->>AG: 🟢 🛤️ Viser godkjent refusjonskrav på ny rute (brevet journalføres ikke ennå)
         EB-->>AG: 🔴 📣 Varsel om godkjent refusjon
-        EB->>EB: 🔴 💸 Sender faktura til OeBS
-        EB->>EB: 🔴 💸 OeBS melder FULLT_BETALT
+        EB->>EB: 🟢 💸 Sender faktura til OeBS og gjør opp bestillingen
+        EB->>EB: 🟢 💸 OeBS melder FULLT_BETALT
         EB->>EB: 🔴 💸 Avslutter saken
         Note over EB: Sak AVSLUTTET · bestilling OPPGJORT
     else Avslag
-        EB-->>AG: 🟡 📣 Forhåndsvarsel om avslag, med frist for å uttale seg
-        SB->>EB: 🟡 🧾 Innstiller avslag
-        BE->>EB: 🟡 🧾 Avslår eller returnerer
-        EB-->>AG: 🔴 📣 Varsel om avslag (brev avklares)
+        EB-->>AG: 🟢 📣 Forhåndsvarsel om avslag, med frist for å uttale seg
+        SB->>EB: 🟢 🧾 Innstiller avslag
+        BE->>EB: 🟢 🧾 Avslår eller returnerer
+        EB-->>AG: 🔴 📣 Varsel og vedtaksbrev om avslag
         Note over EB: Refusjonskrav avslått · Sak AVSLUTTET
     end
     end
 ```
 
-🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🟡🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴🔴
+🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟡🔴🔴🔴🔴🔴🔴🔴🔴🔴
 
-🟢 45 ferdig · 🟡 3 delvis · 🔴 12 mangler, av 60 steg i diagrammet. OeBS er ikke egen deltaker i
+🟢 50 ferdig · 🟡 1 delvis · 🔴 9 mangler, av 60 steg i diagrammet. OeBS er ikke egen deltaker i
 diagrammet. Kall til og svar fra OeBS vises som steg i Ekspertbistand.
 
 Deltaker får ikke varsel om refusjonen. Bare arbeidsgiver varsles når
@@ -224,30 +224,30 @@ inne i Mermaid-diagrammer, så lenkene til Trello og PR-ene står her.
 | 39 | 🔴 🚫 Vedtak om avbrutt tiltak (dokdist) | Trello [741](https://trello.com/c/KNcxovZp) |
 | 40 | 🟢 📡 Publiserer TiltaksgjennomforingAvsluttet | Trello [759](https://trello.com/c/NX6zvUtS) \| PR [#312](https://github.com/navikt/ekspertbistand/pull/312) |
 | 41 | 🟢 📡 Oppdaterer tiltakshistorikken og saksstatistikken | Trello [761](https://trello.com/c/P5Xf7oqT) \| PR [#326](https://github.com/navikt/ekspertbistand/pull/326) |
-| 42 | 🔴 📣 Oppgave om å sende inn sluttrapporten | Trello [760](https://trello.com/c/pnmicyKL) |
+| 42 | 🔴 📣 Oppgave om å sende inn sluttrapport og refusjonskrav | Trello [760](https://trello.com/c/pnmicyKL) |
 | 43 | 🟢 📤 Sender sluttrapport | Trello [686](https://trello.com/c/W4cdyLLf), [683](https://trello.com/c/omYxyPPP) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#268](https://github.com/navikt/ekspertbistand/pull/268), [#286](https://github.com/navikt/ekspertbistand/pull/286) |
 | 44 | 🟢 📤 Sender refusjonskrav med vedlegg | Trello [685](https://trello.com/c/ZY79MovZ), [684](https://trello.com/c/hxzNc8Z4) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247), [#270](https://github.com/navikt/ekspertbistand/pull/270) |
 | 45 | 🟢 📤 Avviser krav over innvilget beløp | Trello [620](https://trello.com/c/NoJhv4wi) \| PR [#247](https://github.com/navikt/ekspertbistand/pull/247) |
 | 46 | 🟢 🧾 Publiserer event og lager oppgave til saksbehandler | Trello [702](https://trello.com/c/TK7W0dt3) \| PR [#248](https://github.com/navikt/ekspertbistand/pull/248), [#249](https://github.com/navikt/ekspertbistand/pull/249) |
-| 47 | 🔴 📣 To påminnelser før refusjonsfristen | Trello [751](https://trello.com/c/s2tmFDwg) |
-| 48 | 🔴 💸 Avslutter saken og frigjør beløpet (annullerer bestillingen) | Trello [751](https://trello.com/c/s2tmFDwg) |
+| 47 | 🔴 📣 Påminnelser før refusjonsfristen | Trello [760](https://trello.com/c/pnmicyKL) (751 er slått sammen med 760) |
+| 48 | 🔴 💸 Avslutter saken og frigjør beløpet (annullerer bestillingen) | Trello [760](https://trello.com/c/pnmicyKL) |
 | 49 | 🟢 🧾 Tildeler seg refusjonsoppgaven | PR [#248](https://github.com/navikt/ekspertbistand/pull/248) |
 | 50 | 🟢 📤 Ser refusjonskravet og sluttrapporten | Trello [477](https://trello.com/c/YJI9Yf9G) |
 | 51 | 🟢 🧾 Kontrollerer vedleggene, også før sluttrapporten (KONTROLLERT) | Trello [747](https://trello.com/c/TWTQhjad) \| PR [#308](https://github.com/navikt/ekspertbistand/pull/308) |
-| 52 | 🟢 📤 Bekrefter sluttrapporten eller ber om ny innsending | Trello [715](https://trello.com/c/KBHePFbQ), [717](https://trello.com/c/icSAEClC) \| PR [#297](https://github.com/navikt/ekspertbistand/pull/297) |
+| 52 | 🟢 📤 Bekrefter sluttrapporten eller ber om ny innsending | Trello [715](https://trello.com/c/KBHePFbQ), [717](https://trello.com/c/icSAEClC) \| PR [#297](https://github.com/navikt/ekspertbistand/pull/297). Varsel om ny innsending: [782](https://trello.com/c/7qfd4pdu) (🔴) |
 | 53 | 🟢 📤 Ber om nytt refusjonskrav, arbeidsgiver sender på nytt | Trello [729](https://trello.com/c/7KPgxb8o) \| PR [#299](https://github.com/navikt/ekspertbistand/pull/299) |
 | 54 | 🟢 🧾 Innstiller godkjenning, helt eller med redusert beløp (krever sluttrapport) | Trello [758](https://trello.com/c/VpYG6n6E) \| PR [#308](https://github.com/navikt/ekspertbistand/pull/308) |
 | 55 | 🟢 🧾 Godkjenner eller returnerer | Trello [758](https://trello.com/c/VpYG6n6E), [716](https://trello.com/c/BvM7Dir9) \| PR [#308](https://github.com/navikt/ekspertbistand/pull/308) |
-| 56 | 🔴 📝🗄️ Lager og journalfører vedtaksbrevet om refusjonen | mangler kort |
-| 57 | 🟢 🛤️ Viser godkjent refusjonskrav på ny rute (brevet er utkast i dag) | Trello [758](https://trello.com/c/VpYG6n6E) \| PR [#308](https://github.com/navikt/ekspertbistand/pull/308) |
+| 56 | 🟡 📝🗄️ Lager og journalfører vedtaksbrevet om refusjonen | Trello [778](https://trello.com/c/leqZ3pIE). Teksten ved godkjent krav er fra fag (PR [#327](https://github.com/navikt/ekspertbistand/pull/327)). |
+| 57 | 🟢 🛤️ Viser godkjent refusjonskrav på ny rute (brevet journalføres ikke ennå) | Trello [758](https://trello.com/c/VpYG6n6E) \| PR [#308](https://github.com/navikt/ekspertbistand/pull/308) |
 | 58 | 🔴 📣 Varsel om godkjent refusjon | Trello [752](https://trello.com/c/yPKPEVcv) |
-| 59 | 🔴 💸 Sender faktura til OeBS | Trello [679](https://trello.com/c/Cue4nB5k), [756](https://trello.com/c/yTcjjKf4) |
-| 60 | 🔴 💸 OeBS melder FULLT_BETALT | Trello [679](https://trello.com/c/Cue4nB5k) |
+| 59 | 🟢 💸 Sender faktura til OeBS og gjør opp bestillingen | Trello [679](https://trello.com/c/Cue4nB5k) \| PR [#339](https://github.com/navikt/ekspertbistand/pull/339). Test mot T1: [756](https://trello.com/c/yTcjjKf4) (🔴) |
+| 60 | 🟢 💸 OeBS melder FULLT_BETALT | Trello [679](https://trello.com/c/Cue4nB5k) \| PR [#339](https://github.com/navikt/ekspertbistand/pull/339) |
 | 61 | 🔴 💸 Avslutter saken | Trello [753](https://trello.com/c/QaGL2k56) |
-| 62 | 🟡 📣 Forhåndsvarsel om avslag, med frist for å uttale seg | Trello [750](https://trello.com/c/B0m15puw) \| PR [#320](https://github.com/navikt/ekspertbistand/pull/320) |
-| 63 | 🟡 🧾 Innstiller avslag | Trello [750](https://trello.com/c/B0m15puw) \| PR [#320](https://github.com/navikt/ekspertbistand/pull/320) |
-| 64 | 🟡 🧾 Avslår eller returnerer | Trello [750](https://trello.com/c/B0m15puw), [716](https://trello.com/c/BvM7Dir9) \| PR [#320](https://github.com/navikt/ekspertbistand/pull/320) |
-| 65 | 🔴 📣 Varsel om avslag (brev avklares) | Trello [752](https://trello.com/c/yPKPEVcv), se funn 5 |
+| 62 | 🟢 📣 Forhåndsvarsel om avslag, med frist for å uttale seg | Trello [750](https://trello.com/c/B0m15puw) \| PR [#320](https://github.com/navikt/ekspertbistand/pull/320) |
+| 63 | 🟢 🧾 Innstiller avslag | Trello [750](https://trello.com/c/B0m15puw) \| PR [#320](https://github.com/navikt/ekspertbistand/pull/320) |
+| 64 | 🟢 🧾 Avslår eller returnerer | Trello [750](https://trello.com/c/B0m15puw), [716](https://trello.com/c/BvM7Dir9) \| PR [#320](https://github.com/navikt/ekspertbistand/pull/320) |
+| 65 | 🔴 📣 Varsel og vedtaksbrev om avslag | Trello [752](https://trello.com/c/yPKPEVcv), [778](https://trello.com/c/leqZ3pIE) |
 
 ## Tilstander for saken
 
@@ -268,22 +268,21 @@ stateDiagram-v2
     TIL_BESLUTNING --> AVSLATT: Beslutter avslår
     TIL_BESLUTNING --> INNVILGET: Beslutter innvilger
     AVSLATT --> [*]
-    UNDER_BEHANDLING --> TRUKKET: Saksbehandler registrerer trekk
-    UNDER_BEHANDLING --> AVVIST: Saksbehandler avviser
-    TRUKKET --> [*]
-    AVVIST --> [*]
+    UNDER_BEHANDLING --> SOKNAD_TRUKKET: Saksbehandler registrerer trekk
+    UNDER_BEHANDLING --> SOKNAD_AVVIST: Saksbehandler avviser
+    SOKNAD_TRUKKET --> [*]
+    SOKNAD_AVVIST --> [*]
     INNVILGET --> AVSLUTTET: Refusjonen er utbetalt eller avslått, eller fristen går ut uten krav
     AVSLUTTET --> [*]
 
-    class OPPRETTET,UNDER_BEHANDLING,TIL_BESLUTNING,INNVILGET,AVSLATT finnes
+    class OPPRETTET,UNDER_BEHANDLING,TIL_BESLUTNING,INNVILGET,AVSLATT,SOKNAD_TRUKKET,SOKNAD_AVVIST finnes
     class AVSLUTTET delvis
-    class TRUKKET,AVVIST mangler
 ```
 
 ## Tilstander for refusjonskravet
 
 Grønn finnes i `RefusjonskravStatuskode`. Rød er forslag. Arbeidsgiver ser
-`MOTTATT` til kravet er godkjent, eller til saksbehandler ber om nytt krav.
+`MOTTATT` til kravet er godkjent eller avslått, eller til saksbehandler ber om nytt krav.
 
 ```mermaid
 stateDiagram-v2
@@ -295,18 +294,16 @@ stateDiagram-v2
     MOTTATT --> NY_INNSENDING_KREVES: Saksbehandler ber om nytt krav
     KONTROLLERT --> NY_INNSENDING_KREVES: Saksbehandler ber om nytt krav
     NY_INNSENDING_KREVES --> [*]: Arbeidsgiver sender nytt krav, som får egen rad
-    KONTROLLERT --> TIL_BESLUTNING: Saksbehandler innstiller godkjenning
-    KONTROLLERT --> AVSLAG_TIL_BESLUTNING: Saksbehandler innstiller avslag etter forhåndsvarsel
+    KONTROLLERT --> TIL_BESLUTNING: Saksbehandler innstiller godkjenning, eller avslag etter forhåndsvarsel
     TIL_BESLUTNING --> KONTROLLERT: Beslutter returnerer
-    AVSLAG_TIL_BESLUTNING --> KONTROLLERT: Beslutter returnerer
     TIL_BESLUTNING --> GODKJENT: Beslutter godkjenner, helt eller redusert
-    AVSLAG_TIL_BESLUTNING --> AVSLATT: Beslutter avslår
+    TIL_BESLUTNING --> AVSLATT: Beslutter avslår
     GODKJENT --> UTBETALT: OeBS melder fullt betalt
     AVSLATT --> [*]
     UTBETALT --> [*]
 
-    class MOTTATT,KONTROLLERT,NY_INNSENDING_KREVES,TIL_BESLUTNING,GODKJENT finnes
-    class AVSLAG_TIL_BESLUTNING,AVSLATT,UTBETALT mangler
+    class MOTTATT,KONTROLLERT,NY_INNSENDING_KREVES,TIL_BESLUTNING,GODKJENT,AVSLATT finnes
+    class UTBETALT mangler
 ```
 
 Avbrudd av tiltaket endrer sluttdatoen, ikke statusen. Saken står som
@@ -325,15 +322,15 @@ Hver aktør ser sin egen status. Tabellen viser hvordan de henger sammen.
 | Under behandling | 🟢 `innsendt` | 🟢 `UNDER_BEHANDLING` | – | – |
 | Til beslutning | 🟢 `innsendt` | 🟢 `TIL_BESLUTNING` | – | – |
 | Avslått | 🟢 `avslatt` | 🟢 `AVSLATT` | – | – |
-| Trukket | 🔴 `trukket` | 🔴 `TRUKKET` | – | – |
-| Avvist | 🔴 `avvist` | 🔴 `AVVIST` | – | – |
+| Trukket | 🟢 `trukket` | 🟢 `SOKNAD_TRUKKET` | – | – |
+| Avvist | 🟢 `avvist` | 🟢 `SOKNAD_AVVIST` | – | – |
 | Innvilget | 🟢 `godkjent` | 🟢 `INNVILGET` | – | 🟢 bestilling `SENDT`, så `AKTIV` |
 | Tiltak avbrutt | 🟢 `godkjent` | 🟢 `INNVILGET`, 🔴 ny sluttdato | – | 🟢 `AKTIV`, annulleres ikke |
 | Krav sendt | 🟢 `godkjent` | 🟢 `INNVILGET`, kravet `MOTTATT` | 🟢 `MOTTATT` | 🟢 `AKTIV` |
 | Krav under behandling | 🟢 `godkjent` | 🟢 `INNVILGET`, kravet `KONTROLLERT` eller `TIL_BESLUTNING` | 🟢 `MOTTATT` | 🟢 `AKTIV` |
-| Krav godkjent | 🟢 `godkjent` | 🟢 `INNVILGET`, kravet `GODKJENT` | 🟢 `GODKJENT` | 🔴 faktura `SENDT` |
-| Utbetalt | 🟢 `godkjent` | 🟡 `AVSLUTTET` | 🔴 utbetalt | 🔴 faktura `FULLT_BETALT`, bestilling `OPPGJORT` |
-| Krav avslått | 🟢 `godkjent` | 🟡 `AVSLUTTET` | 🔴 avslått | 🔴 bestilling `ANNULLERT`? |
+| Krav godkjent | 🟢 `godkjent` | 🟢 `INNVILGET`, kravet `GODKJENT` | 🟢 `GODKJENT` | 🟢 faktura `SENDT` |
+| Utbetalt | 🟢 `godkjent` | 🟡 `AVSLUTTET` | 🔴 utbetalt | 🟢 faktura `FULLT_BETALT`, bestilling `OPPGJORT` |
+| Krav avslått | 🟢 `godkjent` | 🟡 `AVSLUTTET` | 🟢 `AVSLATT` | 🔴 bestilling `ANNULLERT`? |
 | Frist utløpt uten krav | 🟢 `godkjent` | 🟡 `AVSLUTTET` | – | 🔴 bestilling `ANNULLERT`, beløpet frigjort |
 
 ## Funn
@@ -341,31 +338,34 @@ Hver aktør ser sin egen status. Tabellen viser hvordan de henger sammen.
 Kartleggingen viser disse hullene i tillegg til det som står i
 lanseringsplanen:
 
-1. **Hendelsene for refusjonskrav og sluttrapport er ikke komplette.** Vi
+1. **Hendelsene for refusjonskrav og sluttrapport er komplette.** Vi
    publiserer hendelser når kravet og rapporten er mottatt ([#249](https://github.com/navikt/ekspertbistand/pull/249)), og
    oppgavelista utleder oppgavene fra tabellene ([#248](https://github.com/navikt/ekspertbistand/pull/248)). Hendelser for
    bekreftet sluttrapport og ny innsending er ferdige ([715](https://trello.com/c/KBHePFbQ), [#297](https://github.com/navikt/ekspertbistand/pull/297)).
    Godkjent krav publiserer `RefusjonskravGodkjent` med beløp og post i
-   saksloggen ([#308](https://github.com/navikt/ekspertbistand/pull/308)). Hendelsen for avslått krav (`RefusjonskravAvslatt`,
-   [716](https://trello.com/c/BvM7Dir9)) er i PR [#320](https://github.com/navikt/ekspertbistand/pull/320).
+   saksloggen ([#308](https://github.com/navikt/ekspertbistand/pull/308)). Avslått krav publiserer `RefusjonskravAvslatt`
+   ([716](https://trello.com/c/BvM7Dir9), [#320](https://github.com/navikt/ekspertbistand/pull/320)).
 2. **Refusjonen har statuser på refusjonskravet, ikke på saken.** [#308](https://github.com/navikt/ekspertbistand/pull/308)
    la til `KONTROLLERT`, `TIL_BESLUTNING` og `GODKJENT` på kravet, og
    `Oppgavetype` har fått `REFUSJON_RETUR` og `REFUSJON_BESLUTTER`. Saken står
    som `INNVILGET`. `AVSLUTTET` finnes, men ingenting setter den (753).
-3. **Arbeidsgiver ser `MOTTATT` og godkjent på refusjonskravet.** Godkjent
+3. **Arbeidsgiver ser `MOTTATT`, godkjent og avslått på refusjonskravet.** Godkjent
    krav vises på ny rute med beløp, vedtaksdato og et brevutkast ([#308](https://github.com/navikt/ekspertbistand/pull/308)).
-   Avslått og utbetalt mangler, og brevet er ikke endelig.
+   Avslått krav vises også ([#320](https://github.com/navikt/ekspertbistand/pull/320)). Utbetalt mangler, og brevet
+   journalføres ikke ennå (778).
 4. **Fristen går ut uten refusjonskrav.** Avklart 18.11.: arbeidsgiver får
    to påminnelser før fristen. Kommer ikke kravet, frigjøres beløpet ved at
    bestillingen annulleres, og saken avsluttes. Arbeidsgiver forhåndsvarsles
-   først (751). Mangler sluttrapporten, avslås ikke kravet, og tilsagnet
+   først. Én oppgave ber om både sluttrapport og refusjonskrav (760, som
+   751 er slått sammen med 17.12.). Mangler sluttrapporten, avslås ikke kravet, og tilsagnet
    annulleres når fristen går ut (Hanna og Ida, 9.12.). Vi må avklare om det
    skjer automatisk, og når påminnelsene sendes.
 5. **Avslag på refusjonskravet.** Avklart 18.11. og 20.11.: både godkjenning og avslag krever to trinn,
    og bare arbeidsgiver varsles. Et avslag er også et vedtak, og
    arbeidsgiver skal forhåndsvarsles før avslag (30.11.). PR [#320](https://github.com/navikt/ekspertbistand/pull/320) (750)
-   gir arbeidsgiver tre uker til å svare, også med vedlegg. Vi må avklare om arbeidsgiver får brev, og om bestillingen skal
-   annulleres. Første kontroll, der arbeidsgiver bes sende
+   er merget og gir arbeidsgiver tre uker til å svare, også med vedlegg.
+   Arbeidsgiver får vedtaksbrev ved avslag (778). Vi må avklare om
+   bestillingen skal annulleres, fordi avslag ikke gir faktura. Første kontroll, der arbeidsgiver bes sende
    vedlegg på nytt, regnes ikke som forhåndsvarsel.
 6. **`AVSLUTTET` dekker tre utfall:** utbetalt, avslått krav og utløpt frist.
    Trenger fag eller statistikken å skille dem? I statistikken betyr
@@ -377,7 +377,8 @@ lanseringsplanen:
    [706](https://trello.com/c/qnJXAfzO)). [#259](https://github.com/navikt/ekspertbistand/pull/259) ble merget 20.11.: prosesseringen
    kjører i dev, og saksloggen viser status fra OeBS (726). Prod er ikke skrudd
    på, og lesetilgangen i prod venter på Valp ([#8573](https://github.com/navikt/mulighetsrommet/pull/8573)). Ingen flyt annullerer
-   ennå. Faktura og oppgjør (runde 2) venter på OeBS. Kostnadssted er
+   ennå. Fakturaen gjør opp bestillingen og frigjør resten av beløpet
+   (679, [#339](https://github.com/navikt/ekspertbistand/pull/339)). Testen mot T1 (runde 2, 756) venter på OeBS. Kostnadssted er
    behandlende enhet (727, 4.12.), så velgeren fra 728 ([#291](https://github.com/navikt/ekspertbistand/pull/291)) er koblet fra i GUI (772, [#321](https://github.com/navikt/ekspertbistand/pull/321)).
 8. **En feilet bestilling retter seg via OeBS.** `FEILET` gir alert i Slack
    og vises med feilkode i saksloggen. Teamet melder feilen til OeBS, og OeBS

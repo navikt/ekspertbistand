@@ -67,7 +67,7 @@
 <a href="https://github.com/navikt/ekspertbistand/blob/lanseringsplan/planning/lanseringsplan_2027-04-01.md">lanseringsplanen</a>.
 Grønt er ferdig, gult pågår, og rødt gjenstår. Det grønne står i uka det ble ferdig. Det røde står i en mulig
 rekkefølge før fristen og er ikke fordelt på personer. Loddrette linjer viser fristene. Hold musepekeren over
-en stolpe for å se hele teksten. Status per 14.12.2026.</p>
+en stolpe for å se hele teksten. Status per 29.12.2026.</p>
 
 <div class="scroll"><div class="chart" id="chart"></div></div>
 <div class="legend" id="legend"></div>
@@ -91,52 +91,53 @@ const OMRADER = [
     ['ok', '🛤️ Ny rute, kvittering, 🐛 utkast', 47, 47],
     ['ok', 'Info om sletting etter 1 år (595)', 49, 49],
   ] },
-  { navn: 'Saksbehandling', gjenstar: 'cirka 10 dager', stolper: [
+  { navn: 'Saksbehandling', gjenstar: 'cirka 7 dager', stolper: [
     ['ok', '🧹 Småfiks i GUI', 46, 46],
     ['ok', '⚖️ Automatiske vilkår, breadcrumb, 📜 598', 47, 47],
     ['ok', '⚖️ Tre nye vilkår, notat, virksomhetstype', 48, 48],
-    ['wip', '📝 QA av brevmalene med fag (678)', 49, 50],
-    ['todo', 'Permalenker, KRR, småfiks (764, 719, 765, 766)', 51, 51],
-    ['todo', 'Idempotens i API-ene (694)', 1, 2],
-    ['todo', 'Andre tiltak, lenker, Arena-saker (746, 710, 734)', 3, 4],
+    ['ok', '📝 Brevtekster fra fag (678)', 49, 51],
+    ['ok', 'Permalenker og småfiks (764, 765, 766)', 52, 52],
+    ['wip', 'Andre tiltak (746)', 1, 2],
+    ['todo', 'Idempotens i API-ene (694)', 3, 4],
+    ['todo', 'Lenker, Arena-saker (710, 734)', 5, 5],
   ] },
-  { navn: 'Etter vedtak', sub: 'brev, journalføring, varsel', gjenstar: 'cirka 1 dag', stolper: [
+  { navn: 'Etter vedtak', sub: 'brev, journalføring, varsel', gjenstar: 'ingenting', stolper: [
     ['ok', '🗄️📝 Vedtaksbrev til arbeidsgiver, 🛤️ vedtak på ny rute', 45, 46],
     ['ok', '🔔 Varsel om vedtak, 🗄️ sladding', 47, 47],
     ['ok', '🗄️📬 Vedtaksbrev til deltaker (646, 599)', 48, 49],
-    ['todo', '📝 Saksnummer i alle brev (774)', 1, 1],
+    ['ok', '📝 Saksnummer i alle brev (774)', 51, 51],
   ] },
-  { navn: 'Økonomi (OeBS)', gjenstar: 'cirka 12 dager', stolper: [
+  { navn: 'Økonomi (OeBS)', gjenstar: 'cirka 5 dager', stolper: [
     ['ok', '🏦 Klient og bestilling, 🔢 sak-ID', 44, 44],
     ['ok', '🏦 Runde 1 godkjent i T1', 46, 46],
     ['ok', '🏦 Status fra OeBS, kjører i dev', 47, 47],
     ['ok', '🏦 Kostnadssted (728)', 48, 48],
     ['ok', '🏦 Kostnadssted er behandlende enhet (727)', 49, 49],
     ['ok', '🏦 Kostnadsstedvelgeren koblet fra (772)', 51, 51],
-    ['todo', '💸 Faktura og oppgjør (679)', 1, 4],
-    ['todo', '🏦 Runde 2 i T1 (756)', 5, 6],
+    ['ok', '💸 Faktura og oppgjør (679)', 52, 53],
+    ['todo', '🏦 Runde 2 i T1 (756)', 2, 3],
     ['todo', '🏦 Økonomisystem, OeBS i prod (690, 757)', 8, 9],
   ] },
-  { navn: 'Refusjon og sluttrapport', gjenstar: 'cirka 17 dager', stolper: [
+  { navn: 'Refusjon og sluttrapport', gjenstar: 'cirka 18 dager', stolper: [
     ['ok', '🧾 Refusjon på saken og i oversikten', 46, 46],
     ['ok', '🛤️ Refusjon på ny rute, 🧾 mottatt', 47, 47],
     ['ok', '📤 Figma, sluttrapport vurdert, nytt krav, 🧾 godkjenning (758)', 48, 48],
-    ['wip', '🧾📣 Avslag med forhåndsvarsel (750, 716)', 49, 51],
-    ['todo', '📝🗄️ Vedtaksbrev om refusjonen, kvittering (767)', 1, 1],
-    ['todo', '🗄️ Journalføre sluttrapporten (701), 745', 2, 2],
-    ['todo', '📣 Oppgave om sluttrapport (760)', 3, 3],
-    ['todo', '📣 💸 Varsler, påminnelser, avslutte sak, frigjøre beløp (752, 751, 753)', 5, 6],
+    ['ok', '🧾📣 Avslag med forhåndsvarsel (750, 716)', 49, 52],
+    ['todo', '📝🗄️ Journalføre vedtaksbrevet om refusjonen (778), kvittering (767)', 1, 2],
+    ['todo', '🗄️ Journalføre sluttrapporten (701), 745', 3, 3],
+    ['todo', '📣 Oppgave om sluttrapport og refusjonskrav, ny sluttrapport (760, 782)', 4, 5],
+    ['todo', '📣 💸 Varsler, påminnelser, avslutte sak, frigjøre beløp (752, 760, 753)', 6, 7],
     ['prod', '📤 Åpne i prod', 11, 11],
   ] },
   { navn: 'Trekke, avvise, avbryte', gjenstar: 'cirka 5 dager', stolper: [
     ['ok', '🚫 Trekke og avvise, med brev, varsel og journalføring (739, 740)', 50, 51],
     ['todo', '🚫 Avbryte tiltaket (741)', 1, 3],
   ] },
-  { navn: 'Prodsetting', sub: 'og overgang fra Arena', gjenstar: 'cirka 16 dager', stolper: [
+  { navn: 'Prodsetting', sub: 'og overgang fra Arena', gjenstar: 'cirka 14 dager', stolper: [
     ['ok', '📡 Tiltakshistorikk hos Valp (743)', 48, 49],
     ['ok', '📡 Tiltaksgjennomføring avsluttet, tiltakshistorikk og saksstatistikk (759, 761)', 50, 50],
-    ['todo', '🧾 Rekkefølge på hendelsene (768)', 51, 51],
-    ['todo', '🧾 Projeksjoner venter på neste hendelse (776)', 1, 1],
+    ['ok', '🧾 Projeksjoner venter på neste hendelse (776)', 52, 53],
+    ['todo', '🧾 Rekkefølge på hendelsene (768)', 2, 2],
     ['todo', '📡 Salesforce (552)', 5, 5],
     ['todo', '📡 Hvor løsningen åpnes fra (711)', 6, 6],
     ['todo', '🚦 Prod-manifest, Entra-grupper (754, 687)', 7, 7],
@@ -146,7 +147,8 @@ const OMRADER = [
   { navn: 'Etterlevelse og drift', gjenstar: 'cirka 12 dager', stolper: [
     ['ok', 'Klient i token (633)', 47, 47],
     ['ok', 'ROS ferdig, 📜 ArcSight teknisk ferdig', 48, 48],
-    ['todo', 'ClamAV, alerts (762, 619)', 50, 50],
+    ['wip', 'ClamAV (762)', 1, 1],
+    ['todo', 'Alerts (619)', 2, 2],
     ['todo', 'Auditlogging (554)', 4, 4],
     ['todo', 'UU-tester (593)', 5, 5],
     ['todo', 'DR testet (591)', 6, 6],
