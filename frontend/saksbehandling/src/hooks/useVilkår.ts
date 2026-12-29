@@ -81,9 +81,9 @@ export const VILKAR_TEKSTER: Record<VilkarId, Vilkårstekst> = {
   },
   EKSPERTBISTAND_FOLGER_FORSKRIFTEN: {
     tittel: "Innholdet i ekspertbistanden",
-    beskrivelse: "Innholdet i ekspertbistanden følger §§ 3 og 4 i forskriften.",
+    beskrivelse: "Innholdet i ekspertbistanden følger § 3 og 4 i forskriften.",
     lenke: {
-      tekst: "§§ 3 og 4 i forskriften",
+      tekst: "§ 3 og 4 i forskriften",
       href: "https://lovdata.no/forskrift/2019-08-29-1105/%C2%A73",
     },
   },
