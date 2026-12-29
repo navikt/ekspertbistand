@@ -5,6 +5,7 @@ import io.ktor.client.engine.cio.*
 import io.ktor.client.engine.mock.*
 import io.ktor.content.*
 import io.ktor.http.*
+import io.ktor.http.content.TextContent
 import io.ktor.server.plugins.di.*
 import kotlinx.datetime.TimeZone.Companion.currentSystemDefault
 import kotlinx.datetime.toLocalDateTime
@@ -61,6 +62,7 @@ import no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkSkriver
 import no.nav.ekspertbistand.statistikk.TiltaksdeltakelseRad
 import no.nav.ekspertbistand.tilgangsmaskin.*
 import no.nav.ekspertbistand.tilsagndata.configureTilsagnDataApiV1
+import no.nav.ekspertbistand.tiltakshistorikk.TiltakshistorikkClient
 import no.nav.ekspertbistand.vedlegg.configureVedleggApiV1
 import no.nav.ekspertbistand.vedtaksbrev.configureVedtaksbrevApiV1
 import no.nav.ekspertbistand.soknad.configureAvsluttUtenVedtakArbeidsgiverApiV1
@@ -511,6 +513,13 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                                     HttpStatusCode.OK,
                                     headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                                 )
+                            } else if (operationName == "HentIdenter") {
+                                respond(
+                                    // language=JSON
+                                    """{ "data": { "hentIdenter": { "identer": [{ "ident": "$ident" }] } } }""",
+                                    HttpStatusCode.OK,
+                                    headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                                )
                             } else if (operationName == "HentPersonNavn") {
                                 respond(
                                     // language=JSON
@@ -634,6 +643,28 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                     })
                 )
             }
+            provide<TiltakshistorikkClient> {
+                TiltakshistorikkClient(
+                    tokenProvider = resolve<AzureAdTokenProvider>(),
+                    defaultHttpClient = HttpClient(MockEngine { request ->
+                        // Fødselsnummer som slutter på 00000 har ingen andre tiltak.
+                        val body = if ("00000\"" in (request.body as TextContent).text) """{"historikk":[]}""" else
+                            // language=JSON
+                            """
+                            {
+                              "historikk": [
+                                {
+                                  "type": "TeamKometDeltakelse",
+                                  "id": "8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d",
+                                  "status": { "type": "DELTAR" }
+                                }
+                              ]
+                            }
+                            """.trimIndent()
+                        respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+                    })
+                )
+            }
             provide<DeltakerOppslag> { AaregPdlDeltakerOppslag(resolve(), resolve()) }
             provide<ArenaClient> {
                 val arenaSeq = generateSequence(1) { it + 1 }.iterator()
@@ -692,6 +723,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
         configureEregApiV1()
         configureSaksbehandlerApiV1()
         configureSaksbehandlingSakApiV1()
+        configureAndreTiltakApiV1()
         configureVilkarsvurderingApiV1()
         configureForelopigVedtakApiV1()
         configureSluttrapportVurderingApiV1()

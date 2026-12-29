@@ -76,6 +76,7 @@ import no.nav.ekspertbistand.saksbehandling.configureRefusjonskravVurderingApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlerApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksnotatApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlingSakApiV1
+import no.nav.ekspertbistand.saksbehandling.configureAndreTiltakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureVilkarsvurderingApiV1
 import no.nav.ekspertbistand.soknad.AaregPdlDeltakerOppslag
 import no.nav.ekspertbistand.soknad.DeltakerOppslag
@@ -91,6 +92,7 @@ import no.nav.ekspertbistand.sokos.configureKontoregisterApiV1
 import no.nav.ekspertbistand.statistikk.AdressebeskyttedeBehandlinger
 import no.nav.ekspertbistand.statistikk.configureAdressebeskyttelseskontroll
 import no.nav.ekspertbistand.tilsagndata.configureTilsagnDataApiV1
+import no.nav.ekspertbistand.tiltakshistorikk.TiltakshistorikkClient
 import no.nav.ekspertbistand.vedlegg.configureVedleggApiV1
 import no.nav.ekspertbistand.vedlegg.erForStorMultipartDel
 import no.nav.ekspertbistand.vedtaksbrev.configureVedtaksbrevApiV1
@@ -142,6 +144,7 @@ fun main() {
             provide(ProdusentApiKlient::class)
             provide(ArenaClient::class)
             provide(AaregClient::class)
+            provide(TiltakshistorikkClient::class)
             provide<DeltakerOppslag> { AaregPdlDeltakerOppslag(resolve(), resolve()) }
             provide(EntraProxyClient::class)
             provide<EntraBerikelseCache> { EntraBerikelseCache(resolve()) }
@@ -189,6 +192,7 @@ fun main() {
             other = {
                 configureSaksbehandlerApiV1()
                 configureSaksbehandlingSakApiV1()
+                configureAndreTiltakApiV1()
                 configureSakDokumentApiV1()
                 configureVilkarsvurderingApiV1()
                 configureForelopigVedtakApiV1()

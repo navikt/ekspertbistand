@@ -95,3 +95,14 @@ periode eller lignende), må endringen ta stilling til tiltakshistorikken:
 - [ ] Skal statusjobben la deltakelsen være? Jobben rører bare `KLAR_FOR_OPPSTART`.
 - [ ] Gir sluttilstanden rad i deltakelsestabellen i statistikken? Legg til en ny årsak i
       `DeltakelseArsak` og i kodeverket i `statistikk/README.md`.
+
+## Oppslag av andre tiltak
+
+`GET /api/saksbehandling/v1/saker/{sakId}/andre-tiltak` gir `{ "antall": n }`, antall pågående og planlagte
+tiltak deltakeren har utenom saken. Spec: `specifications/vise_andre_tiltak.md`.
+
+- `PdlApiKlient` henter gjeldende og tidligere fødselsnummer, og `TiltakshistorikkClient` slår opp alle i
+  `POST /api/v1/historikk`. Tilgangen krever rollen `tiltakshistorikk-read` hos Valp.
+- Tellereglene ligger i `AndreTiltak.kt`. Ukjent type eller status telles og logges.
+- Arena-saker gir 404 uten oppslag. Feiler PDL eller tiltakshistorikken, svarer ruten 503.
+- Ingenting lagres. Ruten er ikke åpnet i prod ennå.
