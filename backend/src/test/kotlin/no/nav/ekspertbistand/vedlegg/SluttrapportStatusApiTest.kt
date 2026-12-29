@@ -3,10 +3,15 @@ package no.nav.ekspertbistand.vedlegg
 import io.ktor.client.call.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.plugins.di.*
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
 import io.ktor.server.testing.*
 import no.nav.ekspertbistand.altinn.AltinnTilgangerClient
 import no.nav.ekspertbistand.altinn.AltinnTilgangerClientResponse
@@ -60,6 +65,7 @@ class SluttrapportStatusApiTest {
     private fun ApplicationTestBuilder.konfigurer(
         jdbcDatabase: Database,
         altinnResponse: AltinnTilgangerClientResponse,
+        clamAvEndpoint: String? = null,
     ) {
         mockAltinnTilganger(altinnResponse)
         client = createClient {
@@ -69,7 +75,7 @@ class SluttrapportStatusApiTest {
             defaultHttpClient = client,
             tokenExchanger = successTokenXTokenExchanger,
         )
-        val clamAvClient = ClamAvClient(defaultHttpClient = client, endpoint = ClamAvClient.endpointUrl)
+        val clamAvClient = ClamAvClient(defaultHttpClient = client, endpoint = clamAvEndpoint)
         application {
             dependencies {
                 provide { jdbcDatabase }
@@ -86,6 +92,40 @@ class SluttrapportStatusApiTest {
             configureVedleggApiV1()
         }
     }
+
+    @Test
+    fun `HTTP 503 fra ClamAV stopper lagring av sluttrapport og vedlegg`() =
+        testApplicationWithDatabase { testDb ->
+            val db = testDb.config.jdbcDatabase
+            externalServices {
+                hosts("http://clamav.test") {
+                    routing {
+                        post("/api/v2/scan") {
+                            call.respondText("Service unavailable", status = HttpStatusCode.ServiceUnavailable)
+                        }
+                    }
+                }
+            }
+            konfigurer(db, tilgangTil(orgnrMedTilgang), clamAvEndpoint = "http://clamav.test/api/v2/scan")
+            val soknadId = UUID.randomUUID()
+            transaction(db) { insertDummySoknad(soknadId, orgnrMedTilgang) }
+
+            val response = client.post("/api/soknad/v1/$soknadId/sluttrapport") {
+                bearerAuth("faketoken")
+                setBody(MultiPartFormDataContent(formData {
+                    append("filer", "%PDF-1.7\n%%EOF".toByteArray(), Headers.build {
+                        append(HttpHeaders.ContentType, ContentType.Application.Pdf.toString())
+                        append(HttpHeaders.ContentDisposition, "filename=\"sluttrapport.pdf\"")
+                    })
+                }))
+            }
+            assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+            assertEquals("Virusskanning feilet, prøv igjen", response.bodyAsText())
+            transaction(db) {
+                assertTrue(SluttrapportTable.selectAll().empty())
+                assertTrue(VedleggTable.selectAll().empty())
+            }
+        }
 
     @Test
     fun `henter sluttrapport-metadata uten filinnhold for søknad man har tilgang til`() =

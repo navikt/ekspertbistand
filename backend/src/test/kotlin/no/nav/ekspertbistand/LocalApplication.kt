@@ -424,7 +424,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                 ClamAvClient(HttpClient(MockEngine {
                     respond(
                         // language=JSON
-                        """[{ "Filename": "vedlegg.pdf", "Result": "OK" }]""",
+                        """[{"filename":"vedlegg.pdf","result":"OK","virus":"","error":""}]""",
                         HttpStatusCode.OK,
                         headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                     )
