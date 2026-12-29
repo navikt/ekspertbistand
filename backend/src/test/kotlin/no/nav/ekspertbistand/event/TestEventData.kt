@@ -134,6 +134,24 @@ object TestEventData {
     }
 
     @OptIn(ExperimentalTime::class)
+    val refusjonsvedtakLagret by lazy {
+        EventData.RefusjonsvedtakLagret(
+            refusjonsvedtakId = 1,
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            utfall = RefusjonsutfallDomain.GODKJENN,
+            godkjentBelop = 10_000,
+            innstiltAvIdent = "Z123456",
+            innstiltAvNavn = "Siri Saksbehandler",
+            innstiltTidspunkt = Instant.parse("2026-04-05T08:00:00Z"),
+            fattetAvIdent = "Z654321",
+            fattetAvNavn = "Bjørn Beslutter",
+            tidspunkt = Instant.parse("2026-04-06T08:00:00Z"),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
     val refusjonskravAvslatt by lazy {
         EventData.RefusjonskravAvslatt(
             refusjonskravMottatt.refusjonskravId, refusjonskravMottatt.sakId, sampleSoknad.id!!,
@@ -1010,6 +1028,7 @@ object TestEventData {
         refusjonskravSendtTilBeslutter,
         refusjonskravTildeltBeslutter,
         refusjonskravGodkjent,
+        refusjonsvedtakLagret,
         refusjonskravAvslatt,
         refusjonskravForhandsvarselBestilt,
         refusjonskravForhandsvarslet,

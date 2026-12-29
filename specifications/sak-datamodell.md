@@ -236,6 +236,28 @@ Bestillingen til OeBS for et innvilget vedtak (V30), én rad per vedtak. Skrives
 
 Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
 
+### `sak_faktura`
+
+Fakturaen til OeBS for et godkjent refusjonsvedtak (V52), én rad per vedtak. Skrives bare av handleren
+`FakturerRefusjonIOebs`, i samme transaksjon som outbox-raden og løpenummeret. Se
+[`fakturere_oebs_refusjon_godkjent.md`](fakturere_oebs_refusjon_godkjent.md).
+
+| Kolonne | Type | Constraints | Beskrivelse |
+|---------|------|-------------|-------------|
+| `id` | BIGSERIAL | PK | Teknisk id. |
+| `sak_id` | UUID | NOT NULL, FK → `sak(sak_id)` ON DELETE CASCADE | Saken fakturaen gjelder. |
+| `refusjonsvedtak_id` | BIGINT | NOT NULL, UNIQUE, FK → `refusjonsvedtak(id)` ON DELETE CASCADE | Vedtaket som utløste fakturaen. Hindrer dobbel utbetaling. |
+| `bestillingsnummer` | TEXT | NOT NULL | Bestillingen fakturaen gjelder, fra `sak_bestilling`. |
+| `fakturanummer` | TEXT | NOT NULL, UNIQUE | `<bestillingsnummer>-<løpenr>`, som sendt til OeBS. |
+| `belop` | INT | NOT NULL, CHECK > 0 | Godkjent beløp i hele kroner. |
+| `periode_fra` | DATE | NOT NULL | Fra bestillingen. |
+| `periode_til` | DATE | NOT NULL | Fra bestillingen, inklusiv. Meldingen til VALP bruker dagen etter. |
+| `gjor_opp_bestilling` | BOOLEAN | NOT NULL | Om fakturaen gjør opp bestillingen. Alltid `true` i dag. |
+| `event_id` | BIGINT | NOT NULL | Eventet som skrev raden. |
+| `opprettet` | TIMESTAMPTZ | NOT NULL DEFAULT now() | Når raden ble skrevet. |
+
+Indeks: `idx_sak_faktura_sak(sak_id)`.
+
 ## Endringer i eksisterende tabeller
 
 ### `refusjonskrav`
@@ -275,6 +297,8 @@ Indeks: `sak_bestilling_sak_id_idx(sak_id)`.
 - `RefusjonskravSendtTilBeslutter` inneholder beløpsgrunnlaget, utfallet og begrunnelsen.
   `RefusjonskravGodkjent` inneholder godkjent beløp og utfall, slik at handlerne ikke
   trenger å slå opp utfallet i projeksjoner.
+- `GodkjennRefusjonskrav` publiserer `RefusjonsvedtakLagret` med `refusjonsvedtak.id` når vedtaket
+  er lagret. Den fakturerer i OeBS og skriver `sak_faktura`.
 
 ### `vedlegg`
 
@@ -420,6 +444,8 @@ soknad 1 ──── 1 sak 1 ──── N saksvilkar
                  ├──── 0..1 vedtak              (via vedtak.sak_id)
                  │ 1
                  ├──── N refusjonskrav        (via refusjonskrav.sak_id)
+                 │ 1
+                 ├──── N sak_faktura          (via sak_faktura.sak_id, én per refusjonsvedtak)
                  │ 1
                  └──── 0..1 sluttrapport        (via sak.sluttrapport_id)
                                 │ 1

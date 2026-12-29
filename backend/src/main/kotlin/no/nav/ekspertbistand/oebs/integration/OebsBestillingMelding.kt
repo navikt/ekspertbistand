@@ -127,13 +127,26 @@ data class OpprettFaktura(
     val beskrivelse: String?,
     val valuta: Valuta,
 ) {
+    /** Hva banken viser mottakeren. VALP erstattet `kid: Kid?` med denne i navikt/mulighetsrommet#8527. */
+    @Serializable
+    sealed class Betalingsreferanse {
+        @Serializable
+        @SerialName("KidNummer")
+        data class KidNummer(val kid: Kid) : Betalingsreferanse()
+
+        /** Blir `meldingTilLeverandor` hos OeBS. */
+        @Serializable
+        @SerialName("MeldingTilMottaker")
+        data class MeldingTilMottaker(val melding: String) : Betalingsreferanse()
+    }
+
     @Serializable
     sealed class Betalingsinformasjon {
         @Serializable
         @SerialName("BBAN")
         data class BBan(
             val kontonummer: Kontonummer,
-            val kid: Kid?,
+            val referanse: Betalingsreferanse,
         ) : Betalingsinformasjon()
 
         @Serializable

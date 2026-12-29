@@ -573,7 +573,7 @@ sealed interface EventData {
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsument: [GodkjennRefusjonskrav].
+     * Konsument: [GodkjennRefusjonskrav], som publiserer [RefusjonsvedtakLagret] når vedtaket er lagret.
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -592,6 +592,46 @@ sealed interface EventData {
         init {
             require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
             require(utfall != RefusjonsutfallDomain.AVSLAA)
+            require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Et endelig refusjonsvedtak er lagret. Publiseres av [GodkjennRefusjonskrav] i samme transaksjon som
+     * vedtaket, og bare når vedtaket faktisk ble lagret. [RefusjonskravGodkjent] er beslutters handling, som kan
+     * bli avvist i handleren. Denne eventen er det som ble vedtatt.
+     *
+     * Har nok data til at utbetalingen ikke leser projeksjoner: [godkjentBelop] i hele kroner, hvem som innstilte
+     * og hvem som fattet vedtaket. Har Nav-identer og navn, ingen personopplysninger om deltaker.
+     * Se `specifications/fakturere_oebs_refusjon_godkjent.md`.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [FakturerRefusjonIOebs].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonsvedtakLagret")
+    data class RefusjonsvedtakLagret(
+        val refusjonsvedtakId: Long,
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val utfall: RefusjonsutfallDomain,
+        val godkjentBelop: Int,
+        val innstiltAvIdent: String,
+        val innstiltAvNavn: String,
+        val innstiltTidspunkt: Instant,
+        val fattetAvIdent: String,
+        val fattetAvNavn: String,
+        val tidspunkt: Instant,
+    ) : EventData {
+        init {
+            require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
+            require(utfall != RefusjonsutfallDomain.AVSLAA)
+            require(innstiltAvIdent.isNotBlank() && innstiltAvNavn.isNotBlank())
             require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
         }
 
@@ -1651,7 +1691,7 @@ sealed interface EventData {
      *
      * Har ingen personopplysninger. Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsumenter: ingen. Registrert med en noop-handler i [configureEventHandlers].
+     * Konsument: [SkrivSaksloggForOebsFakturaStatus].
      */
     @Serializable
     @SerialName("oebsFakturaStatusMottatt")
@@ -1765,6 +1805,10 @@ suspend fun Application.configureEventHandlers() {
         register(dependencies.create(TildelRefusjonBeslutter::class))
         register(dependencies.create(GodkjennRefusjonskrav::class))
         register(dependencies.create(AvslaRefusjonskrav::class))
+        basedOnEnvSuspending(
+            prod = {},
+            other = { register(dependencies.create(FakturerRefusjonIOebs::class)) },
+        )
         register(dependencies.create(SendRefusjonsforhandsvarsel::class))
         register(dependencies.create(JournalfoerRefusjonsforhandsvarsel::class))
         register(dependencies.create(VarsleRefusjonsforhandsvarsel::class))
@@ -1776,10 +1820,7 @@ suspend fun Application.configureEventHandlers() {
         }
         register(dependencies.create(ReturnerRefusjonsvurdering::class))
         register(dependencies.create(SkrivSaksloggForOebsBestillingStatus::class))
-        register<EventData.OebsFakturaStatusMottatt>("OebsFakturaStatusMottattNoop") { _ ->
-            // Faktura er ikke koblet til saksgangen ennå. Eventen ligger i eventloggen til en handler trenger den.
-            EventHandledResult.Success()
-        }
+        register(dependencies.create(SkrivSaksloggForOebsFakturaStatus::class))
     }
 
     // Start event processing loop

@@ -146,8 +146,17 @@ Se [`specifications/oebs_status_til_saksgang.md`](../../../../../../../../specif
 
 | Event | Handler | Virkning |
 |-------|---------|----------|
-| `OebsBestillingStatusMottatt` | `SkrivSaksloggForOebsBestillingStatus` | Sakslogg for `SENDT`, `AKTIV` og `FEILET`. Andre statuser gir `transientError` til de er implementert |
-| `OebsFakturaStatusMottatt` | ingen ennå | Publiseres, men ingen handler bruker den |
+| `OebsBestillingStatusMottatt` | `SkrivSaksloggForOebsBestillingStatus` | Sakslogg for `SENDT`, `AKTIV`, `FEILET` og `OPPGJORT`. Annullering gir `transientError` til den er implementert |
+| `OebsFakturaStatusMottatt` | `SkrivSaksloggForOebsFakturaStatus` | Sakslogg for hver fakturastatus, `FEILET` med feilkode |
+
+### Faktura fra saksgangen
+
+`GodkjennRefusjonskrav` publiserer `RefusjonsvedtakLagret` når et refusjonskrav er godkjent.
+`FakturerRefusjonIOebs` lager fakturaen når bestillingen er `AKTIV`, beløpet er innenfor det
+som er bestilt og arbeidsgiver har kontonummer i Kontoregisteret. Fakturaen gjør opp bestillingen.
+Løpenummeret, outbox-raden og `sak_faktura` skrives i samme transaksjon. Handleren er registrert
+utenfor prod. Se
+[`specifications/fakturere_oebs_refusjon_godkjent.md`](../../../../../../../../specifications/fakturere_oebs_refusjon_godkjent.md).
 
 VALP sender feilen som `feil: { kode, melding }` (navikt/mulighetsrommet#8631, til review). Begge
 feltene kan være null. Domeneklassene har dem som de flate feltene `feilKode` og `feilMelding`.
@@ -272,8 +281,10 @@ Gjenstår:
 
 - **Feil fra VALP.** `feil` er speilet fra navikt/mulighetsrommet#8631. Verifiser mot
   `common/tiltaksokonomi-client` når PR-en er merget.
-- **Sakslogg for annullering og oppgjør.** `SkrivSaksloggForOebsBestillingStatus` gir
-  `transientError` for `ANNULLERING_SENDT`, `ANNULLERT` og `OPPGJORT` til de er implementert.
+- **Sakslogg for annullering.** `SkrivSaksloggForOebsBestillingStatus` gir
+  `transientError` for `ANNULLERING_SENDT` og `ANNULLERT` til de er implementert.
+- **Oppgjør ved avslag.** Et avslått refusjonskrav gjør ikke opp bestillingen ennå
+  ([753](https://trello.com/c/QaGL2k56)).
 - **Kostnadssteder.** Det foreløpige vedtaket setter kostnadssted
   ([728](https://trello.com/c/gVCEUEry/728-kostnadssted-velger)), og `BestillTilsagnIOebs`
   bruker det. Kostnadsstedet er sakens behandlende enhet, eller for Nav Vikafossen enheten for

@@ -61,6 +61,31 @@ class RetentionTest {
             )
             sql(
                 """
+                WITH krav AS (
+                    INSERT INTO refusjonskrav (sak_id, belop, status)
+                    SELECT sak_id, 1000, 'GODKJENT' FROM sak WHERE soknad_id = ?::uuid
+                    RETURNING id, sak_id
+                ), vurdering AS (
+                    INSERT INTO forelopig_refusjonsvurdering (refusjonskrav_id, versjon, event_id, utfall, godkjent_belop,
+                                                              innstilt_av_ident, innstilt_av_navn, sendt_tidspunkt)
+                    SELECT id, 1, 1004, 'GODKJENN', 1000, 'Z111111', 'Saksbehandler', now() FROM krav
+                    RETURNING id, refusjonskrav_id
+                ), refusjonsvedtak AS (
+                    INSERT INTO refusjonsvedtak (refusjonskrav_id, forelopig_refusjonsvurdering_id, utfall, godkjent_belop,
+                                                 fattet_av_ident, fattet_av_navn, fattet_tidspunkt, event_id)
+                    SELECT refusjonskrav_id, id, 'GODKJENN', 1000, 'Z222222', 'Beslutter', now(), 1005 FROM vurdering
+                    RETURNING id, refusjonskrav_id
+                )
+                INSERT INTO sak_faktura (sak_id, refusjonsvedtak_id, bestillingsnummer, fakturanummer, belop,
+                                         periode_fra, periode_til, gjor_opp_bestilling, event_id)
+                SELECT krav.sak_id, refusjonsvedtak.id, 'E-2025/1000001-1', 'E-2025/1000001-1-1', 1000,
+                       '2025-01-01', '2025-01-31', true, 1006
+                FROM refusjonsvedtak JOIN krav ON krav.id = refusjonsvedtak.refusjonskrav_id
+                """.trimIndent(),
+                soknadId,
+            )
+            sql(
+                """
                 INSERT INTO vedtaksbrev (sak_id, utfall, brevdata, journalfoert_tidspunkt, event_id)
                 SELECT sak_id, 'AVSLAA', '{}', now(), 1003 FROM sak WHERE soknad_id = ?::uuid
                 """.trimIndent(),
@@ -75,6 +100,7 @@ class RetentionTest {
         transaction(db) {
             listOf(
                 "soknad", "sak", "forelopig_vedtak", "vedtak", "sak_bestilling", "vedtaksbrev", "event_log", "tilsagndata",
+                "refusjonskrav", "forelopig_refusjonsvurdering", "refusjonsvedtak", "sak_faktura",
                 "tilskuddsbrev_vist_state", "soknad_behandlet_forsinkelse_state", "fagsak_id_mapping",
                 "oebs_outbox", "oebs_lopenummer", "oebs_bestilling_referanse", "event_handler_states", "idempotency_guard_records",
             ).forEach { tabell -> assertEquals(0, antall(tabell), "$tabell skal være tom") }

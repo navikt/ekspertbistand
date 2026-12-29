@@ -111,8 +111,9 @@ tabellen over).
   `statusSistOppdatert`, altså når statusen ble satt, ikke når vi leste meldingen.
   `ANNULLERING_SENDT`, `ANNULLERT` og `OPPGJORT` gir `transientError`, så eventen prøves på nytt
   til saksloggen for dem er implementert. Samme mønster som `SkrivSaksloggForRefusjonskrav`.
+  `OPPGJORT` fikk sakslogg i kort 679 (`fakturere_oebs_refusjon_godkjent.md`).
 - **No-op-handler** for `OebsFakturaStatusMottatt`, som `SoknadKopiDeltakerDistribuertNoop`, til en
-  handler i saksgangen trenger den.
+  handler i saksgangen trenger den. Erstattet av `SkrivSaksloggForOebsFakturaStatus` i kort 679.
 
 ## Avgrensning
 
@@ -305,7 +306,8 @@ Ny handler `event/handlers/SkrivSaksloggForOebsBestillingStatus.kt` på
   | `SENDT` | «Bestilling til OeBS sendt: $bestillingsnummer» |
   | `AKTIV` | «Bestilling til OeBS opprettet: $bestillingsnummer» |
   | `FEILET` | «Bestilling til OeBS feilet: $bestillingsnummer», med feilmelding og feilkode når vi har dem (se under) |
-  | `ANNULLERING_SENDT`, `ANNULLERT`, `OPPGJORT` | Ikke implementert, `transientError` |
+  | `OPPGJORT` | «Bestilling i OeBS gjort opp: $bestillingsnummer» (kort 679) |
+  | `ANNULLERING_SENDT`, `ANNULLERT` | Ikke implementert, `transientError` |
 
 - `when` over `OebsBestillingStatusDomain.Status` er uttømmende uten `else`, så en ny status krever
   at vi tar stilling til saksloggen.

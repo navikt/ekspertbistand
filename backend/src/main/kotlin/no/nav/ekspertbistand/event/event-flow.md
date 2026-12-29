@@ -64,6 +64,7 @@ flowchart TD
     e_RefusjonskravReturnert(["RefusjonskravReturnert"]):::event
     e_RefusjonskravSendtTilBeslutter(["RefusjonskravSendtTilBeslutter"]):::event
     e_RefusjonskravTildeltBeslutter(["RefusjonskravTildeltBeslutter"]):::event
+    e_RefusjonsvedtakLagret(["RefusjonsvedtakLagret"]):::event
     e_SakFrigjort(["SakFrigjort"]):::event
     e_SakOppdatert(["SakOppdatert"]):::event
     e_SakOpprettet(["SakOpprettet"]):::event
@@ -110,6 +111,7 @@ flowchart TD
     h_DistribuerSoknadKopiDeltaker["DistribuerSoknadKopiDeltaker"]:::handler
     h_DistribuerVedtaksbrevDeltaker["DistribuerVedtaksbrevDeltaker"]:::handler
     h_EndreSaksnotat["EndreSaksnotat"]:::handler
+    h_FakturerRefusjonIOebs["FakturerRefusjonIOebs"]:::handler
     h_FattVedtak["FattVedtak"]:::handler
     h_FrigjoerSak["FrigjoerSak"]:::handler
     h_GodkjennRefusjonskrav["GodkjennRefusjonskrav"]:::handler
@@ -134,7 +136,6 @@ flowchart TD
     h_LagreTilsagnsDataKildeAltinn["LagreTilsagnsDataKildeAltinn"]:::handler
     h_LagreVedtaksbrev["LagreVedtaksbrev"]:::handler
     h_MarkerSakUnderBehandlingIArena["MarkerSakUnderBehandlingIArena"]:::handler
-    h_OebsFakturaStatusMottattNoop["OebsFakturaStatusMottattNoop"]:::handler
     h_OppdaterVilkarsvurdering["OppdaterVilkarsvurdering"]:::handler
     h_OpprettSak["OpprettSak"]:::handler
     h_OpprettSaksnotat["OpprettSaksnotat"]:::handler
@@ -150,6 +151,7 @@ flowchart TD
     h_SettSoknadStatusVedtakFattet["SettSoknadStatusVedtakFattet"]:::handler
     h_SkrivSakslogg["SkrivSakslogg"]:::handler
     h_SkrivSaksloggForOebsBestillingStatus["SkrivSaksloggForOebsBestillingStatus"]:::handler
+    h_SkrivSaksloggForOebsFakturaStatus["SkrivSaksloggForOebsFakturaStatus"]:::handler
     h_SkrivSaksloggForRefusjonskrav["SkrivSaksloggForRefusjonskrav"]:::handler
     h_SkrivSaksloggForSluttrapport["SkrivSaksloggForSluttrapport"]:::handler
     h_SlettSaksnotat["SlettSaksnotat"]:::handler
@@ -190,6 +192,8 @@ flowchart TD
     h_FattVedtak --> e_VedtakLagret
     s_ForelopigVedtakApi --> e_ForelopigVedtakSendtTilBeslutter
     h_FrigjoerSak --> e_SakOppdatert
+    h_GodkjennRefusjonskrav --> e_RefusjonsvedtakLagret
+    h_GodkjennRefusjonskrav --> e_SakOppdatert
     h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver --> e_AvsluttUtenVedtakBrevArbeidsgiverJournalfoert
     h_JournalfoerAvsluttUtenVedtakBrevArbeidsgiver --> e_SakOppdatert
     h_JournalfoerAvsluttUtenVedtakBrevDeltaker --> e_AvsluttUtenVedtakBrevDeltakerJournalfoert
@@ -235,6 +239,7 @@ flowchart TD
     h_SendRefusjonsforhandsvarsel --> e_RefusjonskravForhandsvarslet
     h_SendRefusjonsforhandsvarsel --> e_SakOppdatert
     h_SkrivSaksloggForOebsBestillingStatus --> e_SakOppdatert
+    h_SkrivSaksloggForOebsFakturaStatus --> e_SakOppdatert
     h_SkrivSaksloggForRefusjonskrav --> e_SakOppdatert
     h_SkrivSaksloggForSluttrapport --> e_SakOppdatert
     h_SlettSaksnotat --> e_SakOppdatert
@@ -271,6 +276,7 @@ flowchart TD
     e_SoknadKopiDeltakerJournalfoert --> h_DistribuerSoknadKopiDeltaker
     e_VedtaksbrevDeltakerJournalfoert --> h_DistribuerVedtaksbrevDeltaker
     e_SaksnotatEndret --> h_EndreSaksnotat
+    e_RefusjonsvedtakLagret --> h_FakturerRefusjonIOebs
     e_VedtakFattet --> h_FattVedtak
     e_SakFrigjort --> h_FrigjoerSak
     e_RefusjonskravGodkjent --> h_GodkjennRefusjonskrav
@@ -295,7 +301,6 @@ flowchart TD
     e_TilskuddsbrevJournalfoertKildeAltinn --> h_LagreTilsagnsDataKildeAltinn
     e_VedtaksbrevArbeidsgiverJournalfoert --> h_LagreVedtaksbrev
     e_SaksbehandlingStartetIArena --> h_MarkerSakUnderBehandlingIArena
-    e_OebsFakturaStatusMottatt --> h_OebsFakturaStatusMottattNoop
     e_VilkarsvurderingOppdatert --> h_OppdaterVilkarsvurdering
     e_InnsendtSoknadJournalfoert --> h_OpprettSak
     e_SaksnotatOpprettet --> h_OpprettSaksnotat
@@ -311,6 +316,7 @@ flowchart TD
     e_VedtakLagret --> h_SettSoknadStatusVedtakFattet
     e_SakOppdatert --> h_SkrivSakslogg
     e_OebsBestillingStatusMottatt --> h_SkrivSaksloggForOebsBestillingStatus
+    e_OebsFakturaStatusMottatt --> h_SkrivSaksloggForOebsFakturaStatus
     e_RefusjonskravMottatt --> h_SkrivSaksloggForRefusjonskrav
     e_SluttrapportMottatt --> h_SkrivSaksloggForSluttrapport
     e_SaksnotatSlettet --> h_SlettSaksnotat

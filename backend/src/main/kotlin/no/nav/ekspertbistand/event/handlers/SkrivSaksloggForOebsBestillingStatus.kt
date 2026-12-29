@@ -20,8 +20,8 @@ import kotlin.time.ExperimentalTime
  * Skriver saksloggen når VALP melder status på en bestilling. Se
  * `specifications/oebs_status_til_saksgang.md`, 6.
  *
- * Statuser vi ikke har tatt stilling til ennå (annullering og oppgjør), gir [transientError] uten
- * idempotens-rad. Eventen prøves da på nytt til sakslogg for statusen er implementert.
+ * Statuser vi ikke har tatt stilling til ennå (annullering), gir [transientError] uten idempotens-rad.
+ * Eventen prøves da på nytt til sakslogg for statusen er implementert.
  */
 class SkrivSaksloggForOebsBestillingStatus(
     private val database: Database,
@@ -76,6 +76,7 @@ internal fun saksloggNotat(bestilling: OebsBestillingStatusDomain): String? {
             bestilling.feilKode?.let { append(" ($it)") }
         }
 
-        Status.ANNULLERING_SENDT, Status.ANNULLERT, Status.OPPGJORT -> null
+        Status.OPPGJORT -> "Bestilling i OeBS gjort opp: $nr"
+        Status.ANNULLERING_SENDT, Status.ANNULLERT -> null
     }
 }

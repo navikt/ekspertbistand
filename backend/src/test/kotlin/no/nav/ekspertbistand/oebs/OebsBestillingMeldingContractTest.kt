@@ -124,14 +124,14 @@ class OebsBestillingMeldingContractTest {
     }
 
     @Test
-    fun `faktura serialiseres identisk med VALP-kontrakten`() {
+    fun `faktura med melding til mottaker serialiseres identisk med VALP-kontrakten`() {
         val melding = OebsBestillingMelding.Faktura(
             OpprettFaktura(
                 fakturanummer = "A-2026/19891-6-1",
                 bestillingsnummer = "A-2026/19891-6",
                 betalingsinformasjon = OpprettFaktura.Betalingsinformasjon.BBan(
                     kontonummer = Kontonummer("10002427740"),
-                    kid = null,
+                    referanse = OpprettFaktura.Betalingsreferanse.MeldingTilMottaker("En melding til mottaker"),
                 ),
                 belop = 5001,
                 periode = Periode(LocalDate.parse("2026-06-01"), LocalDate.parse("2026-07-01")),
@@ -154,7 +154,62 @@ class OebsBestillingMeldingContractTest {
                 "betalingsinformasjon": {
                   "type": "BBAN",
                   "kontonummer": "10002427740",
-                  "kid": null
+                  "referanse": { "type": "MeldingTilMottaker", "melding": "En melding til mottaker" }
+                },
+                "belop": 5001,
+                "periode": { "start": "2026-06-01", "slutt": "2026-07-01" },
+                "behandletAv": {
+                  "type": "NAV_ANSATT",
+                  "navIdent": "Z990079"
+                },
+                "behandletTidspunkt": "2026-09-16T07:28:35.282349Z",
+                "besluttetAv": {
+                  "type": "NAV_ANSATT",
+                  "navIdent": "L164122"
+                },
+                "besluttetTidspunkt": "2026-09-16T07:41:12.060013Z",
+                "gjorOppBestilling": false,
+                "beskrivelse": "Tiltakstype: Arbeidsforberedende trening\nPeriode: 01.06.2026 - 30.06.2026\nTilsagnsnummer: A-2026/19891-6",
+                "valuta": "NOK"
+              }
+            }
+        """.trimIndent()
+
+        assertJsonEquals(expected, json.encodeToString(melding as OebsBestillingMelding))
+    }
+
+    @Test
+    fun `faktura med KID serialiseres identisk med VALP-kontrakten`() {
+        val melding = OebsBestillingMelding.Faktura(
+            OpprettFaktura(
+                fakturanummer = "A-2026/19891-6-1",
+                bestillingsnummer = "A-2026/19891-6",
+                betalingsinformasjon = OpprettFaktura.Betalingsinformasjon.BBan(
+                    kontonummer = Kontonummer("10002427740"),
+                    referanse = OpprettFaktura.Betalingsreferanse.KidNummer(Kid("0004614992")),
+                ),
+                belop = 5001,
+                periode = Periode(LocalDate.parse("2026-06-01"), LocalDate.parse("2026-07-01")),
+                behandletAv = OkonomiPart.NavAnsatt("Z990079"),
+                behandletTidspunkt = Instant.parse("2026-09-16T07:28:35.282349Z"),
+                besluttetAv = OkonomiPart.NavAnsatt("L164122"),
+                besluttetTidspunkt = Instant.parse("2026-09-16T07:41:12.060013Z"),
+                gjorOppBestilling = false,
+                beskrivelse = "Tiltakstype: Arbeidsforberedende trening\nPeriode: 01.06.2026 - 30.06.2026\nTilsagnsnummer: A-2026/19891-6",
+                valuta = Valuta.NOK,
+            ),
+        )
+
+        val expected = """
+            {
+              "type": "FAKTURA",
+              "payload": {
+                "fakturanummer": "A-2026/19891-6-1",
+                "bestillingsnummer": "A-2026/19891-6",
+                "betalingsinformasjon": {
+                  "type": "BBAN",
+                  "kontonummer": "10002427740",
+                  "referanse": { "type": "KidNummer", "kid": "0004614992" }
                 },
                 "belop": 5001,
                 "periode": { "start": "2026-06-01", "slutt": "2026-07-01" },

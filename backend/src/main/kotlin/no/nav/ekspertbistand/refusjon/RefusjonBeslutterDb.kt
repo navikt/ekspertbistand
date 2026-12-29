@@ -437,14 +437,20 @@ fun tildelRefusjonBeslutter(
     } > 0
 }
 
+/** Et vedtak som nettopp ble lagret, med vurderingen det bygger på. */
+data class LagretRefusjonsvedtak(
+    val id: Long,
+    val vurdering: ForelopigRefusjonsvurdering,
+)
+
 /**
  * Lagrer vedtaket og setter kravet til `GODKJENT`. Sjekker status, versjon, beslutter og habilitet på nytt,
  * fordi en ny vurdering kan ha kommet etter at API-et sjekket. Brukes bare av
  * [no.nav.ekspertbistand.event.handlers.GodkjennRefusjonskrav]. Saken må være låst.
- * Returnerer true når vedtaket ble lagret.
+ * Returnerer det lagrede vedtaket, eller null når det ikke ble lagret.
  */
 @OptIn(ExperimentalTime::class)
-fun godkjennRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravGodkjent, eventId: Long): Boolean {
+fun godkjennRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravGodkjent, eventId: Long): LagretRefusjonsvedtak? {
     return lagreEndeligRefusjonsvedtak(
         sakId, UUID.fromString(data.refusjonskravId), data.forelopigVurderingVersjon,
         data.fattetAvIdent, data.fattetAvNavn, data.tidspunkt, eventId,
@@ -463,7 +469,7 @@ fun avslaRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravAvslatt, eventI
         sakId, UUID.fromString(data.refusjonskravId), data.forelopigVurderingVersjon,
         data.fattetAvIdent, data.fattetAvNavn, data.tidspunkt, eventId,
         Refusjonsutfall.AVSLAA, 0,
-    )
+    ) != null
 }
 
 @OptIn(ExperimentalTime::class)
@@ -477,22 +483,22 @@ private fun lagreEndeligRefusjonsvedtak(
     eventId: Long,
     utfall: Refusjonsutfall,
     godkjentBelop: Int,
-): Boolean {
-    val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return false
+): LagretRefusjonsvedtak? {
+    val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return null
     when (refusjonBeslutningHindring(krav, versjon, fattetAvIdent, fattetAvIdent)) {
         null -> Unit
         RefusjonBeslutningHindring.INHABIL -> {
             log.error("Refusjonsvedtak for refusjonskravId={} ble ikke lagret: beslutter er inhabil", kravId)
-            return false
+            return null
         }
         RefusjonBeslutningHindring.UGYLDIG_STATUS,
         RefusjonBeslutningHindring.VURDERING_ENDRET,
-        RefusjonBeslutningHindring.IKKE_BESLUTTER -> return false
+        RefusjonBeslutningHindring.IKKE_BESLUTTER -> return null
     }
-    val vurdering = krav.sisteVurdering ?: return false
-    if (vurdering.utfall != utfall || vurdering.godkjentBelopKroner != godkjentBelop) return false
+    val vurdering = krav.sisteVurdering ?: return null
+    if (vurdering.utfall != utfall || vurdering.godkjentBelopKroner != godkjentBelop) return null
 
-    val lagret = RefusjonsvedtakTable.insertIgnore {
+    val insert = RefusjonsvedtakTable.insertIgnore {
         it[refusjonskravId] = kravId
         it[forelopigRefusjonsvurderingId] = vurdering.id
         it[RefusjonsvedtakTable.utfall] = vurdering.utfall.name
@@ -501,14 +507,14 @@ private fun lagreEndeligRefusjonsvedtak(
         it[RefusjonsvedtakTable.fattetAvNavn] = fattetAvNavn
         it[fattetTidspunkt] = tidspunkt
         it[RefusjonsvedtakTable.eventId] = eventId
-    }.insertedCount > 0
-    if (!lagret) return false
+    }
+    if (insert.insertedCount == 0) return null
 
     RefusjonskravTable.update({ RefusjonskravTable.id eq kravId }) {
         it[status] = if (utfall == Refusjonsutfall.AVSLAA) RefusjonskravStatuskode.AVSLATT.name
         else RefusjonskravStatuskode.GODKJENT.name
     }
-    return true
+    return LagretRefusjonsvedtak(insert[RefusjonsvedtakTable.id], vurdering)
 }
 
 /**
