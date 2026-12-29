@@ -48,8 +48,8 @@ Fil `lvEwrzOupYmavMI2QmsMPI` (Ekspertbistand). Taggen står under lenken
 | URL | `http://tiltakshistorikk.team-mulighetsrommet` |
 | Scope | `api://{dev,prod}-gcp.team-mulighetsrommet.tiltakshistorikk/.default` |
 
-Svaret leses tolerant: `type`, `status` og `tiltakskode` leses som tekst, og
-ukjente felt ignoreres. Nye verdier hos Valp skal ikke gi feil.
+Svaret leses tolerant: bare `type`, `id`, `status` og `sluttDato` leses, `type` og
+`status` som tekst, og andre felt ignoreres. Nye verdier hos Valp skal ikke gi feil.
 
 ### 2. Historiske fødselsnummer
 

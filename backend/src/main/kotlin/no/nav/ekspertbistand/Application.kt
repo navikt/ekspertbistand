@@ -91,6 +91,7 @@ import no.nav.ekspertbistand.sokos.configureKontoregisterApiV1
 import no.nav.ekspertbistand.statistikk.AdressebeskyttedeBehandlinger
 import no.nav.ekspertbistand.statistikk.configureAdressebeskyttelseskontroll
 import no.nav.ekspertbistand.tilsagndata.configureTilsagnDataApiV1
+import no.nav.ekspertbistand.tiltakshistorikk.TiltakshistorikkClient
 import no.nav.ekspertbistand.vedlegg.configureVedleggApiV1
 import no.nav.ekspertbistand.vedlegg.erForStorMultipartDel
 import no.nav.ekspertbistand.vedtaksbrev.configureVedtaksbrevApiV1
@@ -142,6 +143,7 @@ fun main() {
             provide(ProdusentApiKlient::class)
             provide(ArenaClient::class)
             provide(AaregClient::class)
+            provide(TiltakshistorikkClient::class)
             provide<DeltakerOppslag> { AaregPdlDeltakerOppslag(resolve(), resolve()) }
             provide(EntraProxyClient::class)
             provide<EntraBerikelseCache> { EntraBerikelseCache(resolve()) }

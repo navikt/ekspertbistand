@@ -5,6 +5,7 @@ import io.ktor.client.engine.cio.*
 import io.ktor.client.engine.mock.*
 import io.ktor.content.*
 import io.ktor.http.*
+import io.ktor.http.content.TextContent
 import io.ktor.server.plugins.di.*
 import kotlinx.datetime.TimeZone.Companion.currentSystemDefault
 import kotlinx.datetime.toLocalDateTime
@@ -61,6 +62,7 @@ import no.nav.ekspertbistand.statistikk.SaksbehandlingsstatistikkSkriver
 import no.nav.ekspertbistand.statistikk.TiltaksdeltakelseRad
 import no.nav.ekspertbistand.tilgangsmaskin.*
 import no.nav.ekspertbistand.tilsagndata.configureTilsagnDataApiV1
+import no.nav.ekspertbistand.tiltakshistorikk.TiltakshistorikkClient
 import no.nav.ekspertbistand.vedlegg.configureVedleggApiV1
 import no.nav.ekspertbistand.vedtaksbrev.configureVedtaksbrevApiV1
 import no.nav.ekspertbistand.soknad.configureAvsluttUtenVedtakArbeidsgiverApiV1
@@ -629,6 +631,28 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                                 "ansettelsesperiode": { "startdato": "2020-01-01" }
                               }
                             ]
+                            """.trimIndent()
+                        respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+                    })
+                )
+            }
+            provide<TiltakshistorikkClient> {
+                TiltakshistorikkClient(
+                    tokenProvider = resolve<AzureAdTokenProvider>(),
+                    defaultHttpClient = HttpClient(MockEngine { request ->
+                        // Fødselsnummer som slutter på 00000 har ingen andre tiltak.
+                        val body = if ("00000\"" in (request.body as TextContent).text) """{"historikk":[]}""" else
+                            // language=JSON
+                            """
+                            {
+                              "historikk": [
+                                {
+                                  "type": "TeamKometDeltakelse",
+                                  "id": "8a7b6c5d-4e3f-4a1b-9c8d-7e6f5a4b3c2d",
+                                  "status": { "type": "DELTAR" }
+                                }
+                              ]
+                            }
                             """.trimIndent()
                         respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
                     })
