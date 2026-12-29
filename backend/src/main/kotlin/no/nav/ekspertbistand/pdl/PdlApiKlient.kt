@@ -7,6 +7,7 @@ import io.ktor.client.request.*
 import no.nav.ekspertbistand.infrastruktur.AzureAdTokenProvider
 import no.nav.ekspertbistand.infrastruktur.basedOnEnv
 import no.nav.ekspertbistand.pdl.graphql.generated.HentGeografiskTilknytning
+import no.nav.ekspertbistand.pdl.graphql.generated.HentIdenter
 import no.nav.ekspertbistand.pdl.graphql.generated.HentPerson
 import no.nav.ekspertbistand.pdl.graphql.generated.HentPersonNavn
 import no.nav.ekspertbistand.pdl.graphql.generated.hentgeografisktilknytning.GeografiskTilknytning
@@ -79,6 +80,25 @@ class PdlApiKlient(
             listOfNotNull(navn.fornavn, navn.mellomnavn?.takeIf { it.isNotBlank() }, navn.etternavn)
                 .joinToString(" ")
         )
+    }
+
+    /** Gjeldende og tidligere fødselsnummer og d-numre. Tomt svar gir [NotFound]. */
+    suspend fun hentFolkeregisteridenter(fnr: String): Result<List<String>> {
+        val token = token()
+        val response = client.execute(
+            HentIdenter(
+                HentIdenter.Variables(
+                    ident = fnr,
+                )
+            )
+        ) {
+            bearerAuth(token)
+            header("Behandlingsnummer", behandlingsNummer)
+        }
+
+        val identer = response.data?.hentIdenter?.identer ?: return Result.failure(response.getErrors())
+        if (identer.isEmpty()) return Result.failure(NotFound())
+        return Result.success(identer.map { it.ident })
     }
 
     suspend fun hentGeografiskTilknytning(fnr: String): Result<GeografiskTilknytning> {

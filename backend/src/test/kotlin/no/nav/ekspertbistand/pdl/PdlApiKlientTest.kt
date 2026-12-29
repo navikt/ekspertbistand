@@ -14,6 +14,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import no.nav.ekspertbistand.infrastruktur.*
 import no.nav.ekspertbistand.pdl.graphql.generated.HentGeografiskTilknytning
+import no.nav.ekspertbistand.pdl.graphql.generated.HentIdenter
+import no.nav.ekspertbistand.pdl.graphql.generated.hentidenter.IdentInformasjon
+import no.nav.ekspertbistand.pdl.graphql.generated.hentidenter.Identliste
 import no.nav.ekspertbistand.statistikk.PdlAdressebeskyttelseOppslag
 import no.nav.ekspertbistand.pdl.graphql.generated.HentPerson
 import no.nav.ekspertbistand.pdl.graphql.generated.HentPersonNavn
@@ -253,6 +256,39 @@ class PdlApiKlientTest {
     }
 
     @Test
+    fun `hentFolkeregisteridenter gir gjeldende og historiske identer`() = testApplication {
+        setupTestApplication()
+        setPdlApiRespons(
+            hentPerson = { null },
+            hentGeografiskTilknytning = { null },
+            hentIdenter = { Identliste(listOf(IdentInformasjon("01010112345"), IdentInformasjon("41010112345"))) },
+        )
+        startApplication()
+        val pdlKlient = PdlApiKlient(application.dependencies.resolve(), client)
+
+        assertEquals(listOf("01010112345", "41010112345"), pdlKlient.hentFolkeregisteridenter("01010112345").getOrThrow())
+    }
+
+    @Test
+    fun `hentFolkeregisteridenter feiler for ukjent person og tom identliste`() = testApplication {
+        var feilkode: String? = null
+        setupTestApplication()
+        setPdlApiRespons(
+            hentPerson = { null },
+            hentGeografiskTilknytning = { null },
+            errorCode = { feilkode },
+            hentIdenter = { if (feilkode == null) Identliste(emptyList()) else null },
+        )
+        startApplication()
+        val pdlKlient = PdlApiKlient(application.dependencies.resolve(), client)
+
+        assertIs<NotFound>(pdlKlient.hentFolkeregisteridenter("42").exceptionOrNull())
+
+        feilkode = "server_error"
+        assertIs<ServerError>(pdlKlient.hentFolkeregisteridenter("42").exceptionOrNull())
+    }
+
+    @Test
     fun `hentNavn setter sammen fornavn, mellomnavn og etternavn`() = testApplication {
         var navn = listOf(Navn(fornavn = "Mona", mellomnavn = "Lisa", etternavn = "Moonlight"))
         setupTestApplication()
@@ -400,6 +436,7 @@ private fun ApplicationTestBuilder.setPdlApiRespons(
     hentGeografiskTilknytning: () -> GeografiskTilknytning?,
     errorCode: () -> String? = { null },
     hentPersonNavn: () -> NavnPerson? = { null },
+    hentIdenter: () -> Identliste? = { null },
 ) {
     externalServices {
         hosts(PdlApiKlient.baseUrl) {
@@ -447,6 +484,22 @@ private fun ApplicationTestBuilder.setPdlApiRespons(
                                 KotlinxGraphQLResponse(
                                     HentPersonNavn.Result(
                                         hentPersonNavn.invoke()
+                                    ),
+                                    errors = listOf(
+                                        KotlinxGraphQLError(
+                                            message = "",
+                                            extensions = mapOf("code" to errorCode())
+                                        )
+                                    )
+                                )
+                            )
+                        }
+
+                        "HentIdenter" -> {
+                            call.respond(
+                                KotlinxGraphQLResponse(
+                                    HentIdenter.Result(
+                                        hentIdenter.invoke()
                                     ),
                                     errors = listOf(
                                         KotlinxGraphQLError(

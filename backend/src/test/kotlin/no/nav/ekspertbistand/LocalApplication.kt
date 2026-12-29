@@ -513,6 +513,13 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
                                     HttpStatusCode.OK,
                                     headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
                                 )
+                            } else if (operationName == "HentIdenter") {
+                                respond(
+                                    // language=JSON
+                                    """{ "data": { "hentIdenter": { "identer": [{ "ident": "$ident" }] } } }""",
+                                    HttpStatusCode.OK,
+                                    headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                                )
                             } else if (operationName == "HentPersonNavn") {
                                 respond(
                                     // language=JSON
