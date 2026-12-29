@@ -202,7 +202,7 @@ const nyeVilkår = [
   },
   {
     tittel: "Innholdet i ekspertbistanden",
-    beskrivelse: "Innholdet i ekspertbistanden følger §§ 3 og 4 i forskriften.",
+    beskrivelse: "Innholdet i ekspertbistanden følger § 3 og 4 i forskriften.",
   },
 ];
 
@@ -224,12 +224,12 @@ test.describe("nye vilkår", () => {
     }
   });
 
-  test("forskriftsvilkåret lenker til §§ 3 og 4 i forskriften", async ({ page }) => {
+  test("forskriftsvilkåret lenker til § 3 og 4 i forskriften", async ({ page }) => {
     await openVilkårsvurdering(page, "2002");
 
     await expect(
       vilkårItem(page, "Innholdet i ekspertbistanden").getByRole("link", {
-        name: "§§ 3 og 4 i forskriften",
+        name: "§ 3 og 4 i forskriften",
       })
     ).toHaveAttribute("href", "https://lovdata.no/forskrift/2019-08-29-1105/%C2%A73");
   });
