@@ -76,6 +76,7 @@ import no.nav.ekspertbistand.saksbehandling.configureRefusjonskravVurderingApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlerApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksnotatApiV1
 import no.nav.ekspertbistand.saksbehandling.configureSaksbehandlingSakApiV1
+import no.nav.ekspertbistand.saksbehandling.configureAndreTiltakApiV1
 import no.nav.ekspertbistand.saksbehandling.configureVilkarsvurderingApiV1
 import no.nav.ekspertbistand.soknad.AaregPdlDeltakerOppslag
 import no.nav.ekspertbistand.soknad.DeltakerOppslag
@@ -191,6 +192,7 @@ fun main() {
             other = {
                 configureSaksbehandlerApiV1()
                 configureSaksbehandlingSakApiV1()
+                configureAndreTiltakApiV1()
                 configureSakDokumentApiV1()
                 configureVilkarsvurderingApiV1()
                 configureForelopigVedtakApiV1()

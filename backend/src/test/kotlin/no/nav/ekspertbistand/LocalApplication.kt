@@ -723,6 +723,7 @@ fun startLokalApplikasjon(dbConfig: DbConfig) {
         configureEregApiV1()
         configureSaksbehandlerApiV1()
         configureSaksbehandlingSakApiV1()
+        configureAndreTiltakApiV1()
         configureVilkarsvurderingApiV1()
         configureForelopigVedtakApiV1()
         configureSluttrapportVurderingApiV1()
