@@ -16,6 +16,7 @@ jobs:
   build-and-deploy:
     name: Build and deploy ${{ matrix.app }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
@@ -27,8 +28,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
 
       - uses: nais/docker-build-push@2cbd64fdee88210aa12d6e871b4672f036a55ee7 # v1.0.2
         id: docker-build-push

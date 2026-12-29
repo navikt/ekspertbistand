@@ -13,7 +13,9 @@ jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     runs-on: 'ubuntu-latest'
+    timeout-minutes: 30
     permissions:
+      contents: read
       security-events: write
       packages: read
 
@@ -32,7 +34,9 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
     # manual build needed for codeql to scan kotlin code, needs class files for semantic scan
-    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+    - name: Setup Java
+      if: matrix.build-mode == 'manual'
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
         distribution: 'temurin'
         java-version: 21

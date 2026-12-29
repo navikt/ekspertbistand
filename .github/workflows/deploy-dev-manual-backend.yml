@@ -7,6 +7,7 @@ jobs:
   compile-and-build:
     name: Compile and build image
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
@@ -66,6 +67,8 @@ jobs:
         with:
           team: fager
           image_suffix: backend
+          cache_from: type=gha,scope=backend
+          cache_to: type=gha,mode=max,scope=backend
           tag: ${{ github.sha }}
           dockerfile: backend/Dockerfile
           docker_context: backend
@@ -73,6 +76,7 @@ jobs:
   deploy-to-dev-gcp:
     name: Deploy to dev-gcp
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
