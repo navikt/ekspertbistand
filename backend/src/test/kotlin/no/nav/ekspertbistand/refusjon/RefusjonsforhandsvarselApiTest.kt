@@ -125,10 +125,12 @@ class RefusjonsforhandsvarselApiTest {
             }
             hosts("http://clamav.test") {
                 routing {
-                    post("/scan") {
+                    post("/api/v2/scan") {
+                        val resultat = skann()
                         call.respondText(
-                            """[{"Filename":"svar.pdf","Result":"${skann()}"}]""",
+                            """[{"filename":"svar.pdf","result":"$resultat"}]""",
                             ContentType.Application.Json,
+                            if (resultat == "ERROR") HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
                         )
                     }
                 }
@@ -157,7 +159,7 @@ class RefusjonsforhandsvarselApiTest {
                         defaultHttpClient = http,
                     )
                 }
-                provide { ClamAvClient(defaultHttpClient = http, endpoint = "http://clamav.test/scan") }
+                provide { ClamAvClient(defaultHttpClient = http, endpoint = "http://clamav.test/api/v2/scan") }
                 provide { DokumentService(StubPdfKonverterer()) }
                 provide<AzureAdTokenIntrospector> {
                     MockAzureAdIntrospector { if (it == staffToken) mockAzureAdIntrospectionResponse.withNavIdent(ident) else null }
@@ -314,7 +316,9 @@ class RefusjonsforhandsvarselApiTest {
         bestillOgSend(database, sak, kravId)
         assertEquals(HttpStatusCode.UnprocessableEntity, svar(sak, kravId, filer = listOf(pdf)).status)
         skanneresultat = "ERROR"
-        assertEquals(HttpStatusCode.ServiceUnavailable, svar(sak, kravId, filer = listOf(pdf)).status)
+        val skanningsfeil = svar(sak, kravId, filer = listOf(pdf))
+        assertEquals(HttpStatusCode.ServiceUnavailable, skanningsfeil.status)
+        assertEquals("Virusskanning feilet. Prøv igjen.", skanningsfeil.body<Map<String, String>>()["message"])
         transaction(database) {
             assertTrue(RefusjonsforhandsvarselSvarTable.selectAll().empty())
             assertTrue(VedleggTable.selectAll().where { VedleggTable.forhandsvarselSvarId.isNotNull() }.empty())

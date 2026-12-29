@@ -3,10 +3,15 @@ package no.nav.ekspertbistand.refusjon
 import io.ktor.client.call.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.request.*
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.plugins.di.*
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
 import io.ktor.server.testing.*
 import no.nav.ekspertbistand.altinn.AltinnTilgangerClient
 import no.nav.ekspertbistand.altinn.AltinnTilgangerClientResponse
@@ -116,6 +121,7 @@ class RefusjonStatusApiTest {
     private fun ApplicationTestBuilder.konfigurer(
         jdbcDatabase: Database,
         altinnResponse: AltinnTilgangerClientResponse,
+        clamAvEndpoint: String? = null,
     ) {
         mockAltinnTilganger(altinnResponse)
         client = createClient {
@@ -125,7 +131,7 @@ class RefusjonStatusApiTest {
             defaultHttpClient = client,
             tokenExchanger = successTokenXTokenExchanger,
         )
-        val clamAvClient = ClamAvClient(defaultHttpClient = client, endpoint = ClamAvClient.endpointUrl)
+        val clamAvClient = ClamAvClient(defaultHttpClient = client, endpoint = clamAvEndpoint)
         application {
             dependencies {
                 provide { jdbcDatabase }
@@ -142,6 +148,49 @@ class RefusjonStatusApiTest {
             configureRefusjonApiV1()
         }
     }
+
+    @Test
+    fun `HTTP 503 for andre fil stopper lagring av hele refusjonskravet`() =
+        testApplicationWithDatabase { testDb ->
+            val database = testDb.config.jdbcDatabase
+            val skannesvar = ArrayDeque(listOf(
+                HttpStatusCode.OK to """[{"filename":"faktura.pdf","result":"OK"}]""",
+                HttpStatusCode.ServiceUnavailable to """[{"filename":"betaling.pdf","result":"ERROR","error":"Scan failure"}]""",
+            ))
+            externalServices {
+                hosts("http://clamav.test") {
+                    routing {
+                        post("/api/v2/scan") {
+                            val (status, svar) = skannesvar.removeFirst()
+                            call.respondText(svar, ContentType.Application.Json, status)
+                        }
+                    }
+                }
+            }
+            konfigurer(database, tilgangTil(orgnrMedTilgang), clamAvEndpoint = "http://clamav.test/api/v2/scan")
+            val soknadId = UUID.randomUUID()
+            transaction(database) { insertDummySoknad(soknadId, orgnrMedTilgang) }
+
+            val response = client.post("/api/soknad/v1/$soknadId/refusjon") {
+                bearerAuth("faketoken")
+                setBody(MultiPartFormDataContent(formData {
+                    append("belop", "500")
+                    for (filnavn in listOf("faktura.pdf", "betaling.pdf")) {
+                        append("filer", "%PDF-1.7\n%%EOF".toByteArray(), Headers.build {
+                            append(HttpHeaders.ContentType, ContentType.Application.Pdf.toString())
+                            append(HttpHeaders.ContentDisposition, "filename=\"$filnavn\"")
+                        })
+                    }
+                }))
+            }
+            assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
+            assertEquals("Virusskanning feilet, prøv igjen", response.bodyAsText())
+            assertTrue(skannesvar.isEmpty())
+            transaction(database) {
+                assertTrue(RefusjonskravTable.selectAll().empty())
+                assertTrue(VedleggTable.selectAll().empty())
+            }
+        }
 
     @Test
     fun `henter refusjonstatus med vedlegg for søknad man har tilgang til`() =
