@@ -25,7 +25,11 @@ export function DraftActions({ onContinueLater, onDeleteDraft }: DraftActionsPro
 
   return (
     <>
-      <HGrid gap={{ xs: "space-24", sm: "space-16" }} columns={{ xs: 1, sm: 2 }} width={{ sm: "fit-content" }}>
+      <HGrid
+        gap={{ xs: "space-24", sm: "space-16" }}
+        columns={{ xs: 1, sm: 2 }}
+        width={{ sm: "fit-content" }}
+      >
         <Box asChild marginBlock={{ xs: "space-16", sm: "space-0" }}>
           <Button
             type="button"

@@ -37,7 +37,7 @@ jobs:
           cache: pnpm
 
       - name: Install server production dependencies
-        run: pnpm --filter ./frontend/server install --frozen-lockfile --prod
+        run: pnpm --filter ./frontend/soknad-server install --frozen-lockfile --prod
         env:
           NODE_AUTH_TOKEN: ${{ secrets.READER_TOKEN }}
 
@@ -58,7 +58,7 @@ jobs:
         uses: nais/deploy/actions/cdn-upload/v2@427e29c94d911626a023a76f402f6dcae1f840b7 # master
         with:
           team: fager
-          source: ./frontend/client/dist
+          source: ./frontend/soknad/dist
           destination: ${{ env.CDN_DESTINATION }}
           source_keep_parent_name: false
 

@@ -5,8 +5,8 @@
   "packageManager": "pnpm@12.26.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently \"pnpm --filter ./frontend/client dev\" \"pnpm --filter ./frontend/server dev\"",
-    "serve": "pnpm --filter ./frontend/client build && pnpm --filter ./frontend/server dev",
+    "dev": "concurrently \"pnpm --filter ./frontend/soknad dev\" \"pnpm --filter ./frontend/soknad-server dev\"",
+    "serve": "pnpm --filter ./frontend/soknad build && pnpm --filter ./frontend/soknad-server dev",
     "serve:e2e": "VITE_ENABLE_MOCKS=false pnpm serve",
     "dev:saksbehandling": "pnpm --filter ./frontend/saksbehandling dev",
     "serve:saksbehandling": "pnpm --filter ./frontend/saksbehandling build && pnpm --filter ./frontend/saksbehandling-server dev",
@@ -15,11 +15,11 @@
     "serve:all:e2e": "concurrently -n backend,arbeidsgiver,saksbehandling \"pnpm serve:backend\" \"pnpm serve:e2e\" \"pnpm serve:saksbehandling:e2e\"",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm --filter ./frontend/client lint && pnpm --filter ./frontend/saksbehandling lint && pnpm --filter ./frontend/server lint && pnpm --filter ./frontend/saksbehandling-server lint",
-    "lint:fix": "pnpm --filter ./frontend/client lint:fix && pnpm --filter ./frontend/saksbehandling lint:fix && pnpm --filter ./frontend/server lint:fix && pnpm --filter ./frontend/saksbehandling-server lint:fix",
+    "lint": "pnpm --filter ./frontend/soknad lint && pnpm --filter ./frontend/saksbehandling lint && pnpm --filter ./frontend/soknad-server lint && pnpm --filter ./frontend/saksbehandling-server lint",
+    "lint:fix": "pnpm --filter ./frontend/soknad lint:fix && pnpm --filter ./frontend/saksbehandling lint:fix && pnpm --filter ./frontend/soknad-server lint:fix && pnpm --filter ./frontend/saksbehandling-server lint:fix",
     "format": "prettier --check frontend",
     "format:fix": "prettier --write frontend",
-    "test": "pnpm --filter ./frontend/client test:run"
+    "test": "pnpm --filter ./frontend/soknad test:run"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

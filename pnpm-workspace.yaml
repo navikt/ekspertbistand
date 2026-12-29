@@ -1,8 +1,8 @@
 packages:
-  - frontend/client
   - frontend/saksbehandling
   - frontend/saksbehandling-server
-  - frontend/server
+  - frontend/soknad
+  - frontend/soknad-server
 
 registries:
   default: https://registry.npmjs.org/

@@ -41,10 +41,10 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.READER_TOKEN }}
 
       - name: Install Chromium headless shell
-        run: pnpm --filter ./frontend/client exec playwright install --with-deps --only-shell chromium
+        run: pnpm --filter ./frontend/soknad exec playwright install --with-deps --only-shell chromium
 
-      - name: Run client Playwright tests
-        run: pnpm --filter ./frontend/client e2e
+      - name: Run employer frontend Playwright tests
+        run: pnpm --filter ./frontend/soknad e2e
 
       - name: Run saksbehandling accessibility tests
         run: pnpm --filter ./frontend/saksbehandling e2e

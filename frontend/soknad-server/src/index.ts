@@ -175,7 +175,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const resolveStaticDir = (): string => {
-  const defaultDir = path.resolve(__dirname, "../../client/dist");
+  const defaultDir = path.resolve(__dirname, "../../soknad/dist");
   const resolvedPath = path.resolve(STATIC_DIR ?? defaultDir);
 
   if (fs.existsSync(resolvedPath)) {
