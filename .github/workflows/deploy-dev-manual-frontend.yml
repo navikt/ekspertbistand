@@ -7,6 +7,7 @@ jobs:
   compile-test-and-build:
     name: Compile, test and build image
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
@@ -21,13 +22,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.26.0
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -35,11 +32,6 @@ jobs:
           node-version: "24"
           registry-url: https://npm.pkg.github.com/
           cache: pnpm
-
-      - name: Install server production dependencies
-        run: pnpm --filter ./frontend/soknad-server install --frozen-lockfile --prod
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.READER_TOKEN }}
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -62,20 +54,16 @@ jobs:
           destination: ${{ env.CDN_DESTINATION }}
           source_keep_parent_name: false
 
-      - name: Login to NAIS (sets registry and OIDC)
-        id: login
-        uses: nais/login@40b72a35a18ddf2ad74b632461139ab838cc2a2f # v0
-        with:
-          team: fager
-          project_id: ${{ vars.NAIS_MANAGEMENT_PROJECT_ID }}
-          identity_provider: ${{ secrets.NAIS_WORKLOAD_IDENTITY_PROVIDER }}
-
       - name: Build and push image
         id: docker-build-push
         uses: nais/docker-build-push@2cbd64fdee88210aa12d6e871b4672f036a55ee7 # v1.0.2
         with:
           team: fager
+          project_id: ${{ vars.NAIS_MANAGEMENT_PROJECT_ID }}
+          identity_provider: ${{ secrets.NAIS_WORKLOAD_IDENTITY_PROVIDER }}
           image_suffix: frontend
+          cache_from: type=gha,scope=frontend
+          cache_to: type=gha,mode=max,scope=frontend
           tag: ${{ github.sha }}
           docker_context: .
           dockerfile: Dockerfile
@@ -89,6 +77,7 @@ jobs:
   deploy-to-dev-gcp:
     name: Deploy to dev-gcp
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -97,11 +86,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Login to NAIS (sets registry and OIDC)
-        uses: nais/login@40b72a35a18ddf2ad74b632461139ab838cc2a2f # v0
-        with:
-          team: fager
 
       - name: Deploy dev-gcp
         uses: nais/deploy/actions/deploy@427e29c94d911626a023a76f402f6dcae1f840b7 # v3
