@@ -222,18 +222,19 @@ saksbehandling.
 
 ### Frontend for arbeidsgiver
 
-En React-app (Vite, TypeScript) med Express-BFF i `frontend/client` og
-`frontend/server`. Arbeidsgiver logger inn med ID-porten, sender søknad og ser
-innsendte søknader, vedtak, sluttrapport og refusjon. Se
-[frontend/README.md](/frontend/README.md).
+Arbeidsgiver bruker React-appen i [`frontend/soknad`](frontend/soknad/).
+Express-BFF-en ligger i [`frontend/soknad-server`](frontend/soknad-server/).
+Arbeidsgiver logger inn med ID-porten, sender søknad og ser innsendte søknader,
+vedtak, sluttrapport og refusjon. Se [lokalt oppsett](frontend/README.md).
 
 ### Frontend for saksbehandling
 
-En React-app (Vite, TypeScript, Aksel) med Express-BFF i `frontend/saksbehandling`
-og `frontend/saksbehandling-server`. Saksbehandler og beslutter logger inn med
-Entra ID, får saker tildelt, vurderer vilkår og fatter vedtak med to-trinns
+En React-app (Vite, TypeScript, Aksel) i [`frontend/saksbehandling`](frontend/saksbehandling/)
+med Express-BFF i [`frontend/saksbehandling-server`](frontend/saksbehandling-server/).
+Saksbehandler og beslutter logger inn med Entra ID, får saker tildelt, vurderer
+vilkår og fatter vedtak med to-trinns
 kontroll. Appen kjører foreløpig bare i dev. Se
-[frontend/saksbehandling/README.md](/frontend/saksbehandling/README.md).
+[lokalt oppsett for saksbehandling](frontend/saksbehandling/README.md).
 
 ### Backend
 

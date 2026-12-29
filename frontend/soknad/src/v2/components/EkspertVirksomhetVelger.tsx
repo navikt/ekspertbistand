@@ -14,11 +14,7 @@ type EkspertVirksomhetVelgerProps = {
   error?: React.ReactNode;
 };
 
-export function EkspertVirksomhetVelger({
-  value,
-  onChange,
-  error,
-}: EkspertVirksomhetVelgerProps) {
+export function EkspertVirksomhetVelger({ value, onChange, error }: EkspertVirksomhetVelgerProps) {
   const [sokeord, setSokeord] = useState("");
   const { organisasjoner, isLoading } = useEkspertVirksomhetSok(sokeord);
 
@@ -34,31 +30,31 @@ export function EkspertVirksomhetVelger({
   const selectedOptions = value ? [value] : [];
 
   return (
-      <UNSAFE_Combobox
-        id="ekspert.virksomhet"
-        label="Tilknyttet virksomhet"
-        description="Søk på virksomhetsnavn eller skriv fullt organisasjonsnummer."
-        options={options}
-        filteredOptions={options}
-        selectedOptions={selectedOptions}
-        isLoading={isLoading}
-        onChange={(value) => setSokeord(value ?? "")}
-        onToggleSelected={(option, isSelected) => {
-          if (!isSelected) {
-            onChange(null);
-            return;
-          }
-          const valgt = organisasjoner.find(
-            (org) => formaterVirksomhet(org.navn, org.organisasjonsnummer) === option
-          );
-          if (valgt) {
-            onChange({
-              navn: valgt.navn,
-              orgnr: valgt.organisasjonsnummer,
-            });
-          }
-        }}
-        error={error}
-      />
+    <UNSAFE_Combobox
+      id="ekspert.virksomhet"
+      label="Tilknyttet virksomhet"
+      description="Søk på virksomhetsnavn eller skriv fullt organisasjonsnummer."
+      options={options}
+      filteredOptions={options}
+      selectedOptions={selectedOptions}
+      isLoading={isLoading}
+      onChange={(value) => setSokeord(value ?? "")}
+      onToggleSelected={(option, isSelected) => {
+        if (!isSelected) {
+          onChange(null);
+          return;
+        }
+        const valgt = organisasjoner.find(
+          (org) => formaterVirksomhet(org.navn, org.organisasjonsnummer) === option
+        );
+        if (valgt) {
+          onChange({
+            navn: valgt.navn,
+            orgnr: valgt.organisasjonsnummer,
+          });
+        }
+      }}
+      error={error}
+    />
   );
 }

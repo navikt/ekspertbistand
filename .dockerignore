@@ -1,6 +1,6 @@
 node_modules
-!frontend/client/dist
-!frontend/client/dist/**
+!frontend/soknad/dist
+!frontend/soknad/dist/**
 dist
 .git
 .gitignore

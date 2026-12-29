@@ -27,7 +27,7 @@ export default defineConfig([
   },
 
   {
-    files: ["frontend/client/**/*.{ts,tsx,js,jsx}"],
+    files: ["frontend/soknad/**/*.{ts,tsx,js,jsx}"],
     plugins: {
       "react-hooks": reactHooks,
       "react-refresh": reactRefresh,
@@ -45,7 +45,7 @@ export default defineConfig([
   },
 
   {
-    files: ["frontend/server/**/*.{ts,tsx,js,jsx}"],
+    files: ["frontend/soknad-server/**/*.{ts,tsx,js,jsx}"],
     languageOptions: {
       ecmaVersion: 2020,
       globals: globals.node,

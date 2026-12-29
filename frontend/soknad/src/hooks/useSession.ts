@@ -16,7 +16,8 @@ const fetchSession = async (url: string): Promise<SessionResponse> => {
   }
 
   if (!response.ok) {
-    const message = (await parseErrorMessage(response)) ?? `Kunne ikke hente data (${response.status}).`;
+    const message =
+      (await parseErrorMessage(response)) ?? `Kunne ikke hente data (${response.status}).`;
     throw new HttpError(message, { status: response.status, statusText: response.statusText });
   }
 

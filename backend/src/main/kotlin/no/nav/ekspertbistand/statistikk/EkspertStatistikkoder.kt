@@ -7,7 +7,7 @@ import no.nav.ekspertbistand.event.domain.SoknadDomainV1
  *
  * Arbeidsgiver kan også skrive inn egne verdier. De blir [ANNET_KODE], fordi fritekst kan inneholde
  * personopplysninger og ikke kan grupperes. Etikettene må være like `GODKJENT_UTDANNING_ALTERNATIVER`
- * og `RELEVANT_KOMPETANSE_ALTERNATIVER` i `frontend/client/src/pages/SkjemaSteg1Page.tsx`.
+ * og `RELEVANT_KOMPETANSE_ALTERNATIVER` i `frontend/soknad/src/pages/SkjemaSteg1Page.tsx`.
  */
 enum class EkspertUtdanning(val etikett: String) {
     ERGOTERAPEUT("Ergoterapeut"),

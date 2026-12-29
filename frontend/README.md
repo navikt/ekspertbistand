@@ -1,6 +1,9 @@
 # Frontend
 
-Enkel oversikt over hvordan du kjører frontend lokalt.
+Slik kjører du søknadsfrontenden lokalt. React-appen ligger i
+[`soknad/`](soknad/), og Express-BFF-en ligger i [`soknad-server/`](soknad-server/).
+Saksbehandlingsfrontenden har et eget [lokalt oppsett](saksbehandling/README.md).
+BFF-en for saksbehandling ligger i [`saksbehandling-server/`](saksbehandling-server/).
 
 ## Forutsetninger
 
@@ -33,7 +36,7 @@ Hvis variabelen allerede er eksportert, fjern den med `unset NODE_AUTH_TOKEN`.
 ## Bygg og kjør
 
 - Bygg alle pakkene: `pnpm build`
-- For å forhåndsvise bygget klient: gå til `frontend/client` og kjør `pnpm preview` (starter på port 4173 som standard).
+- For å forhåndsvise bygget klient: gå til [`frontend/soknad`](soknad/) og kjør `pnpm preview` (starter på port 4173 som standard).
 
 ## Nyttige kommandoer
 
@@ -43,11 +46,11 @@ Hvis variabelen allerede er eksportert, fjern den med `unset NODE_AUTH_TOKEN`.
 
 ## Parallell arbeidsgiverflyt (v2)
 
-`frontend/client/src/v2/` inneholder egne visninger for oversikt, søknad, kvittering,
+[`frontend/soknad/src/v2/`](soknad/src/v2/) inneholder egne visninger for oversikt, søknad, kvittering,
 tilskuddsbrev, sluttrapport og refusjon. Åpne `/v2/soknader`, eller bruk «Prøv ny løsning (v2)»
 fra dagens oversikt. Ved `BASE_PATH=/ekspertbistand` er adressen `/ekspertbistand/v2/soknader`.
 
-`EKSPERTBISTAND_V2` i `frontend/client/src/utils/featureFlags.ts` styrer inngangen og alle v2-rutene.
+`EKSPERTBISTAND_V2` i [`featureFlags.ts`](soknad/src/utils/featureFlags.ts) styrer inngangen og alle v2-rutene.
 Flagget er på lokalt og i dev, og av i prod og i ukjente miljøer. De interne sidene
 for refusjon og sluttrapport krever også `EKSPERTBISTAND_SAKSBEHANDLING_BETA`.
 Dagens eksterne lenker til refusjon og sluttrapport er uendret.
@@ -63,7 +66,7 @@ sin egen rutefamilie. Innloggingen er felles. Du deaktiverer v2 ved å sette `en
 `EKSPERTBISTAND_V2` til `[]`.
 
 Kjør nettlesertestene for begge flytene fra repo-roten:
-`pnpm --dir frontend/client exec playwright test e2e/v2.spec.ts e2e/routes.smoke.spec.ts`.
+`pnpm --dir frontend/soknad exec playwright test e2e/v2.spec.ts e2e/routes.smoke.spec.ts`.
 
 ## Lokalt med Docker Compose
 
@@ -115,8 +118,8 @@ docker build --no-cache --progress=plain \
 2. Start backend: `pnpm serve:backend`, eller kjør LocalApplication.kt fra IDE-en
 3. Start frontend på en av to måter:
    - Bygget klient servert av BFF-en: `pnpm serve:e2e`, og åpne http://localhost:4000
-   - Med hot reload: `EKSPERTBISTAND_API_BASEURL=http://localhost:8080 pnpm --filter server run dev` og
-     `VITE_ENABLE_MOCKS=false pnpm --filter client dev`, og åpne http://localhost:5173
+   - Med hot reload: `EKSPERTBISTAND_API_BASEURL=http://localhost:8080 pnpm --filter soknad-server dev` og
+     `VITE_ENABLE_MOCKS=false pnpm --filter soknad dev`, og åpne http://localhost:5173
 
 Testbrukeren har tilgang til alle virksomhetene i `LokaleSaker.kt`. `pnpm serve:all:e2e` starter `LocalApplication`, arbeidsgiverfrontenden (http://localhost:4000) og saksbehandling (http://localhost:4001). Databasen må kjøre først. Testflyt:
 

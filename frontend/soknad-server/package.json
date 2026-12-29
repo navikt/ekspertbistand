@@ -1,5 +1,5 @@
 {
-  "name": "server",
+  "name": "soknad-server",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -7,8 +7,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -b",
     "start": "node dist/index.js",
-    "lint": "eslint ../../frontend/server",
-    "lint:fix": "eslint ../../frontend/server --fix",
+    "lint": "eslint ../../frontend/soknad-server",
+    "lint:fix": "eslint ../../frontend/soknad-server --fix",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

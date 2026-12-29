@@ -134,7 +134,7 @@ private fun beskjedTekst(utfall: VedtakDomain.Utfall) = when (utfall) {
     VedtakDomain.Utfall.AVSLAA -> "Søknaden om ekspertbistand er avslått."
 }
 
-/** Samme tekst som statusbanneret på vedtakssiden (`frontend/client/src/v2/pages/VedtakPage.tsx`). */
+/** Samme tekst som statusbanneret på vedtakssiden (`frontend/soknad/src/v2/pages/VedtakPage.tsx`). */
 private fun statusTekst(utfall: VedtakDomain.Utfall) = when (utfall) {
     VedtakDomain.Utfall.INNVILGE -> "Søknad godkjent"
     VedtakDomain.Utfall.INNVILGE_REDUSERT -> "Søknad godkjent med redusert beløp"

@@ -11,8 +11,8 @@ WORKDIR /workspace
 RUN corepack enable
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
-COPY frontend/client/package.json frontend/client/
-COPY frontend/server/package.json frontend/server/
+COPY frontend/soknad/package.json frontend/soknad/
+COPY frontend/soknad-server/package.json frontend/soknad-server/
 
 RUN --mount=type=secret,id=NODE_AUTH_TOKEN,required=true \
     NODE_AUTH_TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" && \
@@ -31,17 +31,17 @@ ENV VITE_BASE_PATH=${VITE_BASE_PATH}
 ENV VITE_ENABLE_MOCKS=${VITE_ENABLE_MOCKS}
 ENV VITE_LOKAL_INNLOGGING=${VITE_LOKAL_INNLOGGING}
 COPY frontend ./frontend
-RUN if [ ! -d frontend/client/dist ]; then \
-      pnpm --filter ./frontend/client build; \
+RUN if [ ! -d frontend/soknad/dist ]; then \
+      pnpm --filter ./frontend/soknad build; \
     fi
-RUN pnpm --filter ./frontend/server build
+RUN pnpm --filter ./frontend/soknad-server build
 
 RUN --mount=type=secret,id=NODE_AUTH_TOKEN,required=true \
     NODE_AUTH_TOKEN="$(cat /run/secrets/NODE_AUTH_TOKEN)" && \
     : "${NODE_AUTH_TOKEN:?NODE_AUTH_TOKEN BuildKit secret must not be empty}" && \
     export NODE_AUTH_TOKEN && \
     pnpm_config__auth='{"https://npm.pkg.github.com":{"@navikt":{"authToken":"${NODE_AUTH_TOKEN}"}}}' \
-    pnpm --filter ./frontend/server deploy --prod --legacy /deploy/server
+    pnpm --filter ./frontend/soknad-server deploy --prod --legacy /deploy/server
 
 
 FROM ${RUNNER_IMAGE} AS runner
@@ -52,8 +52,8 @@ ENV VITE_ENABLE_MOCKS=${VITE_ENABLE_MOCKS}
 WORKDIR /app
 
 COPY --from=builder /deploy/server/ ./
-COPY --from=builder /workspace/frontend/server/dist ./dist
-COPY --from=builder /workspace/frontend/client/dist ./client/dist
+COPY --from=builder /workspace/frontend/soknad-server/dist ./dist
+COPY --from=builder /workspace/frontend/soknad/dist ./client/dist
 
 USER 65532:65532
 ENV PORT=4000
