@@ -2,6 +2,7 @@ package no.nav.ekspertbistand.statistikk
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.serializer
 import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventLog
@@ -22,10 +23,13 @@ import no.nav.ekspertbistand.tiltakshistorikk.EkspertbistandDeltakelseMelding
 import no.nav.ekspertbistand.tiltakshistorikk.statusForStartDato
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.json.extract
 import java.math.RoundingMode
+import kotlin.reflect.KClass
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -130,11 +134,11 @@ class SaksbehandlingsstatistikkProjection(
         EventLog.selectAll()
             .where {
                 (EventLog.aggregateRootId eq behandlingId) and (EventLog.id less eventId) and
-                    (EventLog.status eq COMPLETED)
+                    (EventLog.status eq COMPLETED) and
+                    (EventLog.eventData.extract<String>("type") inList relevanteTyper)
             }
             .orderBy(EventLog.id)
             .map { it.tilLoggedEvent() }
-            .filter { erRelevant(it.eventData) }
             .fold(null as BehandlingTilstand?) { tilstand, logget ->
                 nesteTilstand(tilstand, logget.id, logget.eventData, logget.createdAt)?.tilstand ?: tilstand
             }
@@ -203,21 +207,30 @@ class SaksbehandlingsstatistikkProjection(
         /** Verdien i geo-lokaliserende felter når søker har adressebeskyttelse (kode 6 eller 7). */
         const val MASKERT = "-5"
 
-        private fun erRelevant(data: EventData) = when (data) {
-            is EventData.SoknadInnsendt,
-            is EventData.InnsendtSoknadJournalfoert,
-            is EventData.SakOpprettet,
-            is EventData.SakTildeltSaksbehandler,
-            is EventData.SakFrigjort,
-            is EventData.SakTildeltBeslutter,
-            is EventData.ForelopigVedtakSendtTilBeslutter,
-            is EventData.ForelopigVedtakReturnert,
-            is EventData.VedtakFattet,
-            is EventData.SoknadAvsluttetUtenVedtak,
-            is EventData.TiltaksgjennomforingAvsluttet -> true
+        /**
+         * Eventene projeksjonen bygger tilstand av, med serialnavnet (`type` i `event_json`). [tilstandFor]
+         * filtrerer på typen før deserialisering. Andre eventer for søknaden leses da ikke, også når eldre rader
+         * av dem ikke kan deserialiseres med dagens klasse.
+         */
+        private val relevanteEventer: Map<KClass<out EventData>, String> = mapOf(
+            relevant<EventData.SoknadInnsendt>(),
+            relevant<EventData.InnsendtSoknadJournalfoert>(),
+            relevant<EventData.SakOpprettet>(),
+            relevant<EventData.SakTildeltSaksbehandler>(),
+            relevant<EventData.SakFrigjort>(),
+            relevant<EventData.SakTildeltBeslutter>(),
+            relevant<EventData.ForelopigVedtakSendtTilBeslutter>(),
+            relevant<EventData.ForelopigVedtakReturnert>(),
+            relevant<EventData.VedtakFattet>(),
+            relevant<EventData.SoknadAvsluttetUtenVedtak>(),
+            relevant<EventData.TiltaksgjennomforingAvsluttet>(),
+        )
 
-            else -> false
-        }
+        private val relevanteTyper = relevanteEventer.values.toList()
+
+        private inline fun <reified T : EventData> relevant() = T::class to serializer<T>().descriptor.serialName
+
+        private fun erRelevant(data: EventData) = data::class in relevanteEventer
     }
 }
 
