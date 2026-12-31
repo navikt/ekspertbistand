@@ -6,12 +6,16 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import no.nav.ekspertbistand.refusjon.Refusjonsutfall
 import no.nav.ekspertbistand.refusjon.refusjonsfrist
+import no.nav.ekspertbistand.soknad.DTO
+import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
+import java.util.UUID
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * Payload til brev om foreløpig vurdering og vedtak om godkjenning eller avslag på refusjonskrav.
- * Brevene journalføres ikke her. Se `specifications/godkjenn_refusjonskrav.md` og
- * `specifications/avsla_refusjonskrav.md`. Payloaden inneholder deltakerens fødselsnummer
+ * Se `specifications/godkjenn_refusjonskrav.md`, `specifications/avsla_refusjonskrav.md` og
+ * `specifications/journalfor_vedtaksbrev_refusjon.md`. Payloaden inneholder deltakerens fødselsnummer
  * og skal ikke logges.
  */
 @Serializable
@@ -74,3 +78,41 @@ fun refusjonsvurderingsbrevData(
     saksbehandler = saksbehandler,
     avslatt = utfall == Refusjonsutfall.AVSLAA,
 )
+
+/**
+ * Brevet slik arbeidsgiver ser det: uten Nav-enhet, signert av [innstiltAvNavn] og datert [tidspunkt] i Oslo-tid.
+ * Brukes av arbeidsgivers visning, forhåndsvisningene og beslutningen, så de gir samme brev. Returnerer null uten
+ * innvilget tilsagn.
+ */
+@OptIn(ExperimentalTime::class)
+fun JdbcTransaction.refusjonsvedtaksbrevData(
+    sakId: UUID,
+    soknad: DTO.Soknad,
+    kravBelopKroner: Int,
+    godkjentBelopKroner: Int,
+    utfall: Refusjonsutfall,
+    begrunnelseArbeidsgiver: String?,
+    innstiltAvNavn: String,
+    tidspunkt: Instant,
+    fattet: Boolean,
+): RefusjonsvurderingsbrevData? {
+    val tilsagn = hentInnvilgetTilsagn(sakId) ?: return null
+    return refusjonsvurderingsbrevData(
+        saksnummer = hentSaksnummer(sakId),
+        deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
+        arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+            navn = soknad.virksomhet.virksomhetsnavn,
+            orgnr = soknad.virksomhet.virksomhetsnummer,
+        ),
+        ekspert = VedtaksbrevData.Ekspert(navn = soknad.ekspert.navn, virksomhet = soknad.ekspert.virksomhet),
+        tilsagn = tilsagn,
+        kravBelopKroner = kravBelopKroner,
+        godkjentBelopKroner = godkjentBelopKroner,
+        utfall = utfall,
+        begrunnelseArbeidsgiver = begrunnelseArbeidsgiver,
+        navEnhet = null,
+        saksbehandler = innstiltAvNavn,
+        dato = tidspunkt.toLocalDateTime(OSLO).date,
+        fattet = fattet,
+    )
+}

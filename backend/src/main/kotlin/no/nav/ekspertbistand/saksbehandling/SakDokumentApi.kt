@@ -37,14 +37,12 @@ import no.nav.ekspertbistand.tilgangsmaskin.TilgangsmaskinClient
 import no.nav.ekspertbistand.vedlegg.VedleggDb
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.slf4j.LoggerFactory
 import java.util.UUID
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
-import kotlin.time.Instant
 
 private val log = LoggerFactory.getLogger("SakDokumentApi")
 
@@ -242,15 +240,17 @@ suspend fun Application.configureSakDokumentApiV1() {
                         val vedtak = if (krav.status in setOf(RefusjonskravStatuskode.GODKJENT, RefusjonskravStatuskode.AVSLATT)) {
                             hentRefusjonsvedtak(kravId) ?: return@transaction null
                         } else null
-                        hentRefusjonsvurderingsbrevData(
-                            sak = sak,
-                            principal = principal,
+                        val soknad = findSoknadById(sak.soknadId, filterForArbeidsgiver = false)
+                            ?: return@transaction null
+                        refusjonsvedtaksbrevData(
+                            sakId = sak.sakId,
+                            soknad = soknad,
                             kravBelopKroner = krav.belopKroner,
                             godkjentBelopKroner = vedtak?.godkjentBelopKroner ?: vurdering?.godkjentBelopKroner ?: krav.belopKroner,
                             utfall = vedtak?.utfall ?: vurdering?.utfall ?: Refusjonsutfall.GODKJENN,
                             begrunnelseArbeidsgiver = vurdering?.begrunnelseArbeidsgiver,
-                            innstiltAvIdent = vurdering?.innstiltAvIdent ?: principal.navIdent,
-                            tidspunkt = vedtak?.fattetTidspunkt ?: vurdering?.sendtTidspunkt ?: Clock.System.now(),
+                            innstiltAvNavn = vurdering?.innstiltAvNavn ?: principal.navn,
+                            tidspunkt = vedtak?.fattetTidspunkt ?: Clock.System.now(),
                             fattet = vedtak != null,
                         )
                     } ?: return@get call.respond(
@@ -294,14 +294,16 @@ suspend fun Application.configureSakDokumentApiV1() {
                         is ForberedtRefusjonsvurdering.Klar -> forberedt.data
                     }
                     val data = transaction(database) {
-                        hentRefusjonsvurderingsbrevData(
-                            sak = sak,
-                            principal = principal,
+                        val soknad = findSoknadById(sak.soknadId, filterForArbeidsgiver = false)
+                            ?: return@transaction null
+                        refusjonsvedtaksbrevData(
+                            sakId = sak.sakId,
+                            soknad = soknad,
                             kravBelopKroner = vurdering.kravBelop,
                             godkjentBelopKroner = vurdering.godkjentBelop,
                             utfall = request.utfall,
                             begrunnelseArbeidsgiver = vurdering.begrunnelseArbeidsgiver,
-                            innstiltAvIdent = principal.navIdent,
+                            innstiltAvNavn = principal.navn,
                             tidspunkt = vurdering.tidspunkt,
                             fattet = false,
                         )
@@ -544,40 +546,6 @@ private data class LagretForelopigVedtak(
     val saksbehandlerNavn: String?,
     val saksnummer: String?,
 )
-
-@OptIn(ExperimentalTime::class)
-private fun JdbcTransaction.hentRefusjonsvurderingsbrevData(
-    sak: SakTilgangsgrunnlag,
-    principal: AzureAdPrincipal,
-    kravBelopKroner: Int,
-    godkjentBelopKroner: Int,
-    utfall: Refusjonsutfall,
-    begrunnelseArbeidsgiver: String?,
-    innstiltAvIdent: String,
-    tidspunkt: Instant,
-    fattet: Boolean,
-): RefusjonsvurderingsbrevData? {
-    val soknad = findSoknadById(sak.soknadId, filterForArbeidsgiver = false) ?: return null
-    val tilsagn = hentInnvilgetTilsagn(sak.sakId) ?: return null
-    return refusjonsvurderingsbrevData(
-        saksnummer = hentSaksnummer(sak.sakId),
-        deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
-        arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
-            navn = soknad.virksomhet.virksomhetsnavn,
-            orgnr = soknad.virksomhet.virksomhetsnummer,
-        ),
-        ekspert = VedtaksbrevData.Ekspert(navn = soknad.ekspert.navn, virksomhet = soknad.ekspert.virksomhet),
-        tilsagn = tilsagn,
-        kravBelopKroner = kravBelopKroner,
-        godkjentBelopKroner = godkjentBelopKroner,
-        utfall = utfall,
-        begrunnelseArbeidsgiver = begrunnelseArbeidsgiver,
-        navEnhet = principal.enhetsnavn(sak.behandlendeEnhet),
-        saksbehandler = hentSaksbehandlerNavn(sak.sakId, innstiltAvIdent),
-        dato = tidspunkt.toLocalDateTime(OSLO).date,
-        fattet = fattet,
-    )
-}
 
 private suspend fun ApplicationCall.mottakerParameter(verdi: String?): Mottaker? {
     val mottaker = Mottaker.fra(verdi)

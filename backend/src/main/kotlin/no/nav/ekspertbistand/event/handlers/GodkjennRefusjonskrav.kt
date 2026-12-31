@@ -16,8 +16,8 @@ import kotlin.time.ExperimentalTime
 
 /**
  * Sjekker status, versjon, beslutter og habilitet på nytt, lagrer vedtaket og setter kravet til `GODKJENT`.
- * Publiserer [EventData.RefusjonsvedtakLagret] og én [EventData.SakOppdatert] til saksloggen når kravet ble
- * endret, i samme transaksjon som vedtaket. Se `specifications/godkjenn_refusjonskrav.md`.
+ * Publiserer [EventData.RefusjonsvedtakLagret] med brevet og saken fra beslutningen og én [EventData.SakOppdatert]
+ * til saksloggen når kravet ble endret, i samme transaksjon som vedtaket. Se `specifications/godkjenn_refusjonskrav.md`.
  */
 class GodkjennRefusjonskrav(private val database: Database) : EventHandler<EventData.RefusjonskravGodkjent> {
     override val id = "Godkjenn refusjonskrav"
@@ -55,6 +55,8 @@ class GodkjennRefusjonskrav(private val database: Database) : EventHandler<Event
                             fattetAvIdent = data.fattetAvIdent,
                             fattetAvNavn = data.fattetAvNavn,
                             tidspunkt = data.tidspunkt,
+                            brev = data.brev,
+                            sak = data.sak,
                         )
                     )
                 }

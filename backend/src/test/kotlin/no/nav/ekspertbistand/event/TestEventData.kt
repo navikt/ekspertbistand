@@ -12,6 +12,7 @@ import no.nav.ekspertbistand.event.domain.OebsKvitteringDomain
 import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
 import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.event.domain.RefusjonsforhandsvarselDomain
+import no.nav.ekspertbistand.event.domain.RefusjonsvedtaksbrevDomain
 import no.nav.ekspertbistand.event.domain.ReturArsakDomain
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.SoknadDomainV2
@@ -130,6 +131,8 @@ object TestEventData {
             fattetAvIdent = "Z654321",
             fattetAvNavn = "Bjørn Beslutter",
             tidspunkt = Instant.parse("2026-04-06T08:00:00Z"),
+            brev = sampleRefusjonsvedtaksbrev(RefusjonsutfallDomain.GODKJENN),
+            sak = sampleRefusjonsSakDomain,
         )
     }
 
@@ -148,6 +151,8 @@ object TestEventData {
             fattetAvIdent = "Z654321",
             fattetAvNavn = "Bjørn Beslutter",
             tidspunkt = Instant.parse("2026-04-06T08:00:00Z"),
+            brev = sampleRefusjonsvedtaksbrev(RefusjonsutfallDomain.GODKJENN),
+            sak = sampleRefusjonsSakDomain,
         )
     }
 
@@ -156,8 +161,62 @@ object TestEventData {
         EventData.RefusjonskravAvslatt(
             refusjonskravMottatt.refusjonskravId, refusjonskravMottatt.sakId, sampleSoknad.id!!,
             1, "Z654321", "Beslutter", Instant.parse("2026-04-06T08:00:00Z"),
+            sampleRefusjonsvedtaksbrev(RefusjonsutfallDomain.AVSLAA), sampleRefusjonsSakDomain,
         )
     }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonsavslagLagret by lazy {
+        EventData.RefusjonsavslagLagret(
+            refusjonsvedtakId = 2,
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            fattetAvIdent = "Z654321",
+            fattetAvNavn = "Bjørn Beslutter",
+            tidspunkt = Instant.parse("2026-04-06T08:00:00Z"),
+            brev = sampleRefusjonsvedtaksbrev(RefusjonsutfallDomain.AVSLAA),
+            sak = sampleRefusjonsSakDomain,
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    val refusjonsvedtaksbrevJournalfoert by lazy {
+        EventData.RefusjonsvedtaksbrevJournalfoert(
+            refusjonsvedtakId = 1,
+            refusjonskravId = refusjonskravMottatt.refusjonskravId,
+            sakId = refusjonskravMottatt.sakId,
+            soknadId = sampleSoknad.id!!,
+            brev = sampleRefusjonsvedtaksbrev(RefusjonsutfallDomain.GODKJENN),
+            sak = sampleRefusjonsSakDomain,
+            journalpostId = "jp-1",
+            dokumentInfoId = "dok-1",
+            tidspunkt = Instant.parse("2026-04-06T08:05:00Z"),
+        )
+    }
+
+    val sampleRefusjonsSakDomain by lazy {
+        sampleSakDomain.copy(sakId = refusjonskravMottatt.sakId, status = SakDomain.Status.INNVILGET)
+    }
+
+    fun sampleRefusjonsvedtaksbrev(utfall: RefusjonsutfallDomain) = RefusjonsvedtaksbrevDomain(
+        utfall = utfall,
+        dato = "6. april 2026",
+        saksnummer = "2026/1000001",
+        deltaker = RefusjonsvedtaksbrevDomain.Deltaker(sampleSoknad.ansatt.navn, sampleSoknad.ansatt.fnr),
+        arbeidsgiver = RefusjonsvedtaksbrevDomain.Arbeidsgiver(
+            sampleSoknad.virksomhet.virksomhetsnavn, sampleSoknad.virksomhet.virksomhetsnummer,
+        ),
+        ekspert = RefusjonsvedtaksbrevDomain.Ekspert(sampleSoknad.ekspert.navn, sampleSoknad.ekspert.virksomhet),
+        tilsagnsdato = "2. april 2026",
+        tiltaksperiode = RefusjonsvedtaksbrevDomain.Periode("1. april 2026", "30. juni 2026"),
+        innvilgetBelop = "20\u00a0000",
+        refusjonsfrist = "30. august 2026",
+        kravBelop = "10\u00a0000",
+        godkjentBelop = if (utfall == RefusjonsutfallDomain.AVSLAA) "0" else "10\u00a0000",
+        begrunnelseArbeidsgiver = "Utgiftene oppfyller ikke vilkårene.".takeIf { utfall == RefusjonsutfallDomain.AVSLAA },
+        saksbehandler = "Siri Saksbehandler",
+    )
 
     @OptIn(ExperimentalTime::class)
     val refusjonskravForhandsvarselBestilt by lazy {
@@ -1030,6 +1089,8 @@ object TestEventData {
         refusjonskravGodkjent,
         refusjonsvedtakLagret,
         refusjonskravAvslatt,
+        refusjonsavslagLagret,
+        refusjonsvedtaksbrevJournalfoert,
         refusjonskravForhandsvarselBestilt,
         refusjonskravForhandsvarslet,
         refusjonskravForhandsvarselJournalfoert,

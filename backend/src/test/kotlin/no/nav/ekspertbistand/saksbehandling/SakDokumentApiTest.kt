@@ -36,6 +36,7 @@ import no.nav.ekspertbistand.event.QueuedEvent.Companion.tilQueuedEvent
 import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventHandledResult
+import no.nav.ekspertbistand.event.TestEventData
 import no.nav.ekspertbistand.event.handlers.LagreForelopigRefusjonsvurdering
 import no.nav.ekspertbistand.event.handlers.GodkjennRefusjonskrav
 import no.nav.ekspertbistand.sak.LagretSak
@@ -53,6 +54,8 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -64,6 +67,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -781,6 +785,8 @@ class SakDokumentApiTest {
             assertPdfResponse(forhandsvisning, "inline", "forelopig-vurdering-refusjon.pdf", stubPdf)
             assertTrue("Dokumenterte utgifter." in brevHtml.single())
             assertTrue("15\u00a0000" in brevHtml.single())
+            assertTrue("Nav Test" !in brevHtml.single(), "brevet har ingen Nav-enhet, som hos arbeidsgiver")
+            assertTrue("Tore Tang" in brevHtml.single(), "signert av innlogget saksbehandler")
             transaction(db.config.jdbcDatabase) {
                 assertEquals(antallEventer, QueuedEvents.selectAll().count())
                 assertNull(hentSisteForelopigRefusjonsvurdering(kravId))
@@ -800,6 +806,12 @@ class SakDokumentApiTest {
             assertTrue("Foreløpig vurdering" in brevHtml.last())
             assertTrue("Dokumenterte utgifter." in brevHtml.last())
             assertTrue("15\u00a0000" in brevHtml.last())
+            assertTrue("Nav Test" !in brevHtml.last())
+            assertTrue("Tore Tang" in brevHtml.last(), "signert av den som innstilte")
+            assertTrue(
+                Clock.System.todayIn(TimeZone.of("Europe/Oslo")).somBrevdato() in brevHtml.last(),
+                "uten vedtak er brevet datert i dag",
+            )
             val metadata = oppsett.client.get("/api/saksbehandling/v1/saker/${sak.sakId}/refusjon") {
                 bearerAuth(gyldigToken)
             }.body<SaksbehandlingRefusjonDto>()
@@ -825,6 +837,8 @@ class SakDokumentApiTest {
                         fattetAvIdent = "B123456",
                         fattetAvNavn = "Beslutter",
                         tidspunkt = event.tidspunkt,
+                        brev = TestEventData.sampleRefusjonsvedtaksbrev(event.utfall),
+                        sak = TestEventData.sampleSakDomain.copy(sakId = sak.sakId.toString()),
                     ),
                 )),
             )

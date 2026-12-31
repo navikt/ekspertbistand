@@ -109,7 +109,8 @@ er plassholder og skal skrives om senere.
 - Andre statuser, eldre krav og Arena-saker gir 404.
 - Frontend viser brevet i steg 2 når «Godkjenn refusjonskrav» er valgt, og
   etter innsending og godkjenning.
-- Brevet lagres ikke, journalføres ikke og sendes ikke.
+- Brevet lagres ikke, journalføres ikke og sendes ikke. Journalføring av det
+  endelige brevet kom senere, se `journalfor_vedtaksbrev_refusjon.md` (kort 778).
 
 Ingen skisse viser beslutterpanelet for refusjon. Det følger søknadens
 beslutterpanel: samme kort, «Godkjenn» og «Returner» med `ReturModal`.
@@ -353,6 +354,7 @@ Handlere:
 
 - Godkjenning med redusert beløp og avslag.
 - Endelig brevtekst, brev til deltaker, journalføring og utsending av brev.
+  Journalføringen er beskrevet i `journalfor_vedtaksbrev_refusjon.md` (kort 778).
 - Utbetaling til OEBS (kort 679), varsel til arbeidsgiver (kort 752) og
   avslutning av saken (kort 753).
 - Påminnelser og klage.

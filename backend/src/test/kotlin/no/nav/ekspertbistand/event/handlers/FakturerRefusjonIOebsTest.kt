@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonObject
 import no.nav.ekspertbistand.event.Event
 import no.nav.ekspertbistand.event.EventData
 import no.nav.ekspertbistand.event.EventHandledResult
+import no.nav.ekspertbistand.event.TestEventData
 import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.infrastruktur.successAzureAdTokenProvider
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
@@ -168,6 +169,10 @@ class FakturerRefusjonIOebsTest {
             fattetAvIdent = BESLUTTER_IDENT,
             fattetAvNavn = "Beslutter",
             tidspunkt = fattetTidspunkt,
+            brev = TestEventData.sampleRefusjonsvedtaksbrev(
+                if (godkjentBelop == 9999) RefusjonsutfallDomain.GODKJENN else RefusjonsutfallDomain.GODKJENN_REDUSERT,
+            ),
+            sak = TestEventData.sampleSakDomain.copy(sakId = grunnlag.sak.sakId.toString()),
         ),
     )
 

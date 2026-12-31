@@ -4,6 +4,7 @@ import no.nav.ekspertbistand.saksbehandling.Adressebeskyttelse
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
 import no.nav.ekspertbistand.saksbehandling.ForelopigVedtakDTO
 import no.nav.ekspertbistand.saksbehandling.KildeTilBehandling
+import no.nav.ekspertbistand.saksbehandling.RefusjonsvurderingsbrevData
 import no.nav.ekspertbistand.saksbehandling.ReturArsak
 import no.nav.ekspertbistand.saksbehandling.SakTable
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
@@ -186,6 +187,51 @@ fun VedtaksbrevDomain.tilVedtaksbrevData() = VedtaksbrevData(
     begrunnelse = begrunnelse,
     navEnhet = navEnhet,
     saksbehandler = saksbehandler,
+)
+
+/** Bare fattede brev uten Nav-enhet hører hjemme i eventene, slik arbeidsgiver ser dem. */
+fun RefusjonsvurderingsbrevData.tilRefusjonsvedtaksbrevDomain(utfall: RefusjonsutfallDomain): RefusjonsvedtaksbrevDomain {
+    require(fattet) { "brevet må være fattet" }
+    require(navEnhet == null) { "brevet skal ikke ha Nav-enhet" }
+    require(redusert == (utfall == RefusjonsutfallDomain.GODKJENN_REDUSERT)) { "redusert må stemme med utfall" }
+    require(avslatt == (utfall == RefusjonsutfallDomain.AVSLAA)) { "avslatt må stemme med utfall" }
+    return RefusjonsvedtaksbrevDomain(
+        utfall = utfall,
+        dato = dato,
+        saksnummer = saksnummer,
+        deltaker = RefusjonsvedtaksbrevDomain.Deltaker(navn = deltaker.navn, fnr = deltaker.fnr),
+        arbeidsgiver = RefusjonsvedtaksbrevDomain.Arbeidsgiver(navn = arbeidsgiver.navn, orgnr = arbeidsgiver.orgnr),
+        ekspert = RefusjonsvedtaksbrevDomain.Ekspert(navn = ekspert.navn, virksomhet = ekspert.virksomhet),
+        tilsagnsdato = tilsagnsdato,
+        tiltaksperiode = RefusjonsvedtaksbrevDomain.Periode(fra = tiltaksperiode.fra, til = tiltaksperiode.til),
+        innvilgetBelop = innvilgetBelop,
+        refusjonsfrist = refusjonsfrist,
+        kravBelop = kravBelop,
+        godkjentBelop = godkjentBelop,
+        begrunnelseArbeidsgiver = begrunnelseArbeidsgiver,
+        saksbehandler = saksbehandler,
+    )
+}
+
+/** Malen tar [RefusjonsvurderingsbrevData], så brevet må tilbake fra domain for å rendres på nytt. */
+fun RefusjonsvedtaksbrevDomain.tilRefusjonsvurderingsbrevData() = RefusjonsvurderingsbrevData(
+    fattet = true,
+    dato = dato,
+    saksnummer = saksnummer,
+    deltaker = VedtaksbrevData.Deltaker(navn = deltaker.navn, fnr = deltaker.fnr),
+    arbeidsgiver = VedtaksbrevData.Arbeidsgiver(navn = arbeidsgiver.navn, orgnr = arbeidsgiver.orgnr),
+    ekspert = VedtaksbrevData.Ekspert(navn = ekspert.navn, virksomhet = ekspert.virksomhet),
+    tilsagnsdato = tilsagnsdato,
+    tiltaksperiode = VedtaksbrevData.Periode(fra = tiltaksperiode.fra, til = tiltaksperiode.til),
+    innvilgetBelop = innvilgetBelop,
+    refusjonsfrist = refusjonsfrist,
+    kravBelop = kravBelop,
+    godkjentBelop = godkjentBelop,
+    redusert = utfall == RefusjonsutfallDomain.GODKJENN_REDUSERT,
+    begrunnelseArbeidsgiver = begrunnelseArbeidsgiver,
+    navEnhet = null,
+    saksbehandler = saksbehandler,
+    avslatt = utfall == RefusjonsutfallDomain.AVSLAA,
 )
 
 @OptIn(ExperimentalTime::class)
