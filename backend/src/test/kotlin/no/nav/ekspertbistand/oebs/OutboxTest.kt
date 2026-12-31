@@ -73,7 +73,7 @@ class OutboxTest {
 
             transaction(database) { leggIOutbox(melding) }
 
-            val mock = MockProducer(true, StringSerializer(), StringSerializer())
+            val mock = MockProducer(true, null, StringSerializer(), StringSerializer())
             val poller = OebsOutboxPoller(
                 database = database,
                 producer = TiltaksokonomiProducer(mock),
@@ -120,7 +120,7 @@ class OutboxTest {
 
             transaction(database) { leggIOutbox(melding(bestillingsnummer)) }
 
-            val mock = MockProducer(true, StringSerializer(), StringSerializer())
+            val mock = MockProducer(true, null, StringSerializer(), StringSerializer())
             // Simuler at Kafka er nede: send() kaster synkront.
             mock.sendException = RuntimeException("simulert Kafka-feil")
 
