@@ -57,7 +57,7 @@ private val intervall = 1.seconds
  * idempotent, og løkken svarer bare én gang per rad, også etter omstart.
  */
 fun Application.startLokalOebs(database: Database) {
-    val producer = TiltaksokonomiProducer(producer = MockProducer(true, StringSerializer(), StringSerializer()))
+    val producer = TiltaksokonomiProducer(producer = MockProducer(true, null, StringSerializer(), StringSerializer()))
     val poller = OebsOutboxPoller(database, producer, pollInterval = intervall, feilBackoff = intervall)
     val consumer = TiltaksokonomiConsumer(database)
 

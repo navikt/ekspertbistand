@@ -69,7 +69,7 @@ class TiltakshistorikkOutboxPollerTest {
             leggIOutbox(sak.sakId, null)
         }
 
-        val mock = MockProducer<String, String?>(true, StringSerializer(), StringSerializer())
+        val mock = MockProducer<String, String?>(true, null, StringSerializer(), StringSerializer())
         kjorPoller(database, mock) { statuser(database).all { s -> s == TiltakshistorikkOutboxStatus.PUBLISHED } }
 
         val sendt = mock.history()
@@ -110,7 +110,7 @@ class TiltakshistorikkOutboxPollerTest {
         }
         last.await()
 
-        val mock = MockProducer<String, String?>(true, StringSerializer(), StringSerializer())
+        val mock = MockProducer<String, String?>(true, null, StringSerializer(), StringSerializer())
         var runderEtterForste = 0
         try {
             kjorPoller(database, mock) { mock.history().isNotEmpty() && ++runderEtterForste > 10 }
@@ -128,7 +128,7 @@ class TiltakshistorikkOutboxPollerTest {
         val sak = lagreSoknadOgSak(database)
         transaction(database) { registrerDeltakelse(melding(sak.sakId.toString())) }
 
-        val mock = MockProducer<String, String?>(true, StringSerializer(), StringSerializer())
+        val mock = MockProducer<String, String?>(true, null, StringSerializer(), StringSerializer())
         mock.sendException = RuntimeException("simulert Kafka-feil")
         var runder = 0
         kjorPoller(database, mock) { ++runder > 10 }
