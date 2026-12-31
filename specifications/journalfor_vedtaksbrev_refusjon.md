@@ -441,10 +441,12 @@ Med `testApplicationWithDatabase` og mønsteret fra
 | `event/handlers/GodkjennRefusjonskrav.kt` | Kopierer brevet til `RefusjonsvedtakLagret` |
 | `event/handlers/AvslaRefusjonskrav.kt` | Publiserer `RefusjonsavslagLagret` |
 | `event/handlers/RefusjonsvedtaksbrevHandlers.kt` | Ny |
+| `statistikk/SaksbehandlingsstatistikkProjection.kt` | Filtrerer tidligere eventer på type før deserialisering, se «Ubehandlede eventer i dev ved deploy» |
 | `event/event-flow.md` | Generert |
 | `test/.../LokaleSaker.kt` | Nye felt, der refusjonseventene lages |
 | `test/.../RefusjonBeslutterTest.kt`, `RefusjonsvedtakArbeidsgiverApiTest.kt`, `SakDokumentApiTest.kt`, `FakturerRefusjonIOebsTest.kt` | Nye felt og tester |
 | `test/.../RefusjonsvedtaksbrevHandlersTest.kt` | Ny |
+| `test/.../SaksbehandlingsstatistikkProjectionTest.kt` | Gammel refusjonsrad uten de nye feltene stopper ikke statistikken |
 | `test/.../TestEventData.kt`, `EventDataAggregateRootIdTest.kt` | Nye og utvidede eventer |
 | `specifications/godkjenn_refusjonskrav.md`, `avsla_refusjonskrav.md` | Henvisning hit |
 
@@ -468,8 +470,13 @@ Med `testApplicationWithDatabase` og mønsteret fra
 - **Ubehandlede eventer i dev ved deploy.** `RefusjonskravGodkjent`,
   `RefusjonskravAvslatt` og `RefusjonsvedtakLagret` får påkrevde felt. Ligger en
   slik event i `event_queue` uten de nye feltene, kan den ikke leses. Vi sjekker
-  at køen er tom for disse typene før deploy til dev. Gamle rader i `event_log`
-  leses ikke på nytt (Anders, 2026-12-18).
+  at køen er tom for disse typene før deploy til dev. Handlerne leser ikke gamle
+  rader i `event_log` på nytt (Anders, 2026-12-18). Saksbehandlingsstatistikken
+  leser tidligere eventer for søknaden, men filtrerer på eventtype før den
+  deserialiserer, så gamle refusjonsrader leses ikke der heller. Sender vi
+  statistikken på nytt i dev (ny versjon av projeksjonen), leses hele loggen,
+  og projeksjonen stopper på gamle refusjonsrader. Refusjon er ikke åpnet i
+  prod, så det gjelder bare dev.
 - **Saken mangler behandlende enhet.** Alle saker i ny flyt får enheten i
   `OpprettSak`, så det skal ikke skje. Skjer det, svarer `/vedtak` 409 og
   ingen event publiseres, slik `BeslutterApi` gjør for søknaden.
