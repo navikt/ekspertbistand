@@ -12,11 +12,8 @@ import no.nav.ekspertbistand.dokument.svarMedPdf
 import no.nav.ekspertbistand.dokument.utenMellomlagring
 import no.nav.ekspertbistand.infrastruktur.logger
 import no.nav.ekspertbistand.infrastruktur.rethrowIfCancellation
-import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
-import no.nav.ekspertbistand.saksbehandling.hentInnvilgetTilsagn
 import no.nav.ekspertbistand.saksbehandling.hentSakIdForSoknad
-import no.nav.ekspertbistand.saksbehandling.hentSaksnummer
-import no.nav.ekspertbistand.saksbehandling.refusjonsvurderingsbrevData
+import no.nav.ekspertbistand.saksbehandling.refusjonsvedtaksbrevData
 import no.nav.ekspertbistand.soknad.DTO
 import no.nav.ekspertbistand.soknad.findSoknadById
 import no.nav.ekspertbistand.soknad.subjectToken
@@ -48,34 +45,25 @@ class RefusjonsvedtakArbeidsgiverApi(
 
     suspend fun RoutingContext.hentBrevutkastPdf(soknadId: UUID) {
         val (soknad, vedtak) = hentMedTilgang(soknadId) ?: return
-        val sak = transaction(database) {
+        val data = transaction(database) {
             hentSakIdForSoknad(soknadId)?.let { sakId ->
-                hentInnvilgetTilsagn(sakId)?.let { tilsagn -> hentSaksnummer(sakId) to tilsagn }
+                refusjonsvedtaksbrevData(
+                    sakId = sakId,
+                    soknad = soknad,
+                    kravBelopKroner = vedtak.kravBelopKroner,
+                    godkjentBelopKroner = vedtak.godkjentBelopKroner,
+                    utfall = vedtak.utfall,
+                    begrunnelseArbeidsgiver = vedtak.begrunnelseArbeidsgiver,
+                    innstiltAvNavn = vedtak.saksbehandlerNavn,
+                    tidspunkt = vedtak.fattetTidspunkt,
+                    fattet = true,
+                )
             }
         }
-        if (sak == null) {
+        if (data == null) {
             call.respond(HttpStatusCode.NotFound, "tilsagn ikke funnet")
             return
         }
-        val (saksnummer, tilsagn) = sak
-        val data = refusjonsvurderingsbrevData(
-            saksnummer = saksnummer,
-            deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
-            arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
-                navn = soknad.virksomhet.virksomhetsnavn,
-                orgnr = soknad.virksomhet.virksomhetsnummer,
-            ),
-            ekspert = VedtaksbrevData.Ekspert(navn = soknad.ekspert.navn, virksomhet = soknad.ekspert.virksomhet),
-            tilsagn = tilsagn,
-            kravBelopKroner = vedtak.kravBelopKroner,
-            godkjentBelopKroner = vedtak.godkjentBelopKroner,
-            utfall = vedtak.utfall,
-            begrunnelseArbeidsgiver = vedtak.begrunnelseArbeidsgiver,
-            navEnhet = null,
-            saksbehandler = vedtak.saksbehandlerNavn,
-            dato = vedtak.fattetTidspunkt.toLocalDateTime(TimeZone.of("Europe/Oslo")).date,
-            fattet = true,
-        )
         val pdf = try {
             dokumentService.genererRefusjonsvurderingsbrevPdf(data)
         } catch (e: Exception) {

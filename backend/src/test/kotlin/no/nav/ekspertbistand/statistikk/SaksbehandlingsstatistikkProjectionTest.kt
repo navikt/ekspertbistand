@@ -210,6 +210,26 @@ class SaksbehandlingsstatistikkProjectionTest {
     }
 
     @Test
+    fun `tidligere eventer projeksjonen ikke bruker leses ikke, selv om de ikke kan deserialiseres lenger`() = medDb {
+        val soknad = soknad()
+        val sak = registrer(soknad, enhet = "0315")
+        innvilg(soknad, Instant.parse("2026-10-15T09:00:00Z"))
+        val refusjon = TestEventData.refusjonskravGodkjent.let {
+            it.copy(sakId = sak.sakId, soknadId = soknad.id!!, sak = it.sak.copy(sakId = sak.sakId))
+        }
+        val refusjonId = publishAndFinalize(refusjon).id
+        pollAlt()
+        // Som en rad skrevet før eventen fikk påkrevde felt.
+        exec("UPDATE event_log SET event_json = (event_json::jsonb - 'brev' - 'sak')::json WHERE id = $refusjonId")
+
+        publishAndFinalize(avsluttet(soknad, sak, TiltaksgjennomforingAvsluttetArsakDomain.SLUTTDATO_PASSERT, tid(10)))
+        pollAlt()
+
+        assertEquals(2, deltakelser(soknad).size)
+        assertEquals("AVSLUTTET", deltakelser(soknad).last().status)
+    }
+
+    @Test
     fun `rader til BigQuery passer med skjemaene`() = medDb {
         val soknad = soknad()
         registrer(soknad, enhet = "0315")

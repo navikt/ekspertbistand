@@ -15,19 +15,25 @@ import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
 import no.nav.ekspertbistand.event.domain.SakDomain
 import no.nav.ekspertbistand.event.domain.VedtakDomain
 import no.nav.ekspertbistand.event.domain.tilDomain
+import no.nav.ekspertbistand.event.domain.tilRefusjonsvedtaksbrevDomain
 import no.nav.ekspertbistand.event.publishEventQueue
 import no.nav.ekspertbistand.infrastruktur.TestDatabase
 import no.nav.ekspertbistand.infrastruktur.logger
+import no.nav.ekspertbistand.refusjon.Refusjonsutfall
 import no.nav.ekspertbistand.refusjon.RefusjonsfilInput
 import no.nav.ekspertbistand.refusjon.registrerRefusjonskrav
 import no.nav.ekspertbistand.saksbehandling.ForelopigUtfall
+import no.nav.ekspertbistand.saksbehandling.InnvilgetTilsagn
+import no.nav.ekspertbistand.saksbehandling.VedtaksbrevData
 import no.nav.ekspertbistand.saksbehandling.ReturArsak
 import no.nav.ekspertbistand.saksbehandling.Vilkar
 import no.nav.ekspertbistand.saksbehandling.VilkarsvurderingRequest
 import no.nav.ekspertbistand.saksbehandling.Virksomhetstype
 import no.nav.ekspertbistand.saksbehandling.hentSakIdForSoknad
 import no.nav.ekspertbistand.saksbehandling.hentSaksnummer
+import no.nav.ekspertbistand.saksbehandling.refusjonsvurderingsbrevData
 import no.nav.ekspertbistand.saksbehandling.saksstatus
+import no.nav.ekspertbistand.soknad.DTO
 import no.nav.ekspertbistand.soknad.SoknadTable
 import no.nav.ekspertbistand.soknad.encodeStringList
 import no.nav.ekspertbistand.soknad.findSoknadById
@@ -540,7 +546,7 @@ private fun JdbcTransaction.lagreLokaleInnsendinger(
         innhold = enkelPdf("Lokalt testvedlegg: sluttrapport.pdf"),
     )
 
-    refusjonsbeslutningseventer(sak, sakId.toString(), refusjonskravId.toString(), sluttrapportId.toString(), belopKroner)
+    refusjonsbeslutningseventer(sak, soknad, sakId.toString(), refusjonskravId.toString(), sluttrapportId.toString(), belopKroner)
         .forEach { publishEventQueue(it) }
 }
 
@@ -548,6 +554,7 @@ private fun JdbcTransaction.lagreLokaleInnsendinger(
 @OptIn(ExperimentalTime::class)
 private fun refusjonsbeslutningseventer(
     sak: LokalSak,
+    soknad: DTO.Soknad,
     sakId: String,
     refusjonskravId: String,
     sluttrapportId: String,
@@ -602,6 +609,36 @@ private fun refusjonsbeslutningseventer(
                 beslutterNavn = beslutter.navn,
                 tidspunkt = neste(),
             )
+            val fattet = neste()
+            // Vedtaket på søknaden er ikke lagret ennå, så brevet bygges fra de samme verdiene som behandlingseventene.
+            val idag = Clock.System.todayIn(TimeZone.currentSystemDefault())
+            val tilsagn = InnvilgetTilsagn(
+                tiltaksperiodeFra = idag,
+                tiltaksperiodeTil = LocalDate(idag.year, 12, 31),
+                innvilgetBelopKroner = when (sak.forslag) {
+                    ForelopigUtfall.INNVILGE_REDUSERT -> sak.estimertKostnad / 2
+                    else -> sak.estimertKostnad
+                },
+                fattetTidspunkt = fattet,
+            )
+            val brev = refusjonsvurderingsbrevData(
+                saksnummer = hentSaksnummer(UUID.fromString(sakId)),
+                deltaker = VedtaksbrevData.Deltaker(navn = soknad.ansatt.navn, fnr = soknad.ansatt.fnr),
+                arbeidsgiver = VedtaksbrevData.Arbeidsgiver(
+                    navn = soknad.virksomhet.virksomhetsnavn,
+                    orgnr = soknad.virksomhet.virksomhetsnummer,
+                ),
+                ekspert = VedtaksbrevData.Ekspert(navn = soknad.ekspert.navn, virksomhet = soknad.ekspert.virksomhet),
+                tilsagn = tilsagn,
+                kravBelopKroner = belopKroner,
+                godkjentBelopKroner = belopKroner,
+                utfall = Refusjonsutfall.GODKJENN,
+                begrunnelseArbeidsgiver = null,
+                navEnhet = null,
+                saksbehandler = saksbehandler.navn,
+                dato = idag,
+                fattet = true,
+            ).tilRefusjonsvedtaksbrevDomain(RefusjonsutfallDomain.GODKJENN)
             eventer += EventData.RefusjonskravGodkjent(
                 refusjonskravId = refusjonskravId,
                 sakId = sakId,
@@ -612,6 +649,21 @@ private fun refusjonsbeslutningseventer(
                 fattetAvIdent = beslutter.navIdent,
                 fattetAvNavn = beslutter.navn,
                 tidspunkt = neste(),
+                brev = brev,
+                sak = lokalSakDomain(
+                    sak = sak,
+                    sakId = sakId,
+                    status = SakDomain.Status.INNVILGET,
+                    vilkarsvurderinger = Vilkar.entries.map { vilkar ->
+                        SakDomain.Vilkarsvurdering(
+                            vilkar = vilkar.tilDomain(),
+                            godkjent = true,
+                            notat = null,
+                            vurdertAvIdent = saksbehandler.navIdent,
+                            vurdertTidspunkt = fattet,
+                        )
+                    },
+                ),
             )
         }
     }
@@ -757,23 +809,10 @@ private fun behandlingseventer(sak: LokalSak, sakId: String): List<EventData> {
             fattetAvNavn = beslutter.navn,
             tidspunkt = neste(),
             soknad = checkNotNull(findSoknadDomainV2ById(sak.soknadId, filterForArbeidsgiver = false)),
-            sak = SakDomain(
+            sak = lokalSakDomain(
+                sak = sak,
                 sakId = sakId,
-                saksnummer = hentSaksnummer(UUID.fromString(sakId)),
                 status = SakDomain.Status.TIL_BESLUTNING,
-                kildeTilBehandling = SakDomain.KildeTilBehandling.EKSPERTBISTAND,
-                behandlendeEnhet = sak.virksomhet.enhet.nummer,
-                behandlendeEnhetNavn = sak.virksomhet.enhet.navn,
-                saksbehandlerIdent = saksbehandler.navIdent,
-                saksbehandlerNavn = saksbehandler.navn,
-                beslutterIdent = beslutter.navIdent,
-                beslutterNavn = beslutter.navn,
-                adressebeskyttelse = when (sak.beskyttelse) {
-                    LokalBeskyttelse.FORTROLIG -> SakDomain.Adressebeskyttelse.FORTROLIG
-                    LokalBeskyttelse.STRENGT_FORTROLIG -> SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG
-                    LokalBeskyttelse.SKJERMET, null -> null
-                },
-                skjermet = sak.beskyttelse == LokalBeskyttelse.SKJERMET,
                 vilkarsvurderinger = vurderinger.map {
                     SakDomain.Vilkarsvurdering(
                         vilkar = it.vurdering.vilkar.tilDomain(),
@@ -810,4 +849,35 @@ private fun behandlingseventer(sak: LokalSak, sakId: String): List<EventData> {
         )
     }
     return eventer
+}
+
+/** Saken slik API-et leser den med `hentSakDomain`. Enhetsnavnet er det beslutter har i tokenet. */
+@OptIn(ExperimentalTime::class)
+private fun lokalSakDomain(
+    sak: LokalSak,
+    sakId: String,
+    status: SakDomain.Status,
+    vilkarsvurderinger: List<SakDomain.Vilkarsvurdering>,
+): SakDomain {
+    val saksbehandler = checkNotNull(sak.saksbehandler)
+    val beslutter = checkNotNull(sak.beslutter)
+    return SakDomain(
+        sakId = sakId,
+        saksnummer = hentSaksnummer(UUID.fromString(sakId)),
+        status = status,
+        kildeTilBehandling = SakDomain.KildeTilBehandling.EKSPERTBISTAND,
+        behandlendeEnhet = sak.virksomhet.enhet.nummer,
+        behandlendeEnhetNavn = sak.virksomhet.enhet.navn,
+        saksbehandlerIdent = saksbehandler.navIdent,
+        saksbehandlerNavn = saksbehandler.navn,
+        beslutterIdent = beslutter.navIdent,
+        beslutterNavn = beslutter.navn,
+        adressebeskyttelse = when (sak.beskyttelse) {
+            LokalBeskyttelse.FORTROLIG -> SakDomain.Adressebeskyttelse.FORTROLIG
+            LokalBeskyttelse.STRENGT_FORTROLIG -> SakDomain.Adressebeskyttelse.STRENGT_FORTROLIG
+            LokalBeskyttelse.SKJERMET, null -> null
+        },
+        skjermet = sak.beskyttelse == LokalBeskyttelse.SKJERMET,
+        vilkarsvurderinger = vilkarsvurderinger,
+    )
 }

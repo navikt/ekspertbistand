@@ -284,11 +284,22 @@ class RefusjonsforhandsvarselTest {
         TildelRefusjonBeslutter(database).handle(sisteEvent(database))
         transaction(database) {
             assertEquals(HttpStatusCode.Accepted,
-                publiserRefusjonsvedtak(sak.sakId, kravId, 1, beslutter, "Beslutter", now).status)
+                publiserRefusjonsvedtak(sak.sakId, kravId, 1, beslutter, "Beslutter", "Nav arbeidslivssenter Test", now).status)
         }
         val vedtak = sisteEvent<EventData.RefusjonskravAvslatt>(database)
+        assertEquals(RefusjonsutfallDomain.AVSLAA, vedtak.data.brev.utfall)
+        assertEquals("0", vedtak.data.brev.godkjentBelop)
+        assertEquals("Nav arbeidslivssenter Test", vedtak.data.sak.behandlendeEnhetNavn)
+        assertEquals(transaction(database) { hentSakDomain(sak.sakId, "Nav arbeidslivssenter Test") }, vedtak.data.sak)
         assertIs<EventHandledResult.Success>(AvslaRefusjonskrav(database).handle(vedtak))
         assertIs<EventHandledResult.Success>(AvslaRefusjonskrav(database).handle(vedtak))
+        val avslag = transaction(database) {
+            QueuedEvents.selectAll().map { it.tilQueuedEvent().eventData }.filterIsInstance<EventData.RefusjonsavslagLagret>()
+        }.single()
+        assertEquals(vedtak.data.brev, avslag.brev)
+        assertEquals(vedtak.data.sak, avslag.sak)
+        assertEquals(vedtak.data.fattetAvIdent, avslag.fattetAvIdent)
+        assertEquals(transaction(database) { RefusjonsvedtakTable.selectAll().single()[RefusjonsvedtakTable.id] }, avslag.refusjonsvedtakId)
         transaction(database) {
             assertEquals("AVSLATT", RefusjonskravTable.selectAll().where { RefusjonskravTable.id eq kravId }.single()[RefusjonskravTable.status])
             assertEquals(0, hentRefusjonsvedtak(kravId)?.godkjentBelopKroner)

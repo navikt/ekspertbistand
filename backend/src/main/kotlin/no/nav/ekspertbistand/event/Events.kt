@@ -17,6 +17,7 @@ import no.nav.ekspertbistand.event.domain.SoknadDomainV2
 import no.nav.ekspertbistand.event.domain.VedleggDomain
 import no.nav.ekspertbistand.event.domain.RefusjonskravArsakDomain
 import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
+import no.nav.ekspertbistand.event.domain.RefusjonsvedtaksbrevDomain
 import no.nav.ekspertbistand.event.domain.ReturArsakDomain
 import no.nav.ekspertbistand.event.domain.TiltaksgjennomforingAvsluttetArsakDomain
 import no.nav.ekspertbistand.event.domain.VedtakDomain
@@ -571,6 +572,18 @@ sealed interface EventData {
      * utbetales, slik at utbetalingen ikke trenger å lese projeksjoner.
      * Se `specifications/godkjenn_refusjonskrav.md`.
      *
+     * [brev] er vedtaksbrevet slik arbeidsgiver ser det, bygget av API-et. Se
+     * `specifications/journalfor_vedtaksbrev_refusjon.md`.
+     * [sak] er saken slik den var da refusjonsvedtaket ble fattet, lest under samme lås som sjekken av
+     * versjonen. Handlere bruker den i stedet for å lete i projeksjonene. Aktørene på eventen gjelder
+     * refusjonen: [fattetAvIdent] og [fattetAvNavn] er beslutter av refusjonskravet, og
+     * [RefusjonsvedtaksbrevDomain.saksbehandler] i [brev] er den som innstilte.
+     * [SakDomain.saksbehandlerIdent], [SakDomain.beslutterIdent], navnene deres og
+     * [SakDomain.vilkarsvurderinger] gjelder søknaden. De sier ikke hvem som behandlet refusjonskravet.
+     *
+     * Eventen har fødselsnummer og navn på deltaker, identer, navn, notater fra vilkårsvurderingen og
+     * begrunnelser. Ingenting av dette skal logges utenfor teamLog.
+     *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
      * Konsument: [GodkjennRefusjonskrav], som publiserer [RefusjonsvedtakLagret] når vedtaket er lagret.
@@ -588,11 +601,15 @@ sealed interface EventData {
         val fattetAvNavn: String,
         val tidspunkt: Instant,
         val utfall: RefusjonsutfallDomain,
+        val brev: RefusjonsvedtaksbrevDomain,
+        val sak: SakDomain,
     ) : EventData {
         init {
             require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
             require(utfall != RefusjonsutfallDomain.AVSLAA)
             require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
+            require(brev.utfall == utfall) { "brev.utfall må være utfall" }
+            require(sak.sakId == sakId) { "sak.sakId må være sakId" }
         }
 
         override val aggregateRootId: String get() = soknadId
@@ -603,13 +620,23 @@ sealed interface EventData {
      * vedtaket, og bare når vedtaket faktisk ble lagret. [RefusjonskravGodkjent] er beslutters handling, som kan
      * bli avvist i handleren. Denne eventen er det som ble vedtatt.
      *
-     * Har nok data til at utbetalingen ikke leser projeksjoner: [godkjentBelop] i hele kroner, hvem som innstilte
-     * og hvem som fattet vedtaket. Har Nav-identer og navn, ingen personopplysninger om deltaker.
-     * Se `specifications/fakturere_oebs_refusjon_godkjent.md`.
+     * Har nok data til at utbetalingen og journalføringen ikke leser projeksjoner: [godkjentBelop] i hele
+     * kroner, hvem som innstilte og hvem som fattet vedtaket, og [brev] og [sak] fra [RefusjonskravGodkjent].
+     * Se `specifications/fakturere_oebs_refusjon_godkjent.md` og
+     * `specifications/journalfor_vedtaksbrev_refusjon.md`.
+     * [sak] er saken slik den var da refusjonsvedtaket ble fattet, lest under samme lås som sjekken av
+     * versjonen. Handlere bruker den i stedet for å lete i projeksjonene. Aktørene på eventen gjelder
+     * refusjonen: [fattetAvIdent] og [fattetAvNavn] er beslutter av refusjonskravet.
+     * [innstiltAvIdent], [innstiltAvNavn] og [RefusjonsvedtaksbrevDomain.saksbehandler] i [brev] er den som innstilte.
+     * [SakDomain.saksbehandlerIdent], [SakDomain.beslutterIdent], navnene deres og
+     * [SakDomain.vilkarsvurderinger] gjelder søknaden. De sier ikke hvem som behandlet refusjonskravet.
+     *
+     * Eventen har fødselsnummer og navn på deltaker, identer, navn, notater fra vilkårsvurderingen og
+     * begrunnelser. Ingenting av dette skal logges utenfor teamLog.
      *
      * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
      *
-     * Konsument: [FakturerRefusjonIOebs].
+     * Konsumenter: [FakturerRefusjonIOebs] og [JournalfoerRefusjonsvedtaksbrev].
      */
     @OptIn(ExperimentalTime::class)
     @Serializable
@@ -627,17 +654,40 @@ sealed interface EventData {
         val fattetAvIdent: String,
         val fattetAvNavn: String,
         val tidspunkt: Instant,
+        val brev: RefusjonsvedtaksbrevDomain,
+        val sak: SakDomain,
     ) : EventData {
         init {
             require(godkjentBelop > 0) { "godkjentBelop må være større enn 0" }
             require(utfall != RefusjonsutfallDomain.AVSLAA)
             require(innstiltAvIdent.isNotBlank() && innstiltAvNavn.isNotBlank())
             require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
+            require(brev.utfall == utfall) { "brev.utfall må være utfall" }
+            require(sak.sakId == sakId) { "sak.sakId må være sakId" }
         }
 
         override val aggregateRootId: String get() = soknadId
     }
 
+    /**
+     * Beslutter har avslått refusjonskravet. Se `specifications/avsla_refusjonskrav.md`.
+     *
+     * [brev] er avslagsbrevet slik arbeidsgiver ser det, bygget av API-et. Se
+     * `specifications/journalfor_vedtaksbrev_refusjon.md`.
+     * [sak] er saken slik den var da refusjonsvedtaket ble fattet, lest under samme lås som sjekken av
+     * versjonen. Handlere bruker den i stedet for å lete i projeksjonene. Aktørene på eventen gjelder
+     * refusjonen: [fattetAvIdent] og [fattetAvNavn] er beslutter av refusjonskravet, og
+     * [RefusjonsvedtaksbrevDomain.saksbehandler] i [brev] er den som innstilte.
+     * [SakDomain.saksbehandlerIdent], [SakDomain.beslutterIdent], navnene deres og
+     * [SakDomain.vilkarsvurderinger] gjelder søknaden. De sier ikke hvem som behandlet refusjonskravet.
+     *
+     * Eventen har fødselsnummer og navn på deltaker, identer, navn, notater fra vilkårsvurderingen og
+     * begrunnelser. Ingenting av dette skal logges utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [AvslaRefusjonskrav], som publiserer [RefusjonsavslagLagret] når avslaget er lagret.
+     */
     @OptIn(ExperimentalTime::class)
     @Serializable
     @SerialName("refusjonskravAvslatt")
@@ -649,11 +699,89 @@ sealed interface EventData {
         val fattetAvIdent: String,
         val fattetAvNavn: String,
         val tidspunkt: Instant,
+        val brev: RefusjonsvedtaksbrevDomain,
+        val sak: SakDomain,
     ) : EventData {
         init {
             require(forelopigVurderingVersjon > 0)
             require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
+            require(brev.utfall == RefusjonsutfallDomain.AVSLAA) { "brev.utfall må være AVSLAA" }
+            require(sak.sakId == sakId) { "sak.sakId må være sakId" }
         }
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Et avslag på refusjonskrav er lagret. Publiseres av [AvslaRefusjonskrav] i samme transaksjon som
+     * avslaget, og bare når avslaget faktisk ble lagret. Starter ingen faktura.
+     * Se `specifications/journalfor_vedtaksbrev_refusjon.md`.
+     * [sak] er saken slik den var da refusjonsvedtaket ble fattet, lest under samme lås som sjekken av
+     * versjonen. Handlere bruker den i stedet for å lete i projeksjonene. Aktørene på eventen gjelder
+     * refusjonen: [fattetAvIdent] og [fattetAvNavn] er beslutter av refusjonskravet, og
+     * [RefusjonsvedtaksbrevDomain.saksbehandler] i [brev] er den som innstilte.
+     * [SakDomain.saksbehandlerIdent], [SakDomain.beslutterIdent], navnene deres og
+     * [SakDomain.vilkarsvurderinger] gjelder søknaden. De sier ikke hvem som behandlet refusjonskravet.
+     *
+     * Eventen har fødselsnummer og navn på deltaker, identer, navn, notater fra vilkårsvurderingen og
+     * begrunnelser. Ingenting av dette skal logges utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Konsument: [JournalfoerRefusjonsavslagsbrev].
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonsavslagLagret")
+    data class RefusjonsavslagLagret(
+        val refusjonsvedtakId: Long,
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val fattetAvIdent: String,
+        val fattetAvNavn: String,
+        val tidspunkt: Instant,
+        val brev: RefusjonsvedtaksbrevDomain,
+        val sak: SakDomain,
+    ) : EventData {
+        init {
+            require(fattetAvIdent.isNotBlank() && fattetAvNavn.isNotBlank())
+            require(brev.utfall == RefusjonsutfallDomain.AVSLAA) { "brev.utfall må være AVSLAA" }
+            require(sak.sakId == sakId) { "sak.sakId må være sakId" }
+        }
+
+        override val aggregateRootId: String get() = soknadId
+    }
+
+    /**
+     * Vedtaksbrevet om refusjon er journalført i arbeidsgivermappa. [brev] er usladdet, så varselet til
+     * arbeidsgiver kan bruke det. Journalposten har arkivkopien, som er sladdet ved kode 6 og 7.
+     * Se `specifications/journalfor_vedtaksbrev_refusjon.md`.
+     *
+     * [sak] er saken slik den var da refusjonsvedtaket ble fattet. [RefusjonsvedtaksbrevDomain.saksbehandler]
+     * i [brev] er den som innstilte refusjonskravet. [SakDomain.saksbehandlerIdent],
+     * [SakDomain.beslutterIdent], navnene deres og [SakDomain.vilkarsvurderinger] gjelder søknaden.
+     *
+     * Eventen har fødselsnummer og navn på deltaker, identer, navn, notater fra vilkårsvurderingen og
+     * begrunnelser. Ingenting av dette skal logges utenfor teamLog.
+     *
+     * Søknaden er aggregatroten, så [aggregateRootId] er [soknadId].
+     *
+     * Publiseres av [JournalfoerRefusjonsvedtaksbrev] og [JournalfoerRefusjonsavslagsbrev]. Ingen konsument ennå.
+     */
+    @OptIn(ExperimentalTime::class)
+    @Serializable
+    @SerialName("refusjonsvedtaksbrevJournalfoert")
+    data class RefusjonsvedtaksbrevJournalfoert(
+        val refusjonsvedtakId: Long,
+        val refusjonskravId: String,
+        val sakId: String,
+        val soknadId: String,
+        val brev: RefusjonsvedtaksbrevDomain,
+        val sak: SakDomain,
+        val journalpostId: String,
+        val dokumentInfoId: String,
+        val tidspunkt: Instant,
+    ) : EventData {
         override val aggregateRootId: String get() = soknadId
     }
 
@@ -1809,6 +1937,12 @@ suspend fun Application.configureEventHandlers() {
             prod = {},
             other = { register(dependencies.create(FakturerRefusjonIOebs::class)) },
         )
+        register(dependencies.create(JournalfoerRefusjonsvedtaksbrev::class))
+        register(dependencies.create(JournalfoerRefusjonsavslagsbrev::class))
+        register<EventData.RefusjonsvedtaksbrevJournalfoert>("RefusjonsvedtaksbrevJournalfoertNoop") {
+            // Varsel til arbeidsgiver kommer i kort 752.
+            EventHandledResult.Success()
+        }
         register(dependencies.create(SendRefusjonsforhandsvarsel::class))
         register(dependencies.create(JournalfoerRefusjonsforhandsvarsel::class))
         register(dependencies.create(VarsleRefusjonsforhandsvarsel::class))

@@ -18,7 +18,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import no.nav.ekspertbistand.event.EventData
+import no.nav.ekspertbistand.event.domain.hentSakDomain
 import no.nav.ekspertbistand.event.domain.tilDomain
+import no.nav.ekspertbistand.event.domain.tilRefusjonsvedtaksbrevDomain
 import no.nav.ekspertbistand.event.publishEventQueue
 import no.nav.ekspertbistand.infrastruktur.AZURE_AD_PROVIDER
 import no.nav.ekspertbistand.infrastruktur.AzureAdPrincipal
@@ -36,14 +38,17 @@ import no.nav.ekspertbistand.saksbehandling.SAK_UGYLDIG_STATUS
 import no.nav.ekspertbistand.saksbehandling.SakTable
 import no.nav.ekspertbistand.saksbehandling.SakTilgangsgrunnlag
 import no.nav.ekspertbistand.saksbehandling.Saksstatus
+import no.nav.ekspertbistand.saksbehandling.enhetsnavn
 import no.nav.ekspertbistand.saksbehandling.hentInnvilgetBelopKroner
 import no.nav.ekspertbistand.saksbehandling.hentSakTilgangsgrunnlag
 import no.nav.ekspertbistand.saksbehandling.principalMedRolle
+import no.nav.ekspertbistand.saksbehandling.refusjonsvedtaksbrevData
 import no.nav.ekspertbistand.saksbehandling.respondTilgangAvvist
 import no.nav.ekspertbistand.saksbehandling.sakIdParameter
 import no.nav.ekspertbistand.saksbehandling.sjekkErSaksbehandlerPåSak
 import no.nav.ekspertbistand.saksbehandling.sjekkTilgangTilEnhet
 import no.nav.ekspertbistand.saksbehandling.sjekkTilgangsmaskin
+import no.nav.ekspertbistand.soknad.findSoknadById
 import no.nav.ekspertbistand.tilgangsmaskin.TilgangsmaskinClient
 import no.nav.ekspertbistand.vedlegg.SluttrapportStatus
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -242,6 +247,7 @@ suspend fun Application.configureRefusjonBeslutterApiV1() {
                             versjon = request.forelopigVurderingVersjon,
                             navIdent = kall.principal.navIdent,
                             navn = kall.principal.navn,
+                            behandlendeEnhetNavn = kall.principal.enhetsnavn(kall.sak.behandlendeEnhet),
                             tidspunkt = Clock.System.now(),
                         )
                     }
@@ -487,7 +493,12 @@ private fun RefusjonBeslutningHindring.tilResultat(): RefusjonBeslutterResultat 
     RefusjonBeslutningHindring.INHABIL -> inhabil
 }
 
-/** Låser saken, sjekker [refusjonBeslutningHindring] med habilitet og publiserer godkjenningen. */
+/**
+ * Låser saken, sjekker [refusjonBeslutningHindring] med habilitet og publiserer godkjenningen eller avslaget.
+ * Eventen får vedtaksbrevet slik arbeidsgiver ser det og saken lest under samme lås. Mangler søknaden, det
+ * innvilgede tilsagnet eller saken med behandlende enhet, publiseres ingen event.
+ * [behandlendeEnhetNavn] kommer fra tokenet til beslutter. Se `specifications/journalfor_vedtaksbrev_refusjon.md`.
+ */
 @OptIn(ExperimentalTime::class)
 internal fun JdbcTransaction.publiserRefusjonsvedtak(
     sakId: UUID,
@@ -495,26 +506,45 @@ internal fun JdbcTransaction.publiserRefusjonsvedtak(
     versjon: Int,
     navIdent: String,
     navn: String,
+    behandlendeEnhetNavn: String?,
     tidspunkt: Instant,
 ): RefusjonBeslutterResultat {
-    val (sak, avslag) = laasInnvilgetSak(sakId)
-    if (sak == null) return checkNotNull(avslag)
+    val (sakRad, avslag) = laasInnvilgetSak(sakId)
+    if (sakRad == null) return checkNotNull(avslag)
     val krav = hentRefusjonskravBeslutning(sakId, kravId) ?: return kravIkkeFunnet
     refusjonBeslutningHindring(krav, versjon, navIdent, navIdent)?.let { return it.tilResultat() }
     val vurdering = krav.sisteVurdering ?: return vurderingEndret
+    if (vurdering.utfall == Refusjonsutfall.AVSLAA &&
+        hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET
+    ) {
+        return resultat(HttpStatusCode.Conflict, SLUTTRAPPORT_IKKE_BEKREFTET, "Sluttrapporten må være bekreftet")
+    }
+    val soknadId = sakRad[SakTable.soknadId]
+    val soknad = findSoknadById(soknadId, filterForArbeidsgiver = false) ?: return kravEndret
+    val brev = refusjonsvedtaksbrevData(
+        sakId = sakId,
+        soknad = soknad,
+        kravBelopKroner = krav.belopKroner,
+        godkjentBelopKroner = vurdering.godkjentBelopKroner,
+        utfall = vurdering.utfall,
+        begrunnelseArbeidsgiver = vurdering.begrunnelseArbeidsgiver,
+        innstiltAvNavn = vurdering.innstiltAvNavn,
+        tidspunkt = tidspunkt,
+        fattet = true,
+    )?.tilRefusjonsvedtaksbrevDomain(vurdering.utfall.tilDomain()) ?: return kravEndret
+    val sak = hentSakDomain(sakId, behandlendeEnhetNavn) ?: return kravEndret
     if (vurdering.utfall == Refusjonsutfall.AVSLAA) {
-        if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) {
-            return resultat(HttpStatusCode.Conflict, SLUTTRAPPORT_IKKE_BEKREFTET, "Sluttrapporten må være bekreftet")
-        }
         publishEventQueue(
             EventData.RefusjonskravAvslatt(
                 refusjonskravId = kravId.toString(),
                 sakId = sakId.toString(),
-                soknadId = sak[SakTable.soknadId].toString(),
+                soknadId = soknadId.toString(),
                 forelopigVurderingVersjon = vurdering.versjon,
                 fattetAvIdent = navIdent,
                 fattetAvNavn = navn,
                 tidspunkt = tidspunkt,
+                brev = brev,
+                sak = sak,
             )
         )
         return resultat(HttpStatusCode.Accepted, "VEDTAK_MOTTATT", "Vedtaket er mottatt")
@@ -523,13 +553,15 @@ internal fun JdbcTransaction.publiserRefusjonsvedtak(
         EventData.RefusjonskravGodkjent(
             refusjonskravId = kravId.toString(),
             sakId = sakId.toString(),
-            soknadId = sak[SakTable.soknadId].toString(),
+            soknadId = soknadId.toString(),
             forelopigVurderingVersjon = vurdering.versjon,
             godkjentBelop = vurdering.godkjentBelopKroner,
             utfall = vurdering.utfall.tilDomain(),
             fattetAvIdent = navIdent,
             fattetAvNavn = navn,
             tidspunkt = tidspunkt,
+            brev = brev,
+            sak = sak,
         )
     )
     return resultat(HttpStatusCode.Accepted, "VEDTAK_MOTTATT", "Vedtaket er mottatt")

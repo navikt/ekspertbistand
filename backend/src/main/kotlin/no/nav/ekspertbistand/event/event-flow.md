@@ -29,6 +29,7 @@ flowchart TD
     s_RefusjonDb[/"RefusjonDb"/]:::source
     s_RefusjonsforhandsvarselDb[/"RefusjonsforhandsvarselDb"/]:::source
     s_RefusjonskravVurderingApi[/"RefusjonskravVurderingApi"/]:::source
+    s_RefusjonsvedtaksbrevKilde[/"RefusjonsvedtaksbrevKilde"/]:::source
     s_SakApi[/"SakApi"/]:::source
     s_SaksnotatApi[/"SaksnotatApi"/]:::source
     s_SluttrapportVurderingApi[/"SluttrapportVurderingApi"/]:::source
@@ -51,6 +52,7 @@ flowchart TD
     e_InnsendtSoknadJournalfoert(["InnsendtSoknadJournalfoert"]):::event
     e_OebsBestillingStatusMottatt(["OebsBestillingStatusMottatt"]):::event
     e_OebsFakturaStatusMottatt(["OebsFakturaStatusMottatt"]):::event
+    e_RefusjonsavslagLagret(["RefusjonsavslagLagret"]):::event
     e_RefusjonskravAvslatt(["RefusjonskravAvslatt"]):::event
     e_RefusjonskravForhandsvarselBestilt(["RefusjonskravForhandsvarselBestilt"]):::event
     e_RefusjonskravForhandsvarselBesvart(["RefusjonskravForhandsvarselBesvart"]):::event
@@ -65,6 +67,7 @@ flowchart TD
     e_RefusjonskravSendtTilBeslutter(["RefusjonskravSendtTilBeslutter"]):::event
     e_RefusjonskravTildeltBeslutter(["RefusjonskravTildeltBeslutter"]):::event
     e_RefusjonsvedtakLagret(["RefusjonsvedtakLagret"]):::event
+    e_RefusjonsvedtaksbrevJournalfoert(["RefusjonsvedtaksbrevJournalfoert"]):::event
     e_SakFrigjort(["SakFrigjort"]):::event
     e_SakOppdatert(["SakOppdatert"]):::event
     e_SakOpprettet(["SakOpprettet"]):::event
@@ -119,7 +122,9 @@ flowchart TD
     h_JournalfoerAvsluttUtenVedtakBrevDeltaker["JournalfoerAvsluttUtenVedtakBrevDeltaker"]:::handler
     h_JournalfoerInnsendtSoknad["JournalfoerInnsendtSoknad"]:::handler
     h_JournalfoerNotatArenaSakOpprettet["JournalfoerNotatArenaSakOpprettet"]:::handler
+    h_JournalfoerRefusjonsavslagsbrev["JournalfoerRefusjonsavslagsbrev"]:::handler
     h_JournalfoerRefusjonsforhandsvarsel["JournalfoerRefusjonsforhandsvarsel"]:::handler
+    h_JournalfoerRefusjonsvedtaksbrev["JournalfoerRefusjonsvedtaksbrev"]:::handler
     h_JournalfoerSoknadKopiDeltaker["JournalfoerSoknadKopiDeltaker"]:::handler
     h_JournalfoerTilskuddsbrev["JournalfoerTilskuddsbrev"]:::handler
     h_JournalfoerTilskuddsbrevKildeAltinn["JournalfoerTilskuddsbrevKildeAltinn"]:::handler
@@ -143,6 +148,7 @@ flowchart TD
     h_PubliserDeltakelseTilTiltakshistorikk["PubliserDeltakelseTilTiltakshistorikk"]:::handler
     h_RefusjonskravForhandsvarselBesvartNoop["RefusjonskravForhandsvarselBesvartNoop"]:::handler
     h_RefusjonskravForhandsvarselVarsletNoop["RefusjonskravForhandsvarselVarsletNoop"]:::handler
+    h_RefusjonsvedtaksbrevJournalfoertNoop["RefusjonsvedtaksbrevJournalfoertNoop"]:::handler
     h_ReturnerForelopigVedtak["ReturnerForelopigVedtak"]:::handler
     h_ReturnerRefusjonsvurdering["ReturnerRefusjonsvurdering"]:::handler
     h_SendRefusjonsforhandsvarsel["SendRefusjonsforhandsvarsel"]:::handler
@@ -179,6 +185,8 @@ flowchart TD
     s_ArenaTilsagnsbrevProcessor --> e_TilskuddsbrevMottattKildeAltinn
     s_ArenaTiltaksgjennomforingEndretProcessor --> e_SoknadAvlystIArena
     s_ArenaTiltakssakEndretProcessor --> e_SaksbehandlingStartetIArena
+    h_AvslaRefusjonskrav --> e_RefusjonsavslagLagret
+    h_AvslaRefusjonskrav --> e_SakOppdatert
     s_AvsluttTiltaksgjennomforing --> e_SakOppdatert
     s_AvsluttTiltaksgjennomforing --> e_TiltaksgjennomforingAvsluttet
     s_AvsluttUtenVedtakApi --> e_SoknadAvsluttetUtenVedtak
@@ -229,6 +237,8 @@ flowchart TD
     s_RefusjonsforhandsvarselDb --> e_SakOppdatert
     s_RefusjonskravVurderingApi --> e_RefusjonskravKontrollert
     s_RefusjonskravVurderingApi --> e_RefusjonskravNyInnsendingKrevd
+    s_RefusjonsvedtaksbrevKilde --> e_RefusjonsvedtaksbrevJournalfoert
+    s_RefusjonsvedtaksbrevKilde --> e_SakOppdatert
     h_ReturnerForelopigVedtak --> e_SakOppdatert
     s_SakApi --> e_SakFrigjort
     s_SakApi --> e_SakTildeltBeslutter
@@ -284,7 +294,9 @@ flowchart TD
     e_SoknadAvsluttetUtenVedtakLagret --> h_JournalfoerAvsluttUtenVedtakBrevDeltaker
     e_SoknadInnsendt --> h_JournalfoerInnsendtSoknad
     e_TiltaksgjennomforingOpprettet --> h_JournalfoerNotatArenaSakOpprettet
+    e_RefusjonsavslagLagret --> h_JournalfoerRefusjonsavslagsbrev
     e_RefusjonskravForhandsvarslet --> h_JournalfoerRefusjonsforhandsvarsel
+    e_RefusjonsvedtakLagret --> h_JournalfoerRefusjonsvedtaksbrev
     e_SoknadInnsendt --> h_JournalfoerSoknadKopiDeltaker
     e_TilskuddsbrevMottatt --> h_JournalfoerTilskuddsbrev
     e_TilskuddsbrevMottattKildeAltinn --> h_JournalfoerTilskuddsbrevKildeAltinn
@@ -308,6 +320,7 @@ flowchart TD
     e_VedtakLagret --> h_PubliserDeltakelseTilTiltakshistorikk
     e_RefusjonskravForhandsvarselBesvart --> h_RefusjonskravForhandsvarselBesvartNoop
     e_RefusjonskravForhandsvarselVarslet --> h_RefusjonskravForhandsvarselVarsletNoop
+    e_RefusjonsvedtaksbrevJournalfoert --> h_RefusjonsvedtaksbrevJournalfoertNoop
     e_ForelopigVedtakReturnert --> h_ReturnerForelopigVedtak
     e_RefusjonskravReturnert --> h_ReturnerRefusjonsvurdering
     e_RefusjonskravForhandsvarselBestilt --> h_SendRefusjonsforhandsvarsel

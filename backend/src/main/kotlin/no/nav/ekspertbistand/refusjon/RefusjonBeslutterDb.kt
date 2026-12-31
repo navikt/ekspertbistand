@@ -462,14 +462,19 @@ fun godkjennRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravGodkjent, ev
     )
 }
 
+/**
+ * Lagrer avslaget og setter kravet til `AVSLATT`, med samme kontroller som [godkjennRefusjonskrav] og bekreftet
+ * sluttrapport. Brukes bare av [no.nav.ekspertbistand.event.handlers.AvslaRefusjonskrav]. Saken må være låst.
+ * Returnerer det lagrede avslaget, eller null når det ikke ble lagret.
+ */
 @OptIn(ExperimentalTime::class)
-fun avslaRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravAvslatt, eventId: Long): Boolean {
-    if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) return false
+fun avslaRefusjonskrav(sakId: UUID, data: EventData.RefusjonskravAvslatt, eventId: Long): LagretRefusjonsvedtak? {
+    if (hentNyesteSluttrapportStatus(sakId) != SluttrapportStatus.BEKREFTET) return null
     return lagreEndeligRefusjonsvedtak(
         sakId, UUID.fromString(data.refusjonskravId), data.forelopigVurderingVersjon,
         data.fattetAvIdent, data.fattetAvNavn, data.tidspunkt, eventId,
         Refusjonsutfall.AVSLAA, 0,
-    ) != null
+    )
 }
 
 @OptIn(ExperimentalTime::class)

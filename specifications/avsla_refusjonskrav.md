@@ -92,7 +92,8 @@ Brukeren godkjente også presiseringene fra planreviewet 2026-12-08.
 
 Ikke i dette kortet:
 
-- Journalføring eller distribusjon av det endelige avslagsbrevet.
+- Journalføring eller distribusjon av det endelige avslagsbrevet. Journalføringen
+  er beskrevet i `journalfor_vedtaksbrev_refusjon.md` (kort 778).
 - Journalføring av arbeidsgivers nye opplysninger eller vedlegg.
 - Påminnelser, automatisk avgjørelse ved utløpt frist eller en jobb som stenger svar etter tre uker.
 - Flere svar, endring av innsendt svar eller korrigering av et allerede sendt forhåndsvarsel.

@@ -11,6 +11,7 @@ import no.nav.ekspertbistand.event.handlers.LagreForelopigRefusjonsvurdering
 import no.nav.ekspertbistand.event.handlers.ReturnerRefusjonsvurdering
 import no.nav.ekspertbistand.event.handlers.TildelRefusjonBeslutter
 import no.nav.ekspertbistand.event.domain.RefusjonsutfallDomain
+import no.nav.ekspertbistand.event.domain.hentSakDomain
 import no.nav.ekspertbistand.infrastruktur.UgyldigInputException
 import no.nav.ekspertbistand.infrastruktur.testApplicationWithDatabase
 import no.nav.ekspertbistand.sak.LagretSak
@@ -45,6 +46,10 @@ import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalTime::class)
 class RefusjonBeslutterTest {
+    private companion object {
+        const val ENHETSNAVN = "Nav arbeidslivssenter Test"
+    }
+
     private val saksbehandler = "A123456"
     private val beslutter = "B123456"
 
@@ -109,7 +114,7 @@ class RefusjonBeslutterTest {
 
     private fun godkjenn(database: Database, sak: LagretSak, kravId: UUID, versjon: Int, ident: String) =
         transaction(database) {
-            publiserRefusjonsvedtak(sak.sakId, kravId, versjon, ident, "Beslutter", Clock.System.now())
+            publiserRefusjonsvedtak(sak.sakId, kravId, versjon, ident, "Beslutter", ENHETSNAVN, Clock.System.now())
         }
 
     private fun returner(database: Database, sak: LagretSak, kravId: UUID, versjon: Int, ident: String) =
@@ -155,6 +160,12 @@ class RefusjonBeslutterTest {
         assertEquals(HttpStatusCode.Accepted, godkjenn(database, sak, kravId, 1, beslutter).status)
         val event = sisteEvent<EventData.RefusjonskravGodkjent>(database)
         assertEquals(500, event.godkjentBelop)
+        assertEquals(transaction(database) { hentSakDomain(sak.sakId, ENHETSNAVN) }, event.sak)
+        assertEquals(ENHETSNAVN, event.sak.behandlendeEnhetNavn)
+        assertEquals(RefusjonsutfallDomain.GODKJENN, event.brev.utfall)
+        assertEquals("500", event.brev.kravBelop)
+        assertEquals("500", event.brev.godkjentBelop)
+        assertEquals("Saksbehandler", event.brev.saksbehandler, "brevet er signert av den som innstilte")
         val handler = GodkjennRefusjonskrav(database)
         assertIs<EventHandledResult.Success>(handler.handle(Event(199L, event.copy(forelopigVurderingVersjon = 2))))
         assertEquals(emptyList(), vedtakLagret(database), "avvist godkjenning publiserer ikke RefusjonsvedtakLagret")
@@ -175,6 +186,8 @@ class RefusjonBeslutterTest {
         assertEquals(saksbehandler, lagret.innstiltAvIdent)
         assertEquals(beslutter, lagret.fattetAvIdent)
         assertEquals(event.tidspunkt, lagret.tidspunkt)
+        assertEquals(event.brev, lagret.brev)
+        assertEquals(event.sak, lagret.sak)
         assertEquals(REFUSJONSKRAV_ENDRET, godkjenn(database, sak, kravId, 1, beslutter).kode)
     }
 
@@ -335,6 +348,9 @@ class RefusjonBeslutterTest {
         val event = sisteEvent<EventData.RefusjonskravGodkjent>(database)
         assertEquals(250, event.godkjentBelop)
         assertEquals(RefusjonsutfallDomain.GODKJENN_REDUSERT, event.utfall)
+        assertEquals(RefusjonsutfallDomain.GODKJENN_REDUSERT, event.brev.utfall)
+        assertEquals("250", event.brev.godkjentBelop)
+        assertEquals("Ny begrunnelse.", event.brev.begrunnelseArbeidsgiver)
         val handler = GodkjennRefusjonskrav(database)
         assertIs<EventHandledResult.Success>(handler.handle(Event(504L, event)))
         assertIs<EventHandledResult.Success>(handler.handle(Event(504L, event)))
